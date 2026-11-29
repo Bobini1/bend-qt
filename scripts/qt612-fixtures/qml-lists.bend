@@ -16,8 +16,8 @@ def append_member(+list: Qt.QQmlListReference, +member: Qt.QObject) -> Qt.Action
     Qt.QObject.setObjectName(member, "retained member")
     added: Bool <- Qt.QQmlListReference.append(list, member)
     require(added, "QML list append failed")
-    parent: Qt.QObject <- Qt.QObject.parent(member)
-    require(U32.is_eq(Qt.QObject.word(parent), 0), "Fixture list unexpectedly parented its member")
+    parent: Maybe<&2, Qt.QObject> <- Qt.QObject.parent(member)
+    require(Maybe.is_none(&2, Qt.QObject, parent), "Fixture list unexpectedly parented its member")
     Qt.Action.pure(Qt.QObject, member)
 
 def append_scoped(+list: Qt.QQmlListReference) -> Qt.Action(Qt.QObject):
@@ -54,10 +54,10 @@ def deleted_owner(+root: Qt.QObject, +list: Qt.QQmlListReference) -> Qt.Action(U
 
 def detach_owner(+root: Qt.QObject, +ancestor: Qt.QObject, +list: Qt.QQmlListReference) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QObject.setParent(root, ancestor)
+    Qt.QObject.setParent(root, Some{ancestor})
     appended: Bool <- Qt.QQmlListReference.append(list, ancestor)
     require(appended, "QML list rejected its native ancestor")
-    Qt.QObject.setParent(root, Qt.QObject{0})
+    Qt.QObject.setParent(root, None{})
     blocked: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QObject.destroy(ancestor))
     expect(Unit, 16, blocked)
     cleared: Bool <- Qt.QQmlListReference.clear(list)

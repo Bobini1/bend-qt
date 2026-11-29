@@ -33,7 +33,9 @@ def emit(g):
         g.next_id += 1
         operations[public] = operation
         g.cases.append(f'case {operation}: {{\n    return PostRoutines::{function}(r);\n}}')
-        g.emit_effect(public, params, result, operation, has_self=has_self)
+        doc = ('# Ownership: Registered until application teardown. PostRoutine.with or remove cancels it earlier.'
+               if function == 'add' else None)
+        g.emit_effect(public, params, result, operation, has_self=has_self, doc=doc)
     g.emit_scope(name, 'release')
     import scope_actions
     scope_actions.escapes(g, name)

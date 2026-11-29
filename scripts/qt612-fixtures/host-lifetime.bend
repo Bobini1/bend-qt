@@ -15,15 +15,15 @@ def expect_permission(result: Result<&1, &1, U32 & String, Unit>) -> Qt.Action(U
 
 def parent_case(+application: Qt.QCoreApplication, +parent: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    reparent: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QObject.setParent(Qt.QCoreApplication.as_QObject(application), parent))
+    reparent: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QObject.setParent(Qt.QCoreApplication.as_QObject(application), Some{parent}))
     expect_permission(reparent)
-    inherited: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QCoreApplication.setParent(application, parent))
+    inherited: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QCoreApplication.setParent(application, Some{parent}))
     expect_permission(inherited)
     destruction: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QCoreApplication.destroy(application))
     expect_permission(destruction)
     Qt.QCoreApplication.release(application)
-    owner: Qt.QObject <- Qt.QCoreApplication.parent(application)
-    require(U32.is_eq(Qt.QObject.word(owner), 0), "Rejected adoption changed the application parent")
+    owner: Maybe<&2, Qt.QObject> <- Qt.QCoreApplication.parent(application)
+    require(Maybe.is_none(&2, Qt.QObject, owner), "Rejected adoption changed the application parent")
     alias: Qt.QCoreApplication <- Qt.QCoreApplication.instance()
     require(U32.is_eq(Qt.QCoreApplication.word(alias), Qt.QCoreApplication.word(application)), "Releasing borrowed application changed its identity")
 

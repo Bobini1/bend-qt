@@ -191,7 +191,18 @@ class NameLock:
         if not path.exists():
             return cls(path)
         data = json.loads(path.read_text())
-        if data.get('schema') != SCHEMA:
+        if data.get('schema') == 2:
+            # The pre-release snake-case lock stored the original allocator
+            # spelling in the optional third field whenever the two differed.
+            for rows in data['names'].values():
+                for key, row in rows.items():
+                    if len(row) == 3:
+                        rows[key] = [row[2], row[1]]
+            for rows in data['removed'].values():
+                for row in rows.values():
+                    if 'allocator_name' in row:
+                        row['name'] = row.pop('allocator_name')
+        elif data.get('schema') != SCHEMA:
             raise ValueError(f'Unsupported name lock schema in {path}')
         names = {owner: {k: (public_prefix(owner) + v[0], v[1]) for k, v in rows.items()}
                  for owner, rows in data['names'].items()}

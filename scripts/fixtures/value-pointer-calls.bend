@@ -6,15 +6,10 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
     case True{}: Qt.Action.pure(Unit, Unit{})
     case False{}: Qt.Action.fail(Unit, 1, message)
 
-def range_error(result: Result<&1, &1, U32 & String, Qt.Outputs_Bool_Bool>) -> Qt.Action(Unit):
+def range_error(result: Result<&1, &1, U32 & String, Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_Int32_QGeoPositionInfo.Result>) -> Qt.Action(Unit):
   match result:
     case Fail{(code, message)}: require(U32.is_eq(code, 34), message)
     case Done{value}: Qt.Action.fail(Unit, 1, "An NMEA parser accepted a byte count beyond its owned input")
-
-def parsed(value: Qt.Outputs_Bool_Bool) -> Qt.Action(Unit):
-  match value:
-    case Qt.Outputs_Bool_Bool{parsed, fixed}:
-      require(parsed && fixed, "Native NMEA position outputs were lost")
 
 def identifiers(values: List<&2, Qt.Int32>) -> Qt.Action(Unit):
   match values:
@@ -30,17 +25,17 @@ def satellites(values: List<&2, Qt.QGeoSatelliteInfo>) -> Qt.Action(Unit):
         require(U32.is_eq(Qt.Int32.word(id), 1), "NMEA satellite output changed its native identifier")
     case _: Qt.Action.fail(Unit, 1, "NMEA satellite output list was lost")
 
-def satellite_result(value: Qt.Outputs_QNmeaSatelliteInfoSource_SatelliteInfoParseStatus_List_QGeoSatelliteInfo_QGeoSatelliteInfo_SatelliteSystem) -> Qt.Action(Unit):
+def satellite_result(value: Qt.QNmeaSatelliteInfoSource.parseSatelliteInfoFromNmea__QByteArray_List_QGeoSatelliteInfo_QGeoSatelliteInfo_SatelliteSystem.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_QNmeaSatelliteInfoSource_SatelliteInfoParseStatus_List_QGeoSatelliteInfo_QGeoSatelliteInfo_SatelliteSystem{status, values, system}:
+    case Qt.QNmeaSatelliteInfoSource.parseSatelliteInfoFromNmea__QByteArray_List_QGeoSatelliteInfo_QGeoSatelliteInfo_SatelliteSystem.Result{status, values, system}:
       do Qt.Action<Unit>:
         require(U32.is_eq(Qt.QNmeaSatelliteInfoSource.SatelliteInfoParseStatus.word(status), 2), "Native NMEA parse status changed")
         require(U32.is_eq(Qt.QGeoSatelliteInfo.SatelliteSystem.word(system), 1), "Native NMEA satellite system output was lost")
         satellites(values)
 
-def in_use_result(value: Qt.Outputs_QGeoSatelliteInfo_SatelliteSystem_List_Int32) -> Qt.Action(Unit):
+def in_use_result(value: Qt.QNmeaSatelliteInfoSource.parseSatellitesInUseFromNmea__QByteArray_List_Int32.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_QGeoSatelliteInfo_SatelliteSystem_List_Int32{system, values}:
+    case Qt.QNmeaSatelliteInfoSource.parseSatellitesInUseFromNmea__QByteArray_List_Int32.Result{system, values}:
       do Qt.Action<Unit>:
         require(U32.is_eq(Qt.QGeoSatelliteInfo.SatelliteSystem.word(system), 1), "Native NMEA satellite system changed")
         identifiers(values)
@@ -107,22 +102,22 @@ def nmea() -> Qt.Action(Unit):
     +position: Qt.QNmeaPositionInfoSource <- Qt.QNmeaPositionInfoSource.new__QNmeaPositionInfoSource_UpdateMode_QObject(Qt.QNmeaPositionInfoSource.UpdateMode.RealTimeMode(), Qt.QObject{0})
     +bytes: Qt.QByteArray <- Qt.QByteArray.fromUtf8("$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47\r\n")
     +info: Qt.QGeoPositionInfo <- Qt.QGeoPositionInfo.new()
-    value: Qt.Outputs_Bool_Bool <- Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_QGeoPositionInfo(position, bytes, info)
-    parsed(value)
+    +answer: Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_QGeoPositionInfo.Result <- Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_QGeoPositionInfo(position, bytes, info)
+    require(Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_QGeoPositionInfo.Result.returnValue(answer) && Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_QGeoPositionInfo.Result.hasFix(answer), "Native NMEA position outputs were lost")
     +coordinate: Qt.QGeoCoordinate <- Qt.QGeoPositionInfo.coordinate(info)
     valid: Bool <- Qt.QGeoCoordinate.isValid(coordinate)
     require(valid, "NMEA parsing did not mutate the supplied position")
-    value: Qt.Outputs_Bool_Bool <- Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_Int32_QGeoPositionInfo(position, bytes, Qt.Int32{67}, info)
-    parsed(value)
-    invalid: Result<&1, &1, U32 & String, Qt.Outputs_Bool_Bool> <- Qt.Action.attempt(Qt.Outputs_Bool_Bool,
+    +answer: Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_Int32_QGeoPositionInfo.Result <- Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_Int32_QGeoPositionInfo(position, bytes, Qt.Int32{67}, info)
+    require(Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_Int32_QGeoPositionInfo.Result.returnValue(answer) && Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_Int32_QGeoPositionInfo.Result.hasFix(answer), "Native NMEA position outputs were lost")
+    invalid: Result<&1, &1, U32 & String, Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_Int32_QGeoPositionInfo.Result> <- Qt.Action.attempt(Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_Int32_QGeoPositionInfo.Result,
       Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_Int32_QGeoPositionInfo(position, bytes, Qt.Int32{68}, info))
     range_error(invalid)
     +source: Qt.QNmeaSatelliteInfoSource <- Qt.QNmeaSatelliteInfoSource.new__QNmeaSatelliteInfoSource_UpdateMode_QObject(Qt.QNmeaSatelliteInfoSource.UpdateMode.RealTimeMode(), Qt.QObject{0})
     +satellite_bytes: Qt.QByteArray <- Qt.QByteArray.fromUtf8("$GPGSV,1,1,04,01,40,083,41,02,17,308,42,03,08,122,43,04,12,230,44*74\r\n")
-    value: Qt.Outputs_QNmeaSatelliteInfoSource_SatelliteInfoParseStatus_List_QGeoSatelliteInfo_QGeoSatelliteInfo_SatelliteSystem <- Qt.QNmeaSatelliteInfoSource.parseSatelliteInfoFromNmea__QByteArray_List_QGeoSatelliteInfo_QGeoSatelliteInfo_SatelliteSystem(source, satellite_bytes, [], Qt.QGeoSatelliteInfo.SatelliteSystem.Undefined())
+    value: Qt.QNmeaSatelliteInfoSource.parseSatelliteInfoFromNmea__QByteArray_List_QGeoSatelliteInfo_QGeoSatelliteInfo_SatelliteSystem.Result <- Qt.QNmeaSatelliteInfoSource.parseSatelliteInfoFromNmea__QByteArray_List_QGeoSatelliteInfo_QGeoSatelliteInfo_SatelliteSystem(source, satellite_bytes, [], Qt.QGeoSatelliteInfo.SatelliteSystem.Undefined())
     satellite_result(value)
     +use_bytes: Qt.QByteArray <- Qt.QByteArray.fromUtf8("$GPGSA,A,3,04,05,09,12,24,25,29,31,,,,,1.8,1.0,1.5*3D\r\n")
-    value: Qt.Outputs_QGeoSatelliteInfo_SatelliteSystem_List_Int32 <- Qt.QNmeaSatelliteInfoSource.parseSatellitesInUseFromNmea__QByteArray_List_Int32(source, use_bytes, [])
+    value: Qt.QNmeaSatelliteInfoSource.parseSatellitesInUseFromNmea__QByteArray_List_Int32.Result <- Qt.QNmeaSatelliteInfoSource.parseSatellitesInUseFromNmea__QByteArray_List_Int32(source, use_bytes, [])
     in_use_result(value)
 
 def signing() -> Qt.Action(Unit):

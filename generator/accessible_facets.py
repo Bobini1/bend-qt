@@ -44,14 +44,16 @@ def emit(g):
     if (!r->error && !retained.finish(r, r->result.word, true)) return true;
     return true;
 }}''')
-        g.emit_effect('AccessibleFacet.from' + kind, [('interface', dict(kind='object', name=native, bend=native, raw='U32'))], result_type, operation)
+        g.emit_effect('AccessibleFacet.from' + kind, [('interface', dict(kind='object', name=native, bend=native, raw='U32'))],
+                      result_type, operation, doc='# Ownership: the current scope owns the facet, which retains the supplied interface.')
     operation = g.next_id; g.next_id += 1
     g.cases.append(f'''case {operation}: {{
     r->result.word = own(r, new AccessibleFacet{{-1, 0, nullptr}}, {g.ids['AccessibleFacet']});
     r->result.owned_handle = r->result.word;
     return true;
 }}''')
-    g.emit_effect('AccessibleFacet.none', [], result_type, operation)
+    g.emit_effect('AccessibleFacet.none', [], result_type, operation,
+                  doc='# Ownership: the current scope owns this empty facet.')
 
 
 def decode(g):

@@ -11,6 +11,17 @@ type TypeDescriptor is Type:
   BendArgument{Value: Data, witness: Value -> Value}
   QmlListArgument{element: TypeDescriptor}
 
+def Internal.Signal.decodeNullableObject(-T: Data, make: U32 -> T, wire: Wire) -> Maybe<&2, Maybe<&2, T>>:
+  match wire:
+    case WireScalar{0, 0}: Some{None{}}
+    case WireScalar{word, 0}: Some{Some{make(word)}}
+    case _: None{}
+
+def Internal.Signal.nullableArgument(-T: Data, name: String, word: T -> U32, make: U32 -> T, dependency: Action(Wire)) -> TypeDescriptor:
+  TypeDescriptor{Maybe<&2, T>, name,
+    value => Codec.word(Internal.nullableObjectWord(T, word, value)),
+    wire => Internal.Signal.decodeNullableObject(T, make, wire), dependency}
+
 type QmlListView<-Element: String> is Data:
   QmlListView{word: U32}
 

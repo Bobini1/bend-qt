@@ -44,6 +44,7 @@ def value(~schema: ValueType) -> TypeDescriptor:
     self => WireScalar{ValueType.word(~schema, self), 0},
     wire => ValueType.decode(~schema, wire), ValueType.schema(schema)}
 
+# Ownership: The current scope owns and releases the returned value.
 def ValueType.new(~schema: ValueType) -> Action(ValueType.Instance(schema)):
   do Action<ValueType.Instance(schema)>:
     declaration: Wire <- ValueType.schema(schema)
@@ -58,15 +59,18 @@ def ValueType.argumentList(fields: List<&1, Property>) -> List<&1, TypeDescripto
 def ValueType.arguments(schema: ValueType) -> SignalArguments:
   SignalArguments.fromList(ValueType.argumentList(ValueType.fields(schema)))
 
+# Ownership: The current scope owns and releases the returned value.
 def ValueType.makeValues(~schema: ValueType, values: List<&2, Wire>) -> Action(ValueType.Instance(schema)):
   do Action<ValueType.Instance(schema)>:
     declaration: Wire <- ValueType.schema(schema)
     word: U32 <- Internal.ValueType.create(declaration, WireSequence{values}, 1)
     return ValueInstance{word}
 
+# Ownership: The current scope owns and releases the returned value.
 def ValueType.make(~schema: ValueType) -> MethodArguments.Handler(ValueType.arguments(schema), value(~schema)):
   MethodArguments.call(~value(~schema), ValueType.arguments(schema), values => ValueType.makeValues(~schema, values), EncodedArguments.empty(ValueType.Instance(schema)))
 
+# Ownership: QObject results are borrowed while the object is alive. Copied value handles belong to the current scope.
 def ValueType.get(~schema: ValueType, ~field: Property, self: ValueType.Instance(schema)) -> Action(Property.Value(field)):
   do Action<Property.Value(field)>:
     declaration: Wire <- ValueType.schema(schema)
@@ -75,6 +79,7 @@ def ValueType.get(~schema: ValueType, ~field: Property, self: ValueType.Instance
       wire => TypeDescriptor.decode(Property.argument(field), wire))
 
 # Values copy independently. An update returns another owning value.
+# Ownership: The current scope owns and releases the returned value.
 def ValueType.updateWire(~schema: ValueType, ~field: Property, self: ValueType.Instance(schema), wire: Wire) -> Action(ValueType.Instance(schema)):
   do Action<ValueType.Instance(schema)>:
     declaration: Wire <- ValueType.schema(schema)
@@ -82,13 +87,16 @@ def ValueType.updateWire(~schema: ValueType, ~field: Property, self: ValueType.I
     word: U32 <- Internal.ValueType.updated(declaration, ValueType.word(~schema, self), property, wire)
     return ValueInstance{word}
 
+# Ownership: The current scope owns and releases the returned value.
 def ValueType.updated(~schema: ValueType, ~field: Property, self: ValueType.Instance(schema), data: Property.Value(field)) -> Action(ValueType.Instance(schema)):
   Wire.withData(ValueType.Instance(schema), TypeDescriptor.encode(Property.argument(field), data),
     wire => ValueType.updateWire(~schema, ~field, self, wire))
 
+# Ownership: Aliases the same value handle and cleanup owner.
 def ValueType.as_QVariant(~schema: ValueType, self: ValueType.Instance(schema)) -> QVariant:
   QVariant{ValueType.word(~schema, self)}
 
+# Ownership: The current scope owns and releases the returned value.
 def ValueType.copy(~schema: ValueType, self: ValueType.Instance(schema)) -> Action(ValueType.Instance(schema)):
   QVariant.toValue(~value(~schema), ValueType.as_QVariant(~schema, self))
 
@@ -98,11 +106,13 @@ def ValueType.release(~schema: ValueType, self: ValueType.Instance(schema)) -> A
 def ValueType.destroy(~schema: ValueType, self: ValueType.Instance(schema)) -> Action(Unit):
   QVariant.destroy(ValueType.as_QVariant(~schema, self))
 
+# Ownership: The parent scope takes over cleanup of this handle.
 def ValueType.moveToParentScope(~schema: ValueType, self: ValueType.Instance(schema)) -> Action(ValueType.Instance(schema)):
   do Action<ValueType.Instance(schema)>:
     kept: QVariant <- QVariant.moveToParentScope(ValueType.as_QVariant(~schema, self))
     return ValueInstance{QVariant.word(kept)}
 
+# Ownership: The caller takes over cleanup of this handle.
 def ValueType.detachFromScope(~schema: ValueType, self: ValueType.Instance(schema)) -> Action(ValueType.Instance(schema)):
   do Action<ValueType.Instance(schema)>:
     detached: QVariant <- QVariant.detachFromScope(ValueType.as_QVariant(~schema, self))

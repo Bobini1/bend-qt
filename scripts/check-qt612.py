@@ -23,6 +23,7 @@ BEND = Path.home() / ".bend/bin/bend"
 EXAMPLES = {
     'main': 'QT612_OK', 'lifetimes': 'QT612_LIFETIMES_OK',
     'actions': 'QT612_ACTIONS_OK', 'quick': 'QT612_QUICK_OK',
+    'overload-names': 'QT612_OVERLOAD_NAMES_OK',
     'numbers': 'QT612_NUMBERS_OK', 'containers': 'QT612_CONTAINERS_OK',
     'signals': 'QT612_SIGNALS_OK', 'references': 'QT612_REFERENCES_OK',
     'custom-signals': 'QT612_CUSTOM_SIGNALS_OK',
@@ -502,7 +503,7 @@ def consumers(c):
             env, ROOT, timeout=2400)
         print(checked_distribution.stdout, end='', flush=True)
         distribution_check = dict(passed=True, stdout=checked_distribution.stdout.strip())
-    programs = [(name, (ROOT / f"examples/qt612/{name}.bend").read_text(), marker)
+    programs = [(name, (ROOT / f"scripts/qt612-fixtures/{name}.bend").read_text(), marker)
                 for name, marker in EXAMPLES.items()
                 if not args.example or name in args.example]
     receipt = check_package(package, programs, env, c.runtimes, OUT, jobs=args.jobs, bundle=args.bundle)

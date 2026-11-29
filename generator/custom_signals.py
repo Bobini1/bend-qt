@@ -298,7 +298,8 @@ def emit(g):
     g.emit_effect('Runtime.hasCustomSignals', [], dict(kind='bool', bend='Bool', raw='U32'), available)
     g.emit_effect('QObject.newWithSignals_raw', [('name', dict(kind='string', bend='String', raw='String')),
                   ('signals', WIRE)], OBJECT, create)
-    g.bend += ['def QObject.newWithSignals(name: String, signals: List<&1, Signal>) -> Action(QObject):',
+    g.bend += ['# Ownership: new QObject registered for cleanup in the current scope.',
+               'def QObject.newWithSignals(name: String, signals: List<&1, Signal>) -> Action(QObject):',
                '  do Action<QObject>:', '    schema: Wire <- SignalSchemas.encode(signals)',
                '    QObject.newWithSignals_raw(name, schema)', '']
     g.emit_effect('Signal.emit_raw', [('self', OBJECT), ('declaration', WIRE), ('values', WIRE)],
@@ -314,8 +315,12 @@ def emit(g):
         '  do Action<Connection>:', '    schema: Wire <- Signal.schema(signal)',
         f'    word: U32 <- {raw["name"]}(S, {connect}, QObject.word(self), schema, pair => run(Unit, Signal.invoke(~signal, ~S, ~handler, pair)), state)',
         '    return Connection{word}', '',
+        signals.CONNECTION_OWNERSHIP,
         f'def Signal.connect(~signal: Signal, ~S: Data, ~handler: {handler_type}, self: Signal.Sender(signal), state: S) -> Action(Connection):',
         '  Internal.Signal.connect(~signal, ~S, ~handler, QObject{Signal.word(signal, self)}, state)', '',
+        signals.CONNECTION_OWNERSHIP,
+        'def Signal.connectStateless(~signal: Signal, ~handler: SignalArguments.Handler(Signal.arguments(signal)), self: Signal.Sender(signal)) -> Action(Connection):',
+        '  Signal.connect(~signal, ~Unit, ~(state => handler), self, Unit{})', '',
         'def Signal.emit_values(~signal: Signal, self: QObject, values: List<&2, Wire>) -> Action(Unit):',
         '  do Action<Unit>:', '    schema: Wire <- Signal.schema(signal)',
         '    Signal.emit_raw(self, schema, WireSequence{values})', '',
@@ -330,6 +335,7 @@ def emit(g):
         '  do Action<Connection>:', '    schema: Wire <- Signal.schema(signal)',
         f'    word: U32 <- {raw["name"]}(S, {connect_typed}, QObject.word(self), schema, Qt.ConnectionType.word(connectionType), pair => run(Unit, Signal.invoke(~signal, ~S, ~handler, pair)), state)',
         '    return Connection{word}', '',
+        signals.CONNECTION_OWNERSHIP,
         f'def Signal.connectWith(~signal: Signal, ~S: Data, ~handler: {handler_type}, self: Signal.Sender(signal), connectionType: Qt.ConnectionType, state: S) -> Action(Connection):',
         '  Internal.Signal.connectWith(~signal, ~S, ~handler, QObject{Signal.word(signal, self)}, connectionType, state)', '']
     g.emit_effect('Signal.connect_member_raw', [('self', OBJECT), ('declaration', WIRE), ('receiver', OBJECT),
@@ -345,8 +351,10 @@ def emit_destinations(g):
             '  do Action<Connection>:', '    source: Wire <- Signal.schema(signal)',
             f'    target: Wire <- {schema}(destination)',
             f'    Signal.connect_member_raw(self, source, receiver, target, {kind}, Qt.ConnectionType.word(connectionType))', '',
+            signals.CONNECTION_OWNERSHIP,
             f'def Signal.connect{name}With(~signal: Signal, ~destination: {descriptor}, self: Signal.Sender(signal), receiver: QObject, connectionType: Qt.ConnectionType) -> Action(Connection):',
             f'  Internal.Signal.connect{name}With(~signal, ~destination, QObject{{Signal.word(signal, self)}}, receiver, connectionType)', '',
+            signals.CONNECTION_OWNERSHIP,
             f'def Signal.connect{name}(~signal: Signal, ~destination: {descriptor}, self: Signal.Sender(signal), receiver: QObject) -> Action(Connection):',
             f'  Signal.connect{name}With(~signal, ~destination, self, receiver, Qt.ConnectionType.AutoConnection())', '']
 

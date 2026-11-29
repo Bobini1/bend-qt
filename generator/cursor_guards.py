@@ -25,7 +25,8 @@ def emit(g):
         g.next_id += 1
         g.cursor_guard_operations[suffix] = operation
         g.cases.append(f'case {operation}: {{\n    return NativeCursorGuards::{call};\n}}')
-        g.emit_effect(name + '.' + suffix, args, result, operation, has_self=self_arg)
+        doc = '# Ownership: the current scope owns the guard and restores its active cursor on cleanup.' if suffix == 'new' else None
+        g.emit_effect(name + '.' + suffix, args, result, operation, has_self=self_arg, doc=doc)
     g.emit_scope(name, 'release')
     scope_actions.escapes(g, name)
     g.bend += ['def QOverrideCursorGuard.restore(self: QOverrideCursorGuard) -> Action(Unit):',

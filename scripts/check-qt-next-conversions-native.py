@@ -119,7 +119,7 @@ def main():
     if wrong:raise RuntimeError('Expected one generated operation each: '+'; '.join(wrong))
     defines += [f'#define TYPE_{name} {identifier}' for name,identifier in metadata['ids'].items() if re.fullmatch(r'[a-zA-Z_]\w*',name)]
     config=work/'fixture-config.h';config.write_text('\n'.join(defines)+'\n')
-    fixture=ROOT/'examples/qt612/next-conversions-native.cpp';exe=work/'native'
+    fixture=ROOT/'scripts/qt612-fixtures/next-conversions-native.cpp';exe=work/'native'
     cmd=[x for x in compiler_flags(args.qt_root,'clang++-19',metadata['modules']) if x not in ('-O1','-DNDEBUG')]+['-O0','-ferror-limit=12',
       '-DBQT_GENERATED_WRAPPERS="'+str(work/'wrappers.cpp')+'"','-include',str(config),str(fixture),
       '-L'+str(args.qt_root/'lib'),'-Wl,-rpath,'+str(args.qt_root/'lib'),

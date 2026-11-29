@@ -50,6 +50,13 @@ def connect_button(object: Qt.QObject) -> Qt.Action(Qt.Connection):
     native_emit = '''def emit_button(object: Qt.QObject, button: Qt.QPushButton) -> Qt.Action(Unit):
   Qt.Signal.emit(~buttonReady(), object, button)
 '''
+    stateless_handler = '''def handler(value: Qt.Int32, title: String) -> Qt.Action(Unit):
+  Qt.Action.pure(Unit, Unit{})
+
+'''
+    stateless_connect = '''def connect(object: Qt.QObject) -> Qt.Action(Qt.Connection):
+  Qt.Signal.connectStateless(~changed(), ~handler, object)
+'''
     cases = {
         'valid': (valid_handler + valid_connect + '\n' + valid_emit + '''
 def emit_empty(object: Qt.QObject) -> Qt.Action(Unit):
@@ -63,6 +70,8 @@ def emit_empty(object: Qt.QObject) -> Qt.Action(Unit):
         'valid_native_class': (native_handler + '\n' + native_emit, True),
         'wrong_native_handler_class': (native_handler.replace('button: Qt.QPushButton', 'button: Qt.QObject'), False),
         'wrong_native_emitted_class': (native_emit.replace('button: Qt.QPushButton', 'button: Qt.QObject'), False),
+        'valid_stateless': (stateless_handler + stateless_connect, True),
+        'wrong_stateless_argument': (stateless_handler.replace('value: Qt.Int32', 'value: Bool') + stateless_connect, False),
     }
     results = {}
     for name, (body, valid) in cases.items():
@@ -84,7 +93,7 @@ def emit_empty(object: Qt.QObject) -> Qt.Action(Unit):
     receipt = dict(cases=results, source_sha256=hashlib.sha256(template.read_bytes()).hexdigest(),
                    source_identity=True, native_runtime_proved=False)
     (output / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
-    print('PASS custom signal declarations: typed handlers and emitters; six incompatible programs rejected')
+    print('PASS custom signal declarations: typed stateful and stateless handlers, emitters and incompatible programs')
     return receipt
 
 

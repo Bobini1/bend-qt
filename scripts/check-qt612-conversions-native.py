@@ -599,7 +599,7 @@ def main():
     test_operations = operations['qtest_operations']
     if test_operations:
         moc = subprocess.run([str(args.qt_root / 'libexec/moc'), '-DBQT_QTEST_FORMAT=1',
-            str(ROOT / 'examples/qt612/qtest-values-native.h'),
+            str(ROOT / 'scripts/qt612-fixtures/qtest-values-native.h'),
             '-o', str(output / 'qtest-values-native.moc')], text=True, capture_output=True)
         if moc.returncode:
             raise RuntimeError(f'QtTest fixture moc failed: {moc.stderr}')
@@ -609,13 +609,13 @@ def main():
                '-DBQT_WRITE_BYTE_ARRAY_LIST=' + array_list,
                *[definition for definitions in operations.values() for definition in definitions],
                '-I' + str(output),
-               str(ROOT / 'examples/qt612/conversions-native.cpp'),
+               str(ROOT / 'scripts/qt612-fixtures/conversions-native.cpp'),
                '-L' + str(args.qt_root / 'lib'),
                *['-lQt6' + m.removeprefix('Qt') for m in reversed(modules)],
                '-o', str(executable)]
     native_build = None
     if linker is not None:
-        native_build = compile_sharded_fixture(command, ROOT / 'examples/qt612/conversions-native.cpp',
+        native_build = compile_sharded_fixture(command, ROOT / 'scripts/qt612-fixtures/conversions-native.cpp',
                                                wrappers, source, output, linker)
     else:
         compiled = subprocess.run(command, text=True, capture_output=True)

@@ -22,12 +22,21 @@ signals in RESERVED_EMISSIONS, which it observes itself.
 import re
 
 from conversions import native as native_type
+from return_values import CONNECTION_NOTE
 
 UNIT = dict(kind='void', bend='Unit', raw='Unit')
 CONNECTION = dict(kind='connection', bend='Connection', raw='U32')
+CONNECTION_OWNERSHIP = '# Ownership: ' + CONNECTION_NOTE
 SIGNAL = dict(kind='signal', bend='Signal', raw='Unit')
 # The runtime's descriptor name for the identity QObject.destroyed passes.
 IDENTITY = 'BendObjectIdentity'
+
+# Qt documents successful delivery with a null pointer at these positions.
+# Keep the native metatype so emit, connect and signal-to-slot lookup agree.
+NULLABLE_ARGUMENTS = {
+    ('QApplication', 'focusChanged(QWidget*,QWidget*)'): (0, 1),
+    ('QQmlApplicationEngine', 'objectCreated(QObject*,QUrl)'): (0,),
+}
 
 # The runtime observes these signals to release native resources or to run
 # Bend's scheduler. An emission from Bend would free resources that are still
@@ -91,10 +100,15 @@ def argument(g, a):
 
 def describe(g, f):
     """The arguments of native signal `f`: (descriptor name, conversion) pairs."""
+    from adapters import nullable_object
     if f['declaring_class'] == 'QObject' and f['name'] == 'destroyed':
         g.types['ObjectIdentity'] = 'scalar'
         return dict(args=[(IDENTITY, dict(kind='identity', bend='ObjectIdentity', raw='U32'))])
-    return dict(args=[argument(g, a) for a in f['arguments']])
+    args = [argument(g, a) for a in f['arguments']]
+    for index in NULLABLE_ARGUMENTS.get((f['declaring_class'], f.get('minimal_signature')), ()):
+        name, t = args[index]
+        args[index] = name, nullable_object(t)
+    return dict(args=args)
 
 
 def descriptor(g, m, doc):
@@ -106,6 +120,9 @@ def descriptor(g, m, doc):
     for name, t in m['signal']['args']:
         if name == IDENTITY:
             arguments.append('ObjectIdentity.arg()')
+        elif handle := t.get('nullable_handle'):
+            arguments.append(f'Internal.Signal.nullableArgument({handle}, "{name}", value => {handle}.word(value), '
+                             f'word => {handle}{{word}}, {schema_dependency(g)})')
         else:
             arguments.append(f'TypeDescriptor{{{t["bend"]}, "{name}", value => {t["codec"]}.encode(value), '
                              f'wire => {t["codec"]}.decode(wire), {schema_dependency(g)}}}')

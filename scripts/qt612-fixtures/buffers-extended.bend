@@ -45,9 +45,9 @@ def read_alias(+source: Qt.QByteArray, +device: Qt.QBuffer) -> Qt.Action(Unit):
 def aliased(+source: Qt.QByteArray) -> Qt.Action(Unit):
   Qt.QBuffer.with(Unit, Qt.QBuffer.new__QByteArray_QObject(source, Qt.QObject{0}), device => read_alias(source, device))
 
-def matrix_result(result: Qt.Outputs_List_F64) -> Qt.Action(Unit):
+def matrix_result(result: Qt.QMatrix2x2.copyDataTo.Result) -> Qt.Action(Unit):
   match result:
-    case Qt.Outputs_List_F64{a <> b <> c <> d <> Nil{}}:
+    case Qt.QMatrix2x2.copyDataTo.Result{a <> b <> c <> d <> Nil{}}:
       do Qt.Action<Unit>:
         first: Bool <- Qt.F64.equal(a, Qt.F64{0, 1072693248})
         second: Bool <- Qt.F64.equal(b, Qt.F64{0, 1073741824})
@@ -58,9 +58,9 @@ def matrix_result(result: Qt.Outputs_List_F64) -> Qt.Action(Unit):
 
 def matrix(+value: Qt.QMatrix2x2) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    bad: Result<&1, &1, U32 & String, Qt.Outputs_List_F64> <- Qt.Action.attempt(Qt.Outputs_List_F64, Qt.QMatrix2x2.copyDataTo(value, Nil{}))
-    error(Qt.Outputs_List_F64, bad, 22)
-    Qt.Outputs_List_F64.with(Unit, Qt.QMatrix2x2.copyDataTo(value, Qt.F64{0, 0} <> Qt.F64{0, 0} <> Qt.F64{0, 0} <> Qt.F64{0, 0} <> Nil{}), matrix_result)
+    bad: Result<&1, &1, U32 & String, Qt.QMatrix2x2.copyDataTo.Result> <- Qt.Action.attempt(Qt.QMatrix2x2.copyDataTo.Result, Qt.QMatrix2x2.copyDataTo(value, Nil{}))
+    error(Qt.QMatrix2x2.copyDataTo.Result, bad, 22)
+    Qt.QMatrix2x2.copyDataTo.Result.with(Unit, Qt.QMatrix2x2.copyDataTo(value, Qt.F64{0, 0} <> Qt.F64{0, 0} <> Qt.F64{0, 0} <> Qt.F64{0, 0} <> Nil{}), matrix_result)
 
 def connected(+source: Qt.QObject, +target: Qt.QTimer, connection: Qt.QMetaObject.Connection) -> Qt.Action(Unit):
   do Qt.Action<Unit>:

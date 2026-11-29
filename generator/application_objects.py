@@ -23,7 +23,8 @@ def emit(g):
         operation = g.next_id
         g.next_id += 1
         g.cases.append(f'case {operation}: {{\n    return create_application(r, {kind}, {g.ids[name]});\n}}')
-        g.emit_effect(name + '.new', [], {'kind': 'object', 'bend': name, 'raw': 'U32'}, operation)
+        g.emit_effect(name + '.new', [], {'kind': 'object', 'bend': name, 'raw': 'U32'}, operation,
+                      doc='# Ownership: Scoped application handle. The runtime tears down the application at shutdown.')
 
 
 def requirement(g, m):

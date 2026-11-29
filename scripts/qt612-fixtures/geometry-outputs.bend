@@ -6,9 +6,9 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
     case True{}: Qt.Action.pure(Unit, Unit{})
     case False{}: Qt.Action.fail(Unit, 1, message)
 
-def check(result: Qt.Outputs_Bool_QGraphicsItem, panel: Qt.QGraphicsItem) -> Qt.Action(Unit):
+def check(result: Qt.QGraphicsItem.isBlockedByModalPanel.Result, panel: Qt.QGraphicsItem) -> Qt.Action(Unit):
   match result:
-    case Qt.Outputs_Bool_QGraphicsItem{result, output0}:
+    case Qt.QGraphicsItem.isBlockedByModalPanel.Result{result, output0}:
       require(result && U32.is_eq(Qt.QGraphicsItem.word(output0), Qt.QGraphicsItem.word(panel)), "Modal panel output did not preserve native identity")
 
 def scene(+scene: Qt.QGraphicsScene, +target: Qt.QGraphicsRectItem, +panel: Qt.QGraphicsRectItem) -> Qt.Action(Unit):
@@ -17,7 +17,7 @@ def scene(+scene: Qt.QGraphicsScene, +target: Qt.QGraphicsRectItem, +panel: Qt.Q
     Qt.QGraphicsScene.addItem(scene, Qt.QGraphicsRectItem.as_QGraphicsItem(panel))
     Qt.QGraphicsRectItem.setFlag__QGraphicsItem_GraphicsItemFlag_Bool(panel, Qt.QGraphicsItem.GraphicsItemFlag.ItemIsPanel(), True{})
     Qt.QGraphicsRectItem.setPanelModality(panel, Qt.QGraphicsItem.PanelModality.SceneModal())
-    result: Qt.Outputs_Bool_QGraphicsItem <- Qt.QGraphicsItem.isBlockedByModalPanel(Qt.QGraphicsRectItem.as_QGraphicsItem(target))
+    result: Qt.QGraphicsItem.isBlockedByModalPanel.Result <- Qt.QGraphicsItem.isBlockedByModalPanel(Qt.QGraphicsRectItem.as_QGraphicsItem(target))
     check(result, Qt.QGraphicsRectItem.as_QGraphicsItem(panel))
 
 def demo() -> Qt.Action(Unit):

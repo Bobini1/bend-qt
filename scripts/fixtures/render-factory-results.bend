@@ -57,11 +57,17 @@ def next_node(+probe: Qt.QObject, +window: Qt.QQuickWindow, +old: Qt.QSGNode, co
 type Scene is Data:
   Scene{item: Qt.QQuickItem, probe: Qt.QObject}
 
+def require_window(window: Maybe<&2, Qt.QQuickWindow>) -> Qt.Action(Qt.QQuickWindow):
+  match window:
+    case None{}: Qt.Action.fail(Qt.QQuickWindow, 22, "Rendering item has no window")
+    case Some{value}: Qt.Action.pure(Qt.QQuickWindow, value)
+
 def painted(+item: Qt.QQuickItem, +probe: Qt.QObject, old: Qt.QSGNode) -> Qt.Action(Qt.QSGNode):
   do Qt.Action<Qt.QSGNode>:
     +count: U32 <- recall(probe, "frames")
     remember(probe, "frames", U32.add(count, 1))
-    window: Qt.QQuickWindow <- Qt.QQuickItem.window(item)
+    found: Maybe<&2, Qt.QQuickWindow> <- Qt.QQuickItem.window(item)
+    window: Qt.QQuickWindow <- require_window(found)
     next_node(probe, window, old, count)
 
 def update(scene: Scene, old: Qt.QSGNode, data: Qt.QQuickItem.UpdatePaintNodeData) -> Qt.Action(Qt.QSGNode):

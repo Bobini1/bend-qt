@@ -6,27 +6,25 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
     case True{}: Qt.Action.pure(Unit, Unit{})
     case False{}: Qt.Action.fail(Unit, 1, message)
 
-def offsets(value: Qt.Outputs_String_Int32_Int32, expected: String, start: U32, end: U32) -> Qt.Action(Unit):
-  match value:
-    case Qt.Outputs_String_Int32_Int32{text, left, right}:
-      do Qt.Action<Unit>:
-        require(String.eq(text, expected), "Accessible text output changed")
-        require(U32.is_eq(Qt.Int32.word(left), start), "Accessible start offset changed")
-        require(U32.is_eq(Qt.Int32.word(right), end), "Accessible end offset changed")
+def offsets(text: String, left: Qt.Int32, right: Qt.Int32, expected: String, start: U32, end: U32) -> Qt.Action(Unit):
+  do Qt.Action<Unit>:
+    require(String.eq(text, expected), "Accessible text output changed")
+    require(U32.is_eq(Qt.Int32.word(left), start), "Accessible start offset changed")
+    require(U32.is_eq(Qt.Int32.word(right), end), "Accessible end offset changed")
 
 def text_demo(+text: Qt.QAccessibleTextInterface) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    attrs: Qt.Outputs_String_Int32_Int32 <- Qt.QAccessibleTextInterface.attributes(text, Qt.Int32{3})
-    offsets(attrs, "weight:bold", 2, 9)
-    +selection: Qt.Outputs_Int32_Int32 <- Qt.QAccessibleTextInterface.selection(text, Qt.Int32{0})
-    require(U32.is_eq(Qt.Int32.word(Qt.Outputs_Int32_Int32.arg0(selection)), 1), "Accessible selection start changed")
-    require(U32.is_eq(Qt.Int32.word(Qt.Outputs_Int32_Int32.arg1(selection)), 4), "Accessible selection end changed")
-    before: Qt.Outputs_String_Int32_Int32 <- Qt.QAccessibleTextInterface.textBeforeOffset(text, Qt.Int32{4}, Qt.QAccessible.TextBoundaryType.CharBoundary())
-    offsets(before, "l", 3, 4)
-    at: Qt.Outputs_String_Int32_Int32 <- Qt.QAccessibleTextInterface.textAtOffset(text, Qt.Int32{4}, Qt.QAccessible.TextBoundaryType.CharBoundary())
-    offsets(at, "o", 4, 5)
-    after: Qt.Outputs_String_Int32_Int32 <- Qt.QAccessibleTextInterface.textAfterOffset(text, Qt.Int32{4}, Qt.QAccessible.TextBoundaryType.CharBoundary())
-    offsets(after, " ", 5, 6)
+    +answer: Qt.QAccessibleTextInterface.attributes.Result <- Qt.QAccessibleTextInterface.attributes(text, Qt.Int32{3})
+    offsets(Qt.QAccessibleTextInterface.attributes.Result.returnValue(answer), Qt.QAccessibleTextInterface.attributes.Result.startOffset(answer), Qt.QAccessibleTextInterface.attributes.Result.endOffset(answer), "weight:bold", 2, 9)
+    +selection: Qt.QAccessibleTextInterface.selection.Result <- Qt.QAccessibleTextInterface.selection(text, Qt.Int32{0})
+    require(U32.is_eq(Qt.Int32.word(Qt.QAccessibleTextInterface.selection.Result.startOffset(selection)), 1), "Accessible selection start changed")
+    require(U32.is_eq(Qt.Int32.word(Qt.QAccessibleTextInterface.selection.Result.endOffset(selection)), 4), "Accessible selection end changed")
+    +answer: Qt.QAccessibleTextInterface.textBeforeOffset.Result <- Qt.QAccessibleTextInterface.textBeforeOffset(text, Qt.Int32{4}, Qt.QAccessible.TextBoundaryType.CharBoundary())
+    offsets(Qt.QAccessibleTextInterface.textBeforeOffset.Result.returnValue(answer), Qt.QAccessibleTextInterface.textBeforeOffset.Result.startOffset(answer), Qt.QAccessibleTextInterface.textBeforeOffset.Result.endOffset(answer), "l", 3, 4)
+    +answer: Qt.QAccessibleTextInterface.textAtOffset.Result <- Qt.QAccessibleTextInterface.textAtOffset(text, Qt.Int32{4}, Qt.QAccessible.TextBoundaryType.CharBoundary())
+    offsets(Qt.QAccessibleTextInterface.textAtOffset.Result.returnValue(answer), Qt.QAccessibleTextInterface.textAtOffset.Result.startOffset(answer), Qt.QAccessibleTextInterface.textAtOffset.Result.endOffset(answer), "o", 4, 5)
+    +answer: Qt.QAccessibleTextInterface.textAfterOffset.Result <- Qt.QAccessibleTextInterface.textAfterOffset(text, Qt.Int32{4}, Qt.QAccessible.TextBoundaryType.CharBoundary())
+    offsets(Qt.QAccessibleTextInterface.textAfterOffset.Result.returnValue(answer), Qt.QAccessibleTextInterface.textAfterOffset.Result.startOffset(answer), Qt.QAccessibleTextInterface.textAfterOffset.Result.endOffset(answer), " ", 5, 6)
 
 def number(value: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:

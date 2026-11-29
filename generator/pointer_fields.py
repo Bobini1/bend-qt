@@ -73,7 +73,8 @@ def emit(g):
         'r->result.owned_handle = r->result.word;', 'return true;']
     operation = g.next_id; g.next_id += 1
     g.cases.append(f'case {operation}: {{\n' + '\n'.join(lines) + '\n}')
-    g.emit_effect('QSGGeometry.AttributeSet.fromAttributes', [('stride', i32), ('attributes', values)], handle, operation)
+    g.emit_effect('QSGGeometry.AttributeSet.fromAttributes', [('stride', i32), ('attributes', values)], handle, operation,
+                  doc='# Ownership: the current scope owns the attribute set and its copied attribute array.')
 
 
 def cpp(g):

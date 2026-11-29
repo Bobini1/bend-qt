@@ -11,6 +11,7 @@ import video_buffers
 import lazy_values
 import durations
 import protected_fields
+import return_values
 
 
 def _inherited(g, name, stack=()):
@@ -223,4 +224,6 @@ def emit(g):
         operation = g.next_id
         g.next_id += 1
         g.cases.append(f'case {operation}: {{\n' + '\n'.join('    ' + line for line in lines) + '\n    return true;\n}')
-        g.emit_effect(field['public'], params, void if setter else t, operation, has_self=not field['static'])
+        note = None if setter else return_values.ownership_note(t)
+        g.emit_effect(field['public'], params, void if setter else t, operation, has_self=not field['static'],
+                      doc='# Ownership: ' + note if note else None)

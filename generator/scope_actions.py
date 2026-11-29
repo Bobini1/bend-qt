@@ -20,7 +20,9 @@ def emit(g):
 
 def escapes(g, name, kind=0):
     for public, mode in [('moveToParentScope', 0), ('detachFromScope', 1)]:
-        g.bend += [f'def {name}.{public}(value: {name}) -> Action({name}):',
+        cleanup = 'The parent Action scope now owns cleanup.' if mode == 0 else 'The caller now owns cleanup.'
+        g.bend += ['# Ownership: Same handle. ' + cleanup,
+                   f'def {name}.{public}(value: {name}) -> Action({name}):',
                    f'  do Action.Raw<Result<&1, &1, U32 & String, {name}>>:',
                    f'    result: Result<&1, &1, U32 & String, U32> <- Scope.transfer_raw({kind}, {name}.word(value), {mode})',
                    f'    return {name}.wrap(result)', '']

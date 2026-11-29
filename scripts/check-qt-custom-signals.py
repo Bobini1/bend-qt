@@ -22,12 +22,12 @@ def require(ok: Bool) -> Qt.Action(Unit):
     case True{}: Qt.Action.pure(Unit, Unit{})
     case False{}: Qt.Action.fail(Unit, 1, "Custom signal availability failed")
 
-def noop(state: Unit) -> Qt.Action(Unit):
+def noop() -> Qt.Action(Unit):
   Qt.Action.pure(Unit, Unit{})
 
 def object_cases(+object: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    connected: Qt.Connection <- Qt.Signal.connect(~finished(), ~Unit, ~noop, object, Unit{})
+    connected: Qt.Connection <- Qt.Signal.connectStateless(~finished(), ~noop(), object)
     Qt.Signal.emit(~finished(), object)
 
 def checks() -> Qt.Action(Unit):

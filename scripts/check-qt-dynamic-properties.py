@@ -18,7 +18,7 @@ def main():
     args = parser.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)
     helper = ROOT / 'generator/templates/dynamic_properties.cpp'
-    fixture = ROOT / 'examples/qt612/dynamic-properties-native.cpp'
+    fixture = ROOT / 'scripts/qt612-fixtures/dynamic-properties-native.cpp'
     (args.work / 'dynamic-properties-runtime.h').write_text(helper.read_text().replace('@QVARIANT_ID@', '1'))
     executable = args.work / 'native'
     flags = ['g++' if args.sanitize else 'clang++-19', '-std=c++17', '-pthread',

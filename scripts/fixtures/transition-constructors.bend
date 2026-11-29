@@ -21,8 +21,8 @@ def verify(+transition: Qt.QAbstractTransition, +source: Qt.QState) -> Qt.Action
   do Qt.Action<Unit>:
     actual: Qt.QState <- Qt.QAbstractTransition.sourceState(transition)
     require(U32.is_eq(Qt.QState.word(actual), Qt.QState.word(source)), "Transition lost its constructor source state")
-    parent: Qt.QObject <- Qt.QObject.parent(Qt.QAbstractTransition.as_QObject(transition))
-    require(U32.is_eq(Qt.QObject.word(parent), Qt.QState.word(source)), "Native source-state parenting was not preserved")
+    parent: Maybe<&2, Qt.QObject> <- Qt.QObject.parent(Qt.QAbstractTransition.as_QObject(transition))
+    require(U32.is_eq(Qt.QObject.word(Maybe.default(&2, Qt.QObject, parent, Qt.QObject{0})), Qt.QState.word(source)), "Native source-state parenting was not preserved")
     +probe: Qt.QObject <- Qt.QObject.new()
     Qt.QAbstractTransition.Virtual.eventTest.handle(~Unit, ~event_test, transition, Unit{})
     Qt.QAbstractTransition.Virtual.onTransition.handle(~Qt.QObject, ~on_transition, transition, probe)

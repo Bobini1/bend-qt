@@ -9,8 +9,9 @@ The intended Hub name is `bend-qt-bindings`; the import alias is `Qt`.
 
 Qt and Bend share the process main thread. Signals and virtual-method handlers
 run synchronously through the generated `Action` API. Scopes release handles
-and connections on success and failure. See the [API examples](packages/qt612/README.md),
-[embedding model](docs/embedding.md) and [application feature tests](docs/application-features.md).
+and connections on success and failure. Start with the [runnable examples](examples/qt612/README.md).
+The [package guide](packages/qt612/README.md) covers the API in detail, and
+the [embedding model](docs/embedding.md) explains how Bend calls Qt.
 
 The API target is the pinned PySide binding scope for the selected modules.
 
@@ -49,7 +50,8 @@ python3 scripts/check-qt612.py --bundle --generator-checks --reject-system-qt
 The Action proofs cover returned-Result policy and CPS composition. Native
 effects, scheduling and destruction rely on integration tests. A generated
 package is ready only after its required fresh consumer and validation checks
-pass. See [proof boundaries](docs/action-proofs.md).
+pass. See the [application feature tests](docs/application-features.md) and
+[proof boundaries](docs/action-proofs.md).
 
 ## Licensing
 

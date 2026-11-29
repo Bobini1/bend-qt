@@ -32,14 +32,14 @@ def reply(out: Maybe<&2, Qt.Int64>) -> Qt.@REPLY@:
     case None{}: Qt.@REPLY@{True{}, None{}}
     case Some{value}: Qt.@REPLY@{True{}, Some{Qt.Int64{42, 0}}}
 
-def forwarded(value: Qt.Outputs_Bool_Int64) -> Qt.Action(Unit):
+def forwarded(value: Qt.QAbstractNativeEventFilter.nativeEventFilter.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_Bool_Int64{accepted, number}:
+    case Qt.QAbstractNativeEventFilter.nativeEventFilter.Result{accepted, number}:
       require(accepted && U32.is_eq(Qt.Int64.lo(number), 42), "Native event forwarding lost result output")
 
 def forward(+event: Qt.NativeEvent, event_type: Qt.QByteArray, oracle: Qt.QAbstractNativeEventFilter) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    result: Qt.Outputs_Bool_Int64 <- Qt.QAbstractNativeEventFilter.nativeEventFilter(oracle, event_type, event)
+    result: Qt.QAbstractNativeEventFilter.nativeEventFilter.Result <- Qt.QAbstractNativeEventFilter.nativeEventFilter(oracle, event_type, event)
     forwarded(result)
 
 def header(+value: Qt.QByteArray) -> Qt.Action(Unit):
@@ -79,7 +79,7 @@ def stale(+record: Qt.QTimer) -> Qt.Action(Unit):
 
 def dispatch(+record: Qt.QTimer, +filter: Qt.QAbstractNativeEventFilter) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.@VIRTUAL@.handle(~Qt.QTimer, ~handler, filter, record)
+    Qt.QAbstractNativeEventFilter.Virtual.nativeEventFilter.handle(~Qt.QTimer, ~handler, filter, record)
     accepted: Bool <- Qt.Fixture.dispatch(filter, True{})
     require(accepted, "Qt dispatcher lost the handler result")
     stale(record)
@@ -130,7 +130,7 @@ def main():
     g.callback_functions = []
     g.callback_qml = False
     virtual = next(m for m in g.callback_methods.values() if m['function']['name'] == 'nativeEventFilter')
-    program = PROGRAM.replace('@VIRTUAL@', virtual['public']).replace('@ARGS@', virtual['payload']['bend']).replace('@REPLY@', virtual['result']['bend'])
+    program = PROGRAM.replace('@REPLY@', virtual['result']['bend'])
     (work / 'main.bend').write_text(program)
     event_filter = dict(kind='object', name='QAbstractNativeEventFilter', cpp='QAbstractNativeEventFilter *', bend='QAbstractNativeEventFilter', raw='U32', pointer=True, owned=True)
     operation = g.next_id; g.next_id += 1

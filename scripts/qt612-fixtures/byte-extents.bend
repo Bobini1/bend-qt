@@ -23,9 +23,9 @@ def byte(+value: Qt.QByteArray) -> Qt.Action(Unit):
     oversized(bad)
     Qt.QBitArray.with(Unit, Qt.QBitArray.fromBits(value, Qt.Int64{3, 0}), result => bits(result))
 
-def parsed(value: Qt.Outputs_QCborValue_QCborParserError) -> Qt.Action(Unit):
+def parsed(value: Qt.QCborValue.fromCbor__QByteArray_Int64.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_QCborValue_QCborParserError{item, error}:
+    case Qt.QCborValue.fromCbor__QByteArray_Int64.Result{item, error}:
       do Qt.Action<Unit>:
         integer: Qt.Int64 <- Qt.QCborValue.toInteger(item)
         require(U32.is_eq(Qt.Int64.lo(integer), 42), "Bounded CBOR parse changed its integer")
@@ -33,7 +33,7 @@ def parsed(value: Qt.Outputs_QCborValue_QCborParserError) -> Qt.Action(Unit):
 def add(reader: Qt.QCborStreamReader, +bytes: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QCborStreamReader.addData__QByteArray_Int64(reader, bytes, Qt.Int64{2, 0})
-    Qt.Outputs_QCborValue_QCborParserError.with(Unit, Qt.QCborValue.fromCbor__QByteArray_Int64(bytes, Qt.Int64{2, 0}), parsed)
+    Qt.QCborValue.fromCbor__QByteArray_Int64.Result.with(Unit, Qt.QCborValue.fromCbor__QByteArray_Int64(bytes, Qt.Int64{2, 0}), parsed)
 
 def reader(+value: Qt.QCborStreamReader) -> Qt.Action(Unit):
   do Qt.Action<Unit>:

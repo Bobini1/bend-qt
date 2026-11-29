@@ -8,7 +8,7 @@ def progressChanged() -> Qt.Signal:
 def buttonReady() -> Qt.Signal:
   Qt.Signal.define("buttonReady", [Qt.QPushButton.arg()])
 
-def ready(state: Unit, button: Qt.QPushButton) -> Qt.Action(Unit):
+def ready(button: Qt.QPushButton) -> Qt.Action(Unit):
   Qt.QPushButton.setText(button, "Ready")
 
 def received(probe: Qt.QObject, percent: Qt.Int32, title: String) -> Qt.Action(Unit):
@@ -31,7 +31,7 @@ def connected(+object: Qt.QObject, +probe: Qt.QObject, button: Qt.QPushButton) -
   Qt.Connection.with(Unit,
     Qt.Signal.connect(~progressChanged(), ~Qt.QObject, ~received, object, probe),
     connection => Qt.Connection.with(Unit,
-      Qt.Signal.connect(~buttonReady(), ~Unit, ~ready, object, Unit{}),
+      Qt.Signal.connectStateless(~buttonReady(), ~ready, object),
       button_connection => emit_once(object, probe, button)))
 
 def checks() -> Qt.Action(Unit):

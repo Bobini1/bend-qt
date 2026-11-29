@@ -37,6 +37,7 @@ import qio_pipe
 import native_linker
 OUT = ROOT / "build/qt612/check/signal-native"
 SIGNALS = ('QActionGroup.triggered', 'QNetworkAccessManager.authenticationRequired')
+TIMEOUT_SCALE = float(os.environ.get('BQT_CHECK_TIMEOUT_SCALE', '1'))
 
 # A QObject passed by reference has no public Qt signal this profile can emit.
 SENDER = r'''#include <QtCore/QObject>
@@ -281,7 +282,7 @@ int main(int argc, char **argv)
 
 def run(command, env, timeout):
     result = subprocess.run([str(x) for x in command], cwd=ROOT, env=env,
-                            text=True, capture_output=True, timeout=timeout)
+                            text=True, capture_output=True, timeout=timeout * TIMEOUT_SCALE)
     if result.returncode:
         raise RuntimeError(f"{command}: {result.returncode}\n{result.stdout[-6000:]}\n{result.stderr[-6000:]}")
     return result
@@ -317,7 +318,7 @@ def connect(object: Qt.{sender}) -> Qt.Action(Qt.Connection):
   Qt.Signal.connect(~Qt.{owner}.{signal}(), ~Unit, ~handler, object, Unit{{}})
 ''')
         checked = subprocess.run([bend, str(source), '--check-only'], cwd=ROOT,
-                                 text=True, capture_output=True, timeout=120)
+                                 text=True, capture_output=True, timeout=120 * TIMEOUT_SCALE)
         diagnostic = (checked.stdout + checked.stderr).strip()
         (OUT / f'types-{name}.log').write_text(diagnostic + '\n')
         if valid:

@@ -194,6 +194,10 @@ def conversion_policy(t):
             'native_const', 'owned', 'buffer', 'retained_bytes_snapshot', 'gl_mapping', 'file_mapping',
             'static_native_view', 'native_result_view')
     result = {key: t[key] for key in keys if key in t}
+    if 'nullable_handle' in t:
+        result['nullability'] = 'nullable'
+    elif t.get('pointer') and t['kind'] in ('object', 'value'):
+        result['nullability'] = 'required' if t.get('required_pointer') else t.get('nullability', 'unaudited')
     if 'children' in t:
         result['children'] = [conversion_policy(child) for child in t['children']]
     return result

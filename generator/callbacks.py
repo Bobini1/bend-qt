@@ -371,7 +371,8 @@ def emit(g):
     return true;
 }}''')
         g.emit_effect('QSGMaterialType.identifier', [('key', dict(kind='string', bend='String', raw='String'))],
-                      dict(kind='object', bend='QSGMaterialType', raw='U32'), operation)
+                      dict(kind='object', bend='QSGMaterialType', raw='U32'), operation,
+                      doc='# Ownership: the first lookup acquires a scoped handle. Repeated lookups share that handle while it is live.')
     g.bend.append((HERE / 'templates/handlers.bend').read_text().removeprefix('import Base\n\n'))
     g.callback_operations = {}
     for public, params, result, function, has_self in [
@@ -417,7 +418,7 @@ def emit(g):
             ('Internal.Qml.installBridge', [], unit, 'callback_qml_install'),
             ('Qml.registerSource', [('uri', text), ('major', word), ('minor', word), ('name', text), ('source', text)], word, 'callback_qml_register_source'),
             ('Internal.Qml.handler', [('state', effect_transport.handler(function, 'Internal.Qml.Handler.invoke'))],
-             dict(kind='object', bend='QmlHandler', raw='U32'), 'callback_qml_handler'),
+             dict(kind='object', bend='QmlHandler', raw='U32', owned=True), 'callback_qml_handler'),
             ('QmlHandler.release', [('self', dict(bend='QmlHandler', raw='U32'))], unit, 'callback_qml_release')]:
             operation = g.next_id
             g.next_id += 1
@@ -505,7 +506,11 @@ def emit(g):
                 factory = 'bqt_create_' + str(operation)
                 c['factories'].append((factory, lines))
                 g.cases.append(f'case {operation}: {{\n    return {native_class}::{factory}(r);\n}}')
-                g.emit_effect(bend_ident(name) + suffix, [(f'arg{i}', t) for i, t in enumerate(inputs)], return_type, operation)
+                ownership = '# Ownership: new proxy registered for cleanup in the current scope.'
+                if g.classes[name]['qobject']:
+                    ownership += ' A native parent owns a parented proxy.'
+                g.emit_effect(bend_ident(name) + suffix, [(f'arg{i}', t) for i, t in enumerate(inputs)],
+                              return_type, operation, doc=ownership)
                 schema_name = constructor.get('schema_names', {}).get(bend_ident(name) + suffix)
                 if schema_name:
                     c['schema_constructors'].append(dict(name=schema_name, operation=operation, inputs=inputs))
@@ -567,7 +572,8 @@ def _emit_shared_factory(g, c, carrier, suffix, function, inputs, expressions, a
     g.cases.append(f'case {operation}: {{\n    return {proxy}::{factory}(r);\n}}')
     g.emit_effect(carrier + suffix,
                   [(f'arg{i}', t) for i, t in enumerate(inputs)],
-                  dict(kind='value', bend=carrier, raw='U32'), operation)
+                  dict(kind='value', bend=carrier, raw='U32'), operation,
+                  doc='# Ownership: the current scope releases the returned shared holder.')
 
 
 def thread_branch(method, result_type, values, fallback, callback_fallback):

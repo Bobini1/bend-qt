@@ -160,7 +160,9 @@ def emit(g):
             lines = ['NativeCallScope scope;', f'auto *view = get<{name}>(r, r->self, {g.ids[name]}, false, false);',
                      'if (r->error) return true;'] + body + ['return true;']
             g.cases.append(f'case {operation}: {{\n' + '\n'.join('    ' + line for line in lines) + '\n}')
-            g.emit_effect(name + '.' + method, [('self', handle)] + args, result, operation, has_self=True)
+            doc = ('# Ownership: Scoped element view. It expires if the span loses the element.'
+                   if method == 'ref' else None)
+            g.emit_effect(name + '.' + method, [('self', handle)] + args, result, operation, has_self=True, doc=doc)
         effect('size', [], wide, ['if (!view->observe(r, *view, false)) return true;', 'r->result = wide_value(view->size);'])
         effect('isReadOnly', [], boolean, ['r->result.word = view->readonly;'])
         checked_index = ['auto index = wide_bits(r->arguments[0]);',

@@ -161,6 +161,9 @@ def arguments(name, t):
     """Raw transport values of the Bend value `name`."""
     # A constant is fixed by the generated def, not passed by its caller.
     if 'constant' in t: return [str(t['constant'])]
+    if 'nullable_handle' in t:
+        handle = t['nullable_handle']
+        return [f'Internal.nullableObjectWord({handle}, {handle}.word, {name})']
     if t['raw'] == 'Wire': return [f'{t["codec"]}.encode({name})']
     if t['raw'] == 'U32 & U32': return [f'{t["bend"]}.lo({name})', f'{t["bend"]}.hi({name})']
     if t['bend'] in ('U32', 'String'): return [name]
@@ -184,15 +187,25 @@ def emit(g, public, params, ret, operation, *, has_self=False, alias=None, doc=N
     public_params = [f'~S: Data, ~f: {handlers[0]["function"]}'] if handlers else []
     public_params += [('+' if t['raw'] == 'U32 & U32' else '') + n + ': ' + ('S' if t['raw'] == 'Handler' else t['bend'])
                       for n, t in params if 'constant' not in t]
+    if not doc:
+        from return_values import ownership_note
+        ownership = ownership_note(ret)
+        if ownership:
+            doc = '# Ownership: ' + ownership
     if doc:
         g.bend.append(doc)
     g.bend += [f'def {public}({", ".join(public_params)}) -> Action({ret["bend"]}):']
     if ret['bend'] in ('U32', 'String', 'Unit'):
         g.bend += ['  ' + call, '']
     else:
-        wrap = ret['codec'] + '.wrap' if raw_ret == 'Wire' else 'bool_wrap' if ret['bend'] == 'Bool' else ret['bend'] + '.wrap'
+        if 'nullable_handle' in ret:
+            name = ret['nullable_handle']
+            wrapped = f'Internal.nullableObject({name}, word => {name}{{word}}, result)'
+        else:
+            wrap = ret['codec'] + '.wrap' if raw_ret == 'Wire' else 'bool_wrap' if ret['bend'] == 'Bool' else ret['bend'] + '.wrap'
+            wrapped = f'{wrap}(result)'
         g.bend += [f'  do Action.Raw<{result_type(ret["bend"])}>:',
-                   f'    result: {result_type(raw_ret)} <- {call}', f'    return {wrap}(result)', '']
+                   f'    result: {result_type(raw_ret)} <- {call}', f'    return {wrapped}', '']
 
 
 def effects(g):

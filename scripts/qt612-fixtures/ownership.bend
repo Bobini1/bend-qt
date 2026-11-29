@@ -14,7 +14,7 @@ def expect_error(-A: Type, result: Result<&1, &1, U32 & String, A>, expected: U3
 def give_child(parent: Qt.QObject, +child: Qt.QObject) -> Qt.Action(Qt.QObject):
   do Qt.Action<Qt.QObject>:
     Qt.QObject.setObjectName(child, "Transferred🎵")
-    Qt.QObject.setParent(child, parent)
+    Qt.QObject.setParent(child, Some{parent})
     strict: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QObject.destroy(child))
     expect_error(Unit, strict, 1)
     return child
@@ -24,23 +24,23 @@ def parent_case(+parent: Qt.QObject) -> Qt.Action(Qt.QObject):
     +child: Qt.QObject <- Qt.QObject.with(Qt.QObject, Qt.QObject.new(), value => give_child(parent, value))
     text: String <- Qt.QObject.objectName(child)
     require(String.eq(text, "Transferred🎵"), "Inner scope deleted a transferred child")
-    alias: Qt.QObject <- Qt.QObject.parent(child)
-    require(U32.is_eq(Qt.QObject.word(alias), Qt.QObject.word(parent)), "Parent identity changed")
-    cycle: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QObject.setParent(parent, child))
+    alias: Maybe<&2, Qt.QObject> <- Qt.QObject.parent(child)
+    require(U32.is_eq(Qt.QObject.word(Maybe.default(&2, Qt.QObject, alias, Qt.QObject{0})), Qt.QObject.word(parent)), "Parent identity changed")
+    cycle: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QObject.setParent(parent, Some{child}))
     expect_error(Unit, cycle, 22)
-    self_cycle: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QObject.setParent(parent, parent))
+    self_cycle: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QObject.setParent(parent, Some{parent}))
     expect_error(Unit, self_cycle, 22)
-    root: Qt.QObject <- Qt.QObject.parent(parent)
-    unchanged: Qt.QObject <- Qt.QObject.parent(child)
-    require(U32.is_eq(Qt.QObject.word(root), 0) && U32.is_eq(Qt.QObject.word(unchanged), Qt.QObject.word(parent)), "Rejected cycle changed the native tree")
+    root: Maybe<&2, Qt.QObject> <- Qt.QObject.parent(parent)
+    unchanged: Maybe<&2, Qt.QObject> <- Qt.QObject.parent(child)
+    require(Maybe.is_none(&2, Qt.QObject, root) && U32.is_eq(Qt.QObject.word(Maybe.default(&2, Qt.QObject, unchanged, Qt.QObject{0})), Qt.QObject.word(parent)), "Rejected cycle changed the native tree")
     return child
 
 def detached_parent(+parent: Qt.QObject) -> Qt.Action(Qt.QObject):
   do Qt.Action<Qt.QObject>:
     +child: Qt.QObject <- Qt.QObject.with(Qt.QObject, Qt.QObject.new(), value => give_child(parent, value))
-    Qt.QObject.setParent(child, Qt.QObject{0})
-    owner: Qt.QObject <- Qt.QObject.parent(child)
-    require(U32.is_eq(Qt.QObject.word(owner), 0), "Child was not detached")
+    Qt.QObject.setParent(child, None{})
+    owner: Maybe<&2, Qt.QObject> <- Qt.QObject.parent(child)
+    require(Maybe.is_none(&2, Qt.QObject, owner), "Child was not detached")
     return child
 
 def detached_child(+child: Qt.QObject) -> Qt.Action(Unit):
@@ -55,7 +55,7 @@ def born_child(+parent: Qt.QObject, +child: Qt.QObject) -> Qt.Action(Qt.QObject)
     # neither acquire a second ownership claim nor restore Bend ownership.
     initial: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QObject.destroy(child))
     expect_error(Unit, initial, 1)
-    Qt.QObject.setParent(child, parent)
+    Qt.QObject.setParent(child, Some{parent})
     unchanged: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QObject.destroy(child))
     expect_error(Unit, unchanged, 1)
     return child
@@ -64,12 +64,12 @@ def constructor_parent(+parent: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +child: Qt.QObject <- Qt.QObject.with(Qt.QObject, Qt.QObject.new__QObject(parent), value => born_child(parent, value))
     Qt.QObject.setObjectName(child, "Constructor-owned child")
-    Qt.QObject.setParent(child, Qt.QObject{0})
+    Qt.QObject.setParent(child, None{})
     Qt.QObject.destroy(child)
 
 def fail_after_transfer(parent: Qt.QObject, child: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QObject.setParent(child, parent)
+    Qt.QObject.setParent(child, Some{parent})
     Qt.Action.fail(Unit, 39, "Body failed after ownership transfer")
 
 def failed_parent(+parent: Qt.QObject) -> Qt.Action(Unit):
@@ -89,22 +89,27 @@ def give_widget(window: Qt.QMainWindow, +widget: Qt.QWidget) -> Qt.Action(Qt.QWi
     expect_error(Unit, strict, 1)
     return widget
 
-def central_taken(+taken: Qt.QWidget) -> Qt.Action(Unit):
-  do Qt.Action<Unit>:
-    owner: Qt.QObject <- Qt.QWidget.parent(taken)
-    require(U32.is_eq(Qt.QObject.word(owner), 0), "takeCentralWidget left a native parent")
-    Qt.QWidget.destroy(taken)
+def central_taken(result: Maybe<&2, Qt.QWidget>, child: Qt.QWidget) -> Qt.Action(Unit):
+  match result:
+    case None{}: Qt.Action.fail(Unit, 1, "Expected the central widget")
+    case Some{+taken}:
+      do Qt.Action<Unit>:
+        require(U32.is_eq(Qt.QWidget.word(taken), Qt.QWidget.word(child)), "Taking widget changed its handle")
+        owner: Maybe<&2, Qt.QObject> <- Qt.QWidget.parent(taken)
+        require(Maybe.is_none(&2, Qt.QObject, owner), "takeCentralWidget left a native parent")
+        Qt.QWidget.destroy(taken)
 
 def main_window(+window: Qt.QMainWindow) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +child: Qt.QWidget <- Qt.QWidget.with(Qt.QWidget, Qt.QWidget.new(), value => give_widget(window, value))
-    alias: Qt.QWidget <- Qt.QMainWindow.centralWidget(window)
-    require(U32.is_eq(Qt.QWidget.word(alias), Qt.QWidget.word(child)), "Central widget identity was lost")
-    +taken: Qt.QWidget <- Qt.QMainWindow.takeCentralWidget(window)
-    require(U32.is_eq(Qt.QWidget.word(taken), Qt.QWidget.word(child)), "Taking widget changed its handle")
-    Qt.QWidget.with(Unit, Qt.Action.pure(Qt.QWidget, taken), value => central_taken(value))
-    empty: Qt.QWidget <- Qt.QMainWindow.centralWidget(window)
-    require(U32.is_eq(Qt.QWidget.word(empty), 0), "Central widget was not removed")
+    alias: Maybe<&2, Qt.QWidget> <- Qt.QMainWindow.centralWidget(window)
+    require(U32.is_eq(Qt.QWidget.word(Maybe.default(&2, Qt.QWidget, alias, Qt.QWidget{0})), Qt.QWidget.word(child)), "Central widget identity was lost")
+    taken: Maybe<&2, Qt.QWidget> <- Qt.QMainWindow.takeCentralWidget(window)
+    central_taken(taken, child)
+    again: Maybe<&2, Qt.QWidget> <- Qt.QMainWindow.takeCentralWidget(window)
+    require(Maybe.is_none(&2, Qt.QWidget, again), "Taking an empty central widget produced a handle")
+    empty: Maybe<&2, Qt.QWidget> <- Qt.QMainWindow.centralWidget(window)
+    require(Maybe.is_none(&2, Qt.QWidget, empty), "Central widget was not removed")
     stale: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QWidget.objectName(child))
     expect_error(String, stale, 116)
 
@@ -113,9 +118,8 @@ def preparented_window(+window: Qt.QMainWindow) -> Qt.Action(Unit):
     +child: Qt.QWidget <- Qt.QWidget.with(Qt.QWidget, Qt.QWidget.new__QWidget(Qt.QMainWindow.as_QWidget(window)), value => give_widget(window, value))
     text: String <- Qt.QWidget.objectName(child)
     require(String.eq(text, "Central🎵"), "Adopting a preparented central widget restored scope ownership")
-    +taken: Qt.QWidget <- Qt.QMainWindow.takeCentralWidget(window)
-    require(U32.is_eq(Qt.QWidget.word(taken), Qt.QWidget.word(child)), "Preparented take lost identity")
-    Qt.QWidget.with(Unit, Qt.Action.pure(Qt.QWidget, taken), value => central_taken(value))
+    taken: Maybe<&2, Qt.QWidget> <- Qt.QMainWindow.takeCentralWidget(window)
+    central_taken(taken, child)
 
 def give_jar(manager: Qt.QNetworkAccessManager, +jar: Qt.QNetworkCookieJar) -> Qt.Action(Qt.QNetworkCookieJar):
   do Qt.Action<Qt.QNetworkCookieJar>:
@@ -175,8 +179,8 @@ def delegate_parent(+parent: Qt.QWidget) -> Qt.Action(Unit):
 def unparented_editor(+editor: Qt.QWidget) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     require(U32.is_ne(Qt.QWidget.word(editor), 0), "Native factory returned no standalone editor")
-    owner: Qt.QObject <- Qt.QWidget.parent(editor)
-    require(U32.is_eq(Qt.QObject.word(owner), 0), "Standalone editor acquired an unexpected parent")
+    owner: Maybe<&2, Qt.QObject> <- Qt.QWidget.parent(editor)
+    require(Maybe.is_none(&2, Qt.QObject, owner), "Standalone editor acquired an unexpected parent")
     Qt.QWidget.destroy(editor)
 
 def demo() -> Qt.Action(Unit):

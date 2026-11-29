@@ -4,6 +4,7 @@ Every mapping is checked against decltype(the actual Qt call) in generated C++.
 The public value is an optional typed payload plus a copied structured error.
 No borrowed QDBusError or Python helper object escapes the call.
 """
+from return_values import ownership_note
 
 
 def scalar(name, **fields):
@@ -160,6 +161,8 @@ def bend(g):
              'def DBusError.message(value: DBusError) -> String:', '  DBusError.arg2(value)', '']
     for typ, t in sorted(replies.items()):
         value = t['dbus_value']['bend']
+        if ownership_note(t['dbus_value']):
+            lines.append('# Ownership: Each handle belongs to the same cleanup owner as the corresponding reply field.')
         lines += [f'def {typ}.value(reply: {typ}) -> Maybe<&2, {value}>:', f'  {typ}.arg0(reply)', '',
                   f'def {typ}.error(reply: {typ}) -> DBusError:', f'  {typ}.arg1(reply)', '',
                   f'def {typ}.isValid(reply: {typ}) -> Bool:',

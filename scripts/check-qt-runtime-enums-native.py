@@ -17,7 +17,7 @@ def main():
     args = parser.parse_args()
     qt, work = args.qt_root.resolve(), args.work.resolve()
     work.mkdir(parents=True, exist_ok=True)
-    source = ROOT / 'examples/qt612/runtime-enums-native.cpp'
+    source = ROOT / 'scripts/qt612-fixtures/runtime-enums-native.cpp'
     subprocess.run([qt / 'libexec/moc', source, '-o', work / 'runtime-enums-native.moc'], check=True)
     executable = work / 'runtime-enums-native'
     subprocess.run(['clang++-19', '-std=c++17', '-fPIC', '-I' + str(work),

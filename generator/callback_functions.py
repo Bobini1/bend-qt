@@ -214,7 +214,10 @@ def emit(g):
         g.emit_effect(item['public'], ([] if f['static'] else [('self', dict(bend=bend_ident(owner), raw='U32'))]) +
                       [(f'arg{i}', t) for i, t in enumerate(args)] +
                       [('state', effect_transport.handler(method['handler'], method['public'] + '.invoke'))],
-                      item['return_'], operation, has_self=not f['static'])
+                      item['return_'], operation, has_self=not f['static'],
+                      doc=('# Ownership: borrowed network reply. The handle expires when Qt deletes the reply. '
+                           'The QRestReply passed to the handler is valid only during that invocation.')
+                      if (item.get('surface') or {}).get('reply') else None)
         if 'output_map' in (item.get('surface') or {}) and owner not in cleared:
             cleared.add(owner)
             operation = g.next_id

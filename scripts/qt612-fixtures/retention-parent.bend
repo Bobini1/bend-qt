@@ -55,8 +55,8 @@ def menu_case(+button: Qt.QPushButton) -> Qt.Action(Unit):
     +old: Qt.QMenu <- Qt.QMenu.with(Qt.QMenu, Qt.QMenu.new(), menu => attach_menu(button, menu))
     title: String <- Qt.QMenu.title(old)
     require(String.eq(title, "Retained menu🎵"), "Menu scope deleted a retained menu")
-    parent: Qt.QObject <- Qt.QMenu.parent(old)
-    require(U32.is_eq(Qt.QObject.word(parent), 0), "Button unexpectedly owns the menu")
+    parent: Maybe<&2, Qt.QObject> <- Qt.QMenu.parent(old)
+    require(Maybe.is_none(&2, Qt.QObject, parent), "Button unexpectedly owns the menu")
     +current: Qt.QMenu <- Qt.QMenu.new()
     failure: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QMenu.with(Unit, Qt.Action.pure(Qt.QMenu, current), menu => failed_menu(button, menu)))
     expect_error(Unit, failure, 83)
@@ -75,11 +75,15 @@ def attach_widget(area: Qt.QScrollArea, +widget: Qt.QWidget) -> Qt.Action(Qt.QWi
     Qt.QScrollArea.setWidget(area, widget)
     return widget
 
-def taken_widget(+widget: Qt.QWidget) -> Qt.Action(Unit):
-  do Qt.Action<Unit>:
-    parent: Qt.QObject <- Qt.QWidget.parent(widget)
-    require(U32.is_eq(Qt.QObject.word(parent), 0), "takeWidget left its native parent")
-    Qt.QWidget.destroy(widget)
+def taken_widget(result: Maybe<&2, Qt.QWidget>, current: Qt.QWidget) -> Qt.Action(Unit):
+  match result:
+    case None{}: Qt.Action.fail(Unit, 1, "Expected the scroll area's widget")
+    case Some{+widget}:
+      do Qt.Action<Unit>:
+        require(U32.is_eq(Qt.QWidget.word(widget), Qt.QWidget.word(current)), "takeWidget lost identity")
+        parent: Maybe<&2, Qt.QObject> <- Qt.QWidget.parent(widget)
+        require(Maybe.is_none(&2, Qt.QObject, parent), "takeWidget left its native parent")
+        Qt.QWidget.destroy(widget)
 
 def scroll_case(+area: Qt.QScrollArea) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -91,10 +95,11 @@ def scroll_case(+area: Qt.QScrollArea) -> Qt.Action(Unit):
     expect_error(String, gone, 116)
     name: String <- Qt.QWidget.objectName(current)
     require(String.eq(name, "Scroll child"), "Adopted widget did not survive its scope")
-    +taken: Qt.QWidget <- Qt.QScrollArea.takeWidget(area)
-    require(U32.is_eq(Qt.QWidget.word(taken), Qt.QWidget.word(current)), "takeWidget lost identity")
+    taken: Maybe<&2, Qt.QWidget> <- Qt.QScrollArea.takeWidget(area)
     pins(0)
-    Qt.QWidget.with(Unit, Qt.Action.pure(Qt.QWidget, taken), widget => taken_widget(widget))
+    taken_widget(taken, current)
+    again: Maybe<&2, Qt.QWidget> <- Qt.QScrollArea.takeWidget(area)
+    require(Maybe.is_none(&2, Qt.QWidget, again), "Taking an empty scroll area's widget produced a handle")
     gone_current: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QWidget.objectName(current))
     expect_error(String, gone_current, 116)
 
@@ -119,7 +124,11 @@ def replacement_model(combo: Qt.QComboBox, +model: Qt.QStringListModel) -> Qt.Ac
 
 def retarget_combo(+completer: Qt.QCompleter, +combo: Qt.QComboBox) -> Qt.Action(Qt.QStringListModel):
   do Qt.Action<Qt.QStringListModel>:
+    initial: Maybe<&2, Qt.QLineEdit> <- Qt.QComboBox.lineEdit(combo)
+    require(Maybe.is_none(&2, Qt.QLineEdit, initial), "Non-editable combo reported a line editor")
     Qt.QComboBox.setEditable(combo, True{})
+    editor: Maybe<&2, Qt.QLineEdit> <- Qt.QComboBox.lineEdit(combo)
+    require(Maybe.is_some(&2, Qt.QLineEdit, editor), "Editable combo did not expose its line editor")
     old: Qt.QStringListModel <- Qt.QStringListModel.with(Qt.QStringListModel, Qt.QStringListModel.new(), model => first_model(combo, completer, model))
     +current: Qt.QStringListModel <- Qt.QStringListModel.with(Qt.QStringListModel, Qt.QStringListModel.new(), model => replacement_model(combo, model))
     gone: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QStringListModel.objectName(old))
@@ -151,12 +160,12 @@ def attach_mime(drag: Qt.QDrag, +mime: Qt.QMimeData) -> Qt.Action(Qt.QMimeData):
 
 def mime_case(source: Qt.QObject, +drag: Qt.QDrag) -> Qt.Action(Qt.QMimeData):
   do Qt.Action<Qt.QMimeData>:
-    parent: Qt.QObject <- Qt.QDrag.parent(drag)
-    require(U32.is_eq(Qt.QObject.word(parent), Qt.QObject.word(source)), "QDrag constructor did not establish native parenting")
+    parent: Maybe<&2, Qt.QObject> <- Qt.QDrag.parent(drag)
+    require(U32.is_eq(Qt.QObject.word(Maybe.default(&2, Qt.QObject, parent, Qt.QObject{0})), Qt.QObject.word(source)), "QDrag constructor did not establish native parenting")
     +old: Qt.QMimeData <- Qt.QMimeData.with(Qt.QMimeData, Qt.QMimeData.new(), mime => attach_mime(drag, mime))
     # Qt 6.12 owns this MIME data without making it a QObject child.
-    native_parent: Qt.QObject <- Qt.QMimeData.parent(old)
-    require(U32.is_eq(Qt.QObject.word(native_parent), 0), "MIME fixture does not exercise non-parent ownership")
+    native_parent: Maybe<&2, Qt.QObject> <- Qt.QMimeData.parent(old)
+    require(Maybe.is_none(&2, Qt.QObject, native_parent), "MIME fixture does not exercise non-parent ownership")
     strict: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QMimeData.destroy(old))
     expect_error(Unit, strict, 16)
     +current: Qt.QMimeData <- Qt.QMimeData.with(Qt.QMimeData, Qt.QMimeData.new(), mime => attach_mime(drag, mime))
@@ -230,8 +239,8 @@ def document_case(+edit: Qt.QTextEdit) -> Qt.Action(Unit):
     gone: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QTextDocument.toPlainText(old))
     expect_error(String, gone, 116)
     +default_document: Qt.QTextDocument <- Qt.QTextEdit.document(edit)
-    parent: Qt.QObject <- Qt.QTextDocument.parent(default_document)
-    require(U32.is_ne(Qt.QObject.word(parent), 0), "Default document lost native ownership")
+    parent: Maybe<&2, Qt.QObject> <- Qt.QTextDocument.parent(default_document)
+    require(Maybe.is_some(&2, Qt.QObject, parent), "Default document lost native ownership")
     strict: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QTextDocument.destroy(default_document))
     expect_error(Unit, strict, 1)
     Qt.QTextEdit.setPlainText(edit, "Default document is usable")
@@ -239,8 +248,23 @@ def document_case(+edit: Qt.QTextEdit) -> Qt.Action(Unit):
     require(String.eq(default_text, "Default document is usable"), "Null document reset lost its replacement")
     pins(0)
 
+def wizard_page_case(+wizard: Qt.QWizard) -> Qt.Action(Unit):
+  do Qt.Action<Unit>:
+    missing: Result<&1, &1, U32 & String, Qt.Int32> <- Qt.Action.attempt(Qt.Int32, Qt.QWizard.addPage(wizard, Qt.QWizardPage{0}))
+    expect_error(Qt.Int32, missing, 22)
+    +expired: Qt.QWizardPage <- Qt.QWizardPage.new()
+    Qt.QWizardPage.destroy(expired)
+    stale: Result<&1, &1, U32 & String, Qt.Int32> <- Qt.Action.attempt(Qt.Int32, Qt.QWizard.addPage(wizard, expired))
+    expect_error(Qt.Int32, stale, 116)
+    page: Qt.QWizardPage <- Qt.QWizardPage.new()
+    +id: Qt.Int32 <- Qt.QWizard.addPage(wizard, page)
+    require(U32.is_eq(Qt.Int32.word(id), 0), "Rejected input consumed a wizard page ID")
+    found: Maybe<&2, Qt.QWizardPage> <- Qt.QWizard.page(wizard, id)
+    require(Maybe.is_some(&2, Qt.QWizardPage, found), "Valid wizard page was not registered")
+
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
+    Qt.QWizard.with(Unit, Qt.QWizard.new(), wizard => wizard_page_case(wizard))
     Qt.QLineEdit.with(Unit, Qt.QLineEdit.new(), edit => validator_case(edit))
     Qt.QPushButton.with(Unit, Qt.QPushButton.new(), button => menu_case(button))
     Qt.QScrollArea.with(Unit, Qt.QScrollArea.new(), area => scroll_case(area))

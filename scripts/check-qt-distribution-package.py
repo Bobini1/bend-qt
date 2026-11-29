@@ -128,6 +128,33 @@ def absent(binary,payload,label):
     if payload[-256:] in binary and payload in binary:
         raise RuntimeError('Core retained an optional payload: '+label)
 
+def check_ownership_notes(source):
+    """Check the signatures consumers see, including handles inside result records."""
+    handles = set(re.findall(r'^type ([\w.]+) is Data:\n  [\w.]+\{handle: U32\}$', source, re.M))
+    if 'QObject' not in handles or 'Connection' not in handles:
+        raise ValueError('Expected QObject and Connection handle declarations')
+    fields = {}
+    for record in re.finditer(r'^type ([\w.]+)(?:<[^\n]+>)? is Data:\n((?:  [^\n]+\n)+)', source, re.M):
+        field_types = set()
+        for constructor in re.findall(r'\{([^}\n]+)\}', record[2]):
+            types = re.sub(r'\b\w+:\s*', '', constructor)
+            field_types.update(re.findall(r'[\w.]+', types))
+        fields[record[1]] = field_types
+    while nested := {name for name, types in fields.items() if types & handles} - handles:
+        handles.update(nested)
+    previous = ''
+    for line in source.splitlines():
+        if line.startswith('def ') and not previous.startswith('# Ownership: '):
+            signature = re.fullmatch(r'def ([\w.]+)\(.*\) -> (.*):', line)
+            if signature and not signature[1].startswith(('raw_', 'native_', 'Internal.', 'Codec.')):
+                if handles.intersection(re.findall(r'[\w.]+', signature[2])):
+                    raise ValueError('Missing ownership contract on ' + signature[1])
+        previous = line
+    for name, contract in [('QObject.parent', 'Borrowed'), ('QQmlIncubator.object', 'Owned'),
+                           ('QQmlComponent.create', 'Owned'), ('QWidget.as_QObject', 'Alias')]:
+        if not re.search(r'^# Ownership: ' + contract + r'[^\n]*\ndef ' + re.escape(name) + r'\(', source, re.M):
+            raise ValueError(f'Missing {contract} ownership contract on {name}')
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--package',type=Path,default=ROOT/'packages/qt612')
@@ -138,6 +165,9 @@ def main():
     package=args.package.resolve();work=args.work.resolve();work.mkdir(parents=True,exist_ok=True)
     coverage=json.loads((package/'coverage.json').read_text())
     profile=json.loads(args.profile.read_text())
+    # The same Bend handle type covers very different cleanup contracts.
+    # Check the declaration comments in the final, merged consumer package.
+    check_ownership_notes((package / 'qt.bend').read_text())
     if coverage['minimum_qt']!=profile['minimum_qt'] or coverage['minimum_qt']!=installed_version(args.qt_root):
         raise ValueError('The package, profile and runtime must name the same Qt release')
     modules=coverage['native_payload'].get('modules')
@@ -157,6 +187,11 @@ def main():
     programs=[('distribution-core',CORE,'QT_DISTRIBUTION_CORE_OK'),
               ('distribution-families',FAMILIES,'QT_DISTRIBUTION_FAMILIES_OK'),
               ('distribution-qml-imports',qml_imports,'QT_DISTRIBUTION_QML_IMPORTS_OK')]
+    timer = (ROOT / 'examples/qt612/timer.bend').read_text()
+    snippet = timer.replace('../../packages/qt612/qt.bend', './qt.bend').rstrip()
+    if f'```bend\n{snippet}\n```' not in (package / 'README.md').read_text():
+        raise ValueError('The package README and runnable timer example differ')
+    programs.append(('timer', timer, 'Time is up.'))
     receipt=checker.check_package(package,programs,dict(os.environ,BENDRTS=''),[args.qt_root],work,jobs=1)
     binary=(work/'distribution-core').read_bytes()
     for row in optional:

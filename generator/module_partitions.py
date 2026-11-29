@@ -435,7 +435,9 @@ def merge_bend(parts, preferred=None):
     preferred = preferred or {}
     seen, result = set(), []
     for position, source in enumerate(parts):
-        starts = list(re.finditer(r'^(?:def|type)\s+([^\s(<:]+)', source, re.M))
+        # Keep declaration comments with the chosen definition when duplicate
+        # classes or preferred families are skipped in another partition.
+        starts = list(re.finditer(r'^(?:#[^\n]*\n)*(?:def|type)\s+([^\s(<:]+)', source, re.M))
         if not starts:
             raise ValueError('A native partition emitted no Bend definitions')
         if not result:
@@ -524,8 +526,8 @@ def family_preferences(parts, lock):
 
     A family is named on the class that declares the virtual, but its Bend
     result follows the first override in scope, such as QEvent.Virtual.clone
-    returning QActionEvent. Groups seeing different overrides disagree, so the
-    group matching the locked shape is kept, or else the shared group.
+    returning different event subclasses. Prefer the declaring class's module
+    so Core callers retain their Core signature.
     """
     rows = {}
     for index, part in enumerate(parts):
@@ -539,9 +541,12 @@ def family_preferences(parts, lock):
         if len({value[0] for value in values.values()}) > 1 or not key.startswith('virtual '):
             raise ValueError('Native modules disagree about a public name: ' + owner + '/' + key)
         locked = list(lock.names.get(owner, {}).get(key, ()))
-        index = next((i for i, value in sorted(values.items()) if value == locked), min(values))
+        owning = {i: value for i, value in values.items() if owner in parts[i].generator.classes
+                  and exports_class(parts[i].generator, owner)}
+        candidates = owning or values
+        index = next((i for i, value in sorted(candidates.items()) if value == locked), min(candidates))
         lock_preferences[(owner, key)] = index
-        bend_preferences[owner.replace('::', '.') + '.' + values[index][0]] = index
+        bend_preferences[values[index][0]] = index
     for part in parts:
         part.lock_preferences, part.bend_preferences = lock_preferences, bend_preferences
 

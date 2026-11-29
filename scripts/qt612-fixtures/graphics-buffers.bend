@@ -49,18 +49,18 @@ def generated_name(+functions: Qt.QOpenGLFunctions, +name: U32) -> Qt.Action(Uni
     gone: U32 <- Qt.QOpenGLFunctions.glIsBuffer(functions, name)
     require(U32.is_eq(gone, 0), "OpenGL array deletion failed")
 
-def generated(functions: Qt.QOpenGLFunctions, value: Qt.Outputs_List_U32) -> Qt.Action(Unit):
+def generated(functions: Qt.QOpenGLFunctions, value: Qt.QOpenGLFunctions.glGenBuffers.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_List_U32{name <> Nil{}}: generated_name(functions, name)
+    case Qt.QOpenGLFunctions.glGenBuffers.Result{name <> Nil{}}: generated_name(functions, name)
     case _: Qt.Action.fail(Unit, 1, "OpenGL output array changed its shape")
 
 def arrays(+functions: Qt.QOpenGLFunctions) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    bad: Result<&1, &1, U32 & String, Qt.Outputs_List_U32> <- Qt.Action.attempt(Qt.Outputs_List_U32, Qt.QOpenGLFunctions.glGenBuffers(functions, Qt.Int32{2}, 0 <> Nil{}))
-    error(Qt.Outputs_List_U32, bad)
+    bad: Result<&1, &1, U32 & String, Qt.QOpenGLFunctions.glGenBuffers.Result> <- Qt.Action.attempt(Qt.QOpenGLFunctions.glGenBuffers.Result, Qt.QOpenGLFunctions.glGenBuffers(functions, Qt.Int32{2}, 0 <> Nil{}))
+    error(Qt.QOpenGLFunctions.glGenBuffers.Result, bad)
     uniform: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QOpenGLFunctions.glUniform4fv(functions, Qt.Int32.neg(1), Qt.Int32{1}, Nil{}))
     error(Unit, uniform)
-    Qt.Outputs_List_U32.with(Unit, Qt.QOpenGLFunctions.glGenBuffers(functions, Qt.Int32{1}, 0 <> Nil{}), value => generated(functions, value))
+    Qt.QOpenGLFunctions.glGenBuffers.Result.with(Unit, Qt.QOpenGLFunctions.glGenBuffers(functions, Qt.Int32{1}, 0 <> Nil{}), value => generated(functions, value))
 
 def context(+value: Qt.QOpenGLContext, surface: Qt.QSurface) -> Qt.Action(Unit):
   do Qt.Action<Unit>:

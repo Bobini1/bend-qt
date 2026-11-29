@@ -54,7 +54,8 @@ def emit(g):
 }}''')
         g.emit_effect(public,
                       [('self', dict(kind='value', name='QMetaObject::SuperData', bend='QMetaObject.SuperData', raw='U32'))],
-                      dict(kind='object', name='QMetaObject', bend='QMetaObject', raw='U32'), operation, has_self=True)
+                      dict(kind='object', name='QMetaObject', bend='QMetaObject', raw='U32'), operation, has_self=True,
+                      doc='# Ownership: Metadata view. The scope manages acquired descriptors. Access requires a valid metadata origin.')
         for excluded in g.excluded:
             if excluded['class'] == 'QMetaObject::SuperData' and excluded['signature'] == 'operator->()const':
                 excluded.setdefault('alternatives', []).append(dict(
@@ -74,7 +75,8 @@ def emit(g):
         r->result.owned_handle = r->result.word;
         return true;
 }}''')
-    g.emit_effect('QMetaType.metaObject', [('self', handle)], metadata, operation, has_self=True)
+    g.emit_effect('QMetaType.metaObject', [('self', handle)], metadata, operation, has_self=True,
+                  doc='# Ownership: Scoped metadata view with a lease on the metatype.')
 
 
 def cpp(g):

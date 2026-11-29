@@ -31,8 +31,7 @@ def expand(g):
                 native = method['native_return']
                 returned = native
                 if outputs:
-                    fields = ([] if native['kind'] == 'void' else [native]) + [p['type'] for p in outputs]
-                    returned = g.conversions.record(fields, prefix='Outputs_')
+                    returned = g.conversions.output_layout(native, outputs)
                 suffix = '_bufferOffset' + (('_' + '_'.join(map(str, indices))) if len(candidates) > 1 else '')
                 variant = dict(method, args=args, parameters=plan, outputs=outputs,
                                bend_name=method['bend_name'] + suffix,

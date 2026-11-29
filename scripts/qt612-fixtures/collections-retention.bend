@@ -112,10 +112,10 @@ def calendar_case(+edit: Qt.QDateTimeEdit) -> Qt.Action(Unit):
 def visual_child(+parent: Qt.QQuickItem, +child: Qt.QQuickItem) -> Qt.Action(Qt.QQuickItem):
   do Qt.Action<Qt.QQuickItem>:
     Qt.QQuickItem.setObjectName(child, "Visual child")
-    Qt.QQuickItem.setParentItem(child, parent)
-    actual: Qt.QObject <- Qt.QQuickItem.parent(child)
-    require(U32.is_eq(Qt.QObject.word(actual), 0), "Visual parenting changed QObject ownership")
-    rejected: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QQuickItem.setParentItem(parent, child))
+    Qt.QQuickItem.setParentItem(child, Some{parent})
+    actual: Maybe<&2, Qt.QObject> <- Qt.QQuickItem.parent(child)
+    require(Maybe.is_none(&2, Qt.QObject, actual), "Visual parenting changed QObject ownership")
+    rejected: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QQuickItem.setParentItem(parent, Some{child}))
     error(Unit, rejected, 40)
     return child
 
@@ -124,7 +124,7 @@ def visual_case(+parent: Qt.QQuickItem) -> Qt.Action(Unit):
     +child: Qt.QQuickItem <- Qt.QQuickItem.with(Qt.QQuickItem, Qt.QQuickItem.new(), value => visual_child(parent, value))
     text: String <- Qt.QQuickItem.objectName(child)
     require(String.eq(text, "Visual child"), "Visual parent did not retain its child")
-    Qt.QQuickItem.setParentItem(child, Qt.QQuickItem{0})
+    Qt.QQuickItem.setParentItem(child, None{})
     gone: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QQuickItem.objectName(child))
     error(String, gone, 116)
 

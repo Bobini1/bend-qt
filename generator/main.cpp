@@ -95,6 +95,7 @@ static QJsonObject functionJson(const AbstractMetaFunctionCPtr &f,
                 {"parent_action", int(arg.owner().action)}, {"parent_index", arg.owner().index},
                 {"reference_count", !arg.referenceCounts().isEmpty()},
                 {"references", references},
+                {"no_null_pointer", arg.noNullPointers()},
                 {"conversion", !arg.conversionRules().isEmpty()},
                 {"modified_type", arg.modifiedType()}});
         }

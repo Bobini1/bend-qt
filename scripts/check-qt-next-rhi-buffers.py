@@ -39,7 +39,7 @@ assert len(found)==1,found
 defines.append(f'#define OP_VERTEX bqt_op_{found[0]["operation"]}')
 defines += [f'#define TYPE_{name} {value}' for name,value in data['ids'].items() if re.fullmatch(r'[a-zA-Z_]\w*',name)]
 config=work/'fixture-config.h';config.write_text('\n'.join(defines)+'\n')
-fixture=ROOT/'examples/qt612/next-rhi-buffers-native.cpp';exe=work/'native'
+fixture=ROOT/'scripts/qt612-fixtures/next-rhi-buffers-native.cpp';exe=work/'native'
 cmd=[x for x in module.compiler_flags(qt,'clang++-19',data['modules']) if x not in ('-O1','-DNDEBUG')]
 cmd += ['-O0','-ferror-limit=12','-DBQT_GENERATED_WRAPPERS="'+str(injected)+'"','-include',str(config),str(fixture),
  '-L'+str(qt/'lib'),'-Wl,-rpath,'+str(qt/'lib'),*['-lQt6'+x[2:] for x in reversed(data['modules'])],'-pthread','-o',str(exe)]

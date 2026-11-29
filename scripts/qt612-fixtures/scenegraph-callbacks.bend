@@ -119,11 +119,17 @@ def inspect_transform(+probe: Qt.QObject, +data: Qt.QQuickItem.UpdatePaintNodeDa
 type Scene is Data:
   Scene{item: Qt.QQuickItem, probe: Qt.QObject}
 
+def require_window(window: Maybe<&2, Qt.QQuickWindow>) -> Qt.Action(Qt.QQuickWindow):
+  match window:
+    case None{}: Qt.Action.fail(Qt.QQuickWindow, 22, "Rendering item has no window")
+    case Some{value}: Qt.Action.pure(Qt.QQuickWindow, value)
+
 def painted(+item: Qt.QQuickItem, +probe: Qt.QObject, +old: Qt.QSGNode, data: Qt.QQuickItem.UpdatePaintNodeData) -> Qt.Action(Qt.QSGNode):
   do Qt.Action<Qt.QSGNode>:
     trace(probe, old)
     inspect_transform(probe, data)
-    window: Qt.QQuickWindow <- Qt.QQuickItem.window(item)
+    found: Maybe<&2, Qt.QQuickWindow> <- Qt.QQuickItem.window(item)
+    window: Qt.QQuickWindow <- require_window(found)
     inspect_resources(probe, window)
     node(old, U32.is_ne(Qt.QSGNode.word(old), 0))
 

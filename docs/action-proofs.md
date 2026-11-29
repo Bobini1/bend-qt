@@ -112,15 +112,15 @@ resolution or C++ ABI correctness. They also do not prove that generated
 native integration tests, compiler checks and the implementation of the C/C++
 bridge.
 
-The [retention](../examples/qt612/retention.bend) and
-[parent and retention](../examples/qt612/retention-parent.bend) fixtures test
+The [retention](../scripts/qt612-fixtures/retention.bend) and
+[parent and retention](../scripts/qt612-fixtures/retention-parent.bend) fixtures test
 deferred cleanup, replacement, native ownership and strict destruction errors.
-The [shutdown fixture](../examples/qt612/shutdown-retention.bend) tests
+The [shutdown fixture](../scripts/qt612-fixtures/shutdown-retention.bend) tests
 destruction ordering and pending collection after QApplication destruction. Its
 native diagnostic fails if owned entries remain. These tests do not turn the
 native dependency graph or Qt destructor behavior into proved properties.
 
-The [object signal fixture](../examples/qt612/object-signals.bend) exercises
+The [object signal fixture](../scripts/qt612-fixtures/object-signals.bend) exercises
 borrowed identity, nulls, generation reuse, disconnection, scope end, mixed
 object/value arguments, argument cleanup and stale borrowed handles. The
 [native signal probe](../scripts/check-qt612-signal-native.py) compiles the
@@ -140,7 +140,7 @@ native transformations. Generated argument cleanup uses the proven Action
 combinators, but its generated traversal and native destructor calls are tested.
 Native tests exercise nested containers, value copies, duplicate map keys,
 conversion rollback and signal argument order.
-The [binary fixture](../examples/qt612/bytes.bend) also checks all byte values,
+The [binary fixture](../scripts/qt612-fixtures/bytes.bend) also checks all byte values,
 embedded zeros, returned view copies and source mutation/destruction. Byte-list
 transport uses the existing proved U32-list combinators; byte-range checks,
 QByteArray storage and QByteArrayView deep copies remain native test boundaries.

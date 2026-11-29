@@ -1,10 +1,29 @@
 """Recursive Bend/native conversions, discovered from extracted signatures."""
 import hashlib
 import re
+from return_values import DECODED_HANDLE, ownership_note
 
 
 def safe(name):
     return re.sub(r'[^a-zA-Z0-9_]', '_', name)
+
+
+def output_field_names(method):
+    from adapters import output_parameter_name
+    function = method['function']
+    fields = [] if method['native_return']['kind'] == 'void' else ['returnValue']
+    reserved = {'encode', 'decode', 'decoded', 'wrap', 'with', 'release', 'case', 'match', 'def',
+                'do', 'return', 'type', 'is', 'for', 'where', 'law', 'exs', 'import', '_'}
+    for index, p in enumerate(method['outputs'], 1):
+        name = output_parameter_name(function, p['source'])
+        if not name or re.fullmatch(r'arg__\d+', name):
+            name = f'output{index}'
+        if name in reserved:
+            name += 'Value'
+        while name in fields:
+            name += 'Output'
+        fields.append(name)
+    return fields
 
 
 def native(t):
@@ -101,6 +120,26 @@ class Conversions:
         label = prefix + '_'.join(c['codec'].removeprefix('Convert_') for c in children)
         return self.register({'kind': 'record', 'children': children, 'bend': label, 'raw': 'Wire', 'codec': label})
 
+    def output_layout(self, native_return, outputs):
+        # Overload resolution groups equivalent native signatures by their Bend
+        # output layout before a public method (and hence result type) is named.
+        children = ([] if native_return['kind'] == 'void' else [native_return]) + [p['type'] for p in outputs]
+        children = [self.register(c) for c in children]
+        shape = 'Outputs_' + '_'.join(c['codec'].removeprefix('Convert_') for c in children)
+        return dict(kind='record', children=children, bend=shape, raw='Wire')
+
+    def name_outputs(self, methods):
+        for method in methods:
+            if not method.get('outputs'):
+                continue
+            # A derived class's base method can live in another native module
+            # or be hidden by a different overload set. Tying the record to
+            # the exact public callable keeps its type identical in every profile.
+            name = method['bend_name'] + '.Result'
+            fields = output_field_names(method)
+            record = dict(method['return'], bend=name, codec=name, field_names=fields)
+            method['return'] = self.register(record)
+
     def contains(self, t, kinds):
         return t['kind'] in kinds or any(self.contains(c, kinds) for c in t.get('children', []))
 
@@ -113,6 +152,8 @@ class Conversions:
                 fields = t.get('field_names', [f'arg{i}' for i in range(len(children))])
                 lines += [f'type {typ} is Data:', f"  {typ}{{" + ', '.join(f'{fields[i]}: {c["bend"]}' for i, c in enumerate(children)) + '}', '']
                 for i, c in enumerate(children):
+                    if ownership_note(c):
+                        lines.append('# Ownership: Reads the existing field. Its lifetime and cleanup owner are unchanged.')
                     lines += [f'def {typ}.{fields[i]}(value: {typ}) -> {c["bend"]}:', '  match value:',
                               f'    case {typ}{{' + ', '.join(f'a{j}' for j in range(len(children))) + f'}}: a{i}', '']
             lines += [f'def {name}.encode(value: {typ}) -> Wire:']
@@ -135,7 +176,8 @@ class Conversions:
             elif kind == 'bool': lines += ['  Codec.word(bool_word(value))']
             elif typ == 'U32': lines += ['  Codec.word(value)']
             else: lines += [f'  Codec.word({typ}.word(value))']
-            lines += ['', f'def {name}.decode(value: Wire) -> Maybe<&2, {typ}>:']
+            handle_note = [DECODED_HANDLE] if ownership_note(t) else []
+            lines += ['', *handle_note, f'def {name}.decode(value: Wire) -> Maybe<&2, {typ}>:']
             if kind in ('void', 'nullptr'):
                 lines += ['  match value:', '    case WireScalar{0, 0}: Some{Unit{}}', '    case _: None{}']
             elif kind == 'array':
@@ -159,10 +201,10 @@ class Conversions:
             else:
                 expr = f'{typ}{{lo, hi}}' if kind in ('real', 'i64', 'u64', 'enum64', 'flags64', 'duration') else ('lo' if typ == 'U32' else 'U32.is_ne(lo, 0)' if kind == 'bool' else f'{typ}{{lo}}')
                 lines += ['  match value:', f'    case WireScalar{{lo, hi}}: Some{{{expr}}}', '    case _: None{}']
-            lines += ['', f'def {name}.decoded(value: Maybe<&2, {typ}>) -> Result<&1, &1, U32 & String, {typ}>:',
+            lines += ['', *handle_note, f'def {name}.decoded(value: Maybe<&2, {typ}>) -> Result<&1, &1, U32 & String, {typ}>:',
                       '  match value:', '    case Some{value}: Done{value}',
                       '    case None{}: Fail{(22, "Malformed Qt payload")}', '',
-                      f'def {name}.wrap(result: Result<&1, &1, U32 & String, Wire>) -> Result<&1, &1, U32 & String, {typ}>:',
+                      *handle_note, f'def {name}.wrap(result: Result<&1, &1, U32 & String, Wire>) -> Result<&1, &1, U32 & String, {typ}>:',
                       '  match result:', '    case Fail{error}: Fail{error}', f'    case Done{{value}}: {name}.decoded({name}.decode(value))', '',
                       f'def {name}.release(value: {typ}) -> Action(Unit):']
             if kind == 'object' and t.get('owned'): lines += [f'  Action.cleanup({typ}.release(value))']

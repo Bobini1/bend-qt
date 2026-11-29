@@ -265,7 +265,9 @@ signal, with the lock identity `signal-descriptor <signature>`; overloads spell
 their Bend argument types. Its definition, such as `QSlider.rangeChanged()`,
 lists one argument descriptor per parameter, with the native type name, the
 parameter's codec and the module's schema dependency, and the class as sender:
-`Signal.connect`, `Signal.connectWith` and `Signal.emit` take a QSlider. The
+`Signal.connect`, `Signal.connectStateless`, `Signal.connectWith` and `Signal.emit`
+take a QSlider. A stateless handler takes just the signal arguments and shares
+the stateful connection implementation with an internal Unit state. The
 argument types join the descriptor inventory, so the shared runtime finds the
 signal by name and argument types in the sender's meta-object. There are no
 per-signal connect or emit operations. QObject pointer arguments arrive as
@@ -287,7 +289,7 @@ declaration carries argument codecs and determines both the handler and emitter
 types. `QObject.newWithSignals` creates an object with those real Qt signals;
 `Signal.connect` and `Signal.emit` reuse the declaration. There is one
 declaration type, not one public type per argument combination. See
-[custom signals](../examples/qt612/custom-signals.bend).
+[custom signals](../scripts/qt612-fixtures/custom-signals.bend).
 
 Native primitive argument descriptors are `bool()`, `int32()`, `u32()`, `f64()`
 and `string()`, called as `Qt.int32()` when the package is imported as `Qt`.
@@ -331,7 +333,7 @@ native class metadata and typed handle conversions internally. A Bend-defined
 class can derive from another schema with
 `Qt.ObjectType.derive(~Card(), "DetailedCard", properties)`. The declarations
 return schemas; `ObjectType.new(~schema)` creates instances. See the
-[QML creation example](../examples/qt612/qml-creatable.bend).
+[QML creation example](../scripts/qt612-fixtures/qml-creatable.bend).
 
 Property declarations cover every Qt property attribute, typed NOTIFY signals,
 accessors, backing storage and Qt's binding engine. `withReset` and
@@ -340,7 +342,7 @@ DESIGNABLE, SCRIPTABLE, STORED, USER, FINAL, REQUIRED, VIRTUAL and OVERRIDE.
 `withBindable`, `bind` and `handleBinding` expose actual tracked bindings.
 The native metadata writer uses Qt's true defaults for DESIGNABLE, SCRIPTABLE
 and STORED. See the [property coverage table](../docs/property-system.md) and
-[property examples](../examples/qt612/properties.bend).
+[property examples](../scripts/qt612-fixtures/properties.bend).
 
 The same argument descriptors supply properties, signals, methods and generic
 QVariant boxing. They include native numeric types, public enums (`E.arg()`)
@@ -473,9 +475,12 @@ templates. Bounded buffer adapters validate explicit sizes; unknown allocation
 and length contracts remain exclusions.
 
 Mutable scalar, string and container references use native temporaries and
-return updated values in `Outputs_*` records. The ordinary result precedes
-outputs in source argument order; void results are omitted. Mutable checked
-value/QObject handles preserve aliasing and update in place. Native reference
+return updated values in a named `Result` record for the bound method.
+The record uses the final overload name under the receiver, including for
+inherited calls, so its name stays the same across module profiles.
+The ordinary result appears first as `returnValue` when present, followed by
+the output parameters in source order. Each field has a typed accessor.
+Mutable checked value/QObject handles preserve aliasing and update in place. Native reference
 returns become copied values or checked QObject aliases. Generated scopes own
 only new value copies, never mutable input handles. Output conversion can fail
 after Qt has mutated native state; there is no rollback promise for that state.
@@ -664,19 +669,19 @@ string copying. They check that object, connection and retention registries
 return to zero live entries, apart from fixtures that deliberately keep
 Qt-owned objects until application shutdown. Generation
 checks also verify deterministic output and declarative profile extension.
-`examples/qt612/actions.bend` checks acquisition failure, skipped operations,
+`scripts/qt612-fixtures/actions.bend` checks acquisition failure, skipped operations,
 success/failure cleanup, error precedence, nested cleanup order and a failing
 handler that fails the Qt call during which it ran.
-`examples/qt612/numbers.bend` checks exact decimal conversion, F64 arithmetic,
+`scripts/qt612-fixtures/numbers.bend` checks exact decimal conversion, F64 arithmetic,
 64-bit integer and enum round trips, alias ranges, native defaults and invalid
 QVariant conversions. Container and signal examples cover nested strings,
 pairs, maps/hashes with duplicates, copied values, shared Bend inputs, rejected
 elements, registry exhaustion rollback, multi-argument handlers, overloaded
 connections, nested lists and disconnection.
-`examples/qt612/object-signals.bend` covers borrowed handle identity, nulls,
+`scripts/qt612-fixtures/object-signals.bend` covers borrowed handle identity, nulls,
 generation reuse, disconnection and scope end, mixed QObject/value arguments,
 argument cleanup and stale borrowed handles.
-`examples/qt612/bytes.bend` covers all byte values, binary view inputs, owning
+`scripts/qt612-fixtures/bytes.bend` covers all byte values, binary view inputs, owning
 view results, source mutation/destruction and invalid inputs.
 `scripts/check-qt612-signal-native.py` compiles the shared runtime and drives
 native signal declarations through it: null and live payloads, emission from
@@ -684,7 +689,7 @@ another thread, `Signal.emit`, the refused observed signals, disconnection,
 QObject references, a borrowed QAuthenticator and sender destruction. It is a maintainer test and does
 not change consumer requirements. The regular
 examples use Action blocks and generated scopes with one outer IO.try.
-`examples/qt612/quick.bend` loads a Qt Quick window from QML, receives a Unicode
+`scripts/qt612-fixtures/quick.bend` loads a Qt Quick window from QML, receives a Unicode
 signal and verifies exact qreal bits through QVariant and a QML property. It
 reads the rendered image and checks its size and background pixels. The tests
 use offscreen Qt with its software renderer. GPU rendering and interactive
@@ -697,12 +702,12 @@ waits rejected where Qt needs an answer, mutable reference replies, factory and
 retained pointer results, and module-specific virtuals. `--only NAME` selects
 fixtures.
 
-[Retention tests](../examples/qt612/retention.bend) exercise deferral, replacement,
+[Retention tests](../scripts/qt612-fixtures/retention.bend) exercise deferral, replacement,
 keyed dependencies, strict destruction, cycle checks and capacity exhaustion.
-[Parent and retention tests](../examples/qt612/retention-parent.bend) exercise
+[Parent and retention tests](../scripts/qt612-fixtures/retention-parent.bend) exercise
 setter ownership, native deletion of retained objects, lazy-getter regressions
 and null resets that install Qt defaults.
-[Shutdown tests](../examples/qt612/shutdown-retention.bend) keep a model and menu
+[Shutdown tests](../scripts/qt612-fixtures/shutdown-retention.bend) keep a model and menu
 pending behind application-owned retainers, then require the native
 `QT612_SHUTDOWN_OK` marker after QApplication destruction.
 

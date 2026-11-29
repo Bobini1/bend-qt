@@ -80,6 +80,7 @@ def ListProperty.append(~property: Property, self: QObject, value: ListProperty.
 def ListProperty.count(~property: Property, self: QObject) -> Action(Int64):
   Internal.ListProperty.count(~property, self, 0)
 
+# Ownership: Borrowed element. Use it while its native QObject is alive.
 def ListProperty.at(~property: Property, self: QObject, index: Int64) -> Action(ListProperty.Element(property)):
   Internal.ListProperty.at(~property, self, 0, index)
 
@@ -98,6 +99,7 @@ def ListProperty.appendStorage(~property: Property, self: QObject, value: ListPr
 def ListProperty.countStorage(~property: Property, self: QObject) -> Action(Int64):
   Internal.ListProperty.count(~property, self, 1)
 
+# Ownership: Borrowed element. Use it while its native QObject is alive.
 def ListProperty.atStorage(~property: Property, self: QObject, index: Int64) -> Action(ListProperty.Element(property)):
   Internal.ListProperty.at(~property, self, 1, index)
 
@@ -110,6 +112,7 @@ def ListProperty.replaceStorage(~property: Property, self: QObject, index: Int64
 def ListProperty.removeLastStorage(~property: Property, self: QObject) -> Action(Unit):
   Internal.ListProperty.unit(~property, self, 5, 1)
 
+# Ownership: Scoped QQmlListReference copy. Its underlying list requires the native owner to remain alive.
 def QmlListView.reference(~element: TypeDescriptor, value: QmlListView<TypeDescriptor.name(element)>) -> Action(QQmlListReference):
   match value:
     case QmlListView{word}: Internal.QmlListView.reference(word)
