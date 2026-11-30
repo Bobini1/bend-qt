@@ -5,6 +5,7 @@ names client memory. Every alternative keeps the original native signature
 and checks the same pixel-store extent as its host-memory counterpart.
 """
 from itertools import combinations
+import output_results
 
 
 def expand(g):
@@ -29,10 +30,7 @@ def expand(g):
                         if p['input'] in indices else p for p in method['parameters']]
                 outputs = [p for p in plan if p['output'] or p['mutable']]
                 native = method['native_return']
-                returned = native
-                if outputs:
-                    fields = ([] if native['kind'] == 'void' else [native]) + [p['type'] for p in outputs]
-                    returned = g.conversions.record(fields, prefix='Outputs_')
+                returned = output_results.wire(g, native, outputs)
                 suffix = '_bufferOffset' + (('_' + '_'.join(map(str, indices))) if len(candidates) > 1 else '')
                 variant = dict(method, args=args, parameters=plan, outputs=outputs,
                                bend_name=method['bend_name'] + suffix,

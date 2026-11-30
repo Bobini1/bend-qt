@@ -42,7 +42,7 @@ def solid(value: Qt.QBrush) -> Qt.Action(Unit):
 def cursor_view(+view: Qt.QCursor) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QCursor.setShape(view, Qt.Qt.CursorShape.WaitCursor())
-    Qt.QCursor.with(Unit, Qt.QGuiApplication.overrideCursor(), second => do Qt.Action<Unit>:
+    Qt.QCursor.with(Unit, Qt.Action.requireSome(Qt.QCursor, Qt.QGuiApplication.overrideCursor()), second => do Qt.Action<Unit>:
       shape: Qt.Qt.CursorShape <- Qt.QCursor.shape(second)
       require(U32.is_eq(Qt.Qt.CursorShape.word(shape), Qt.Qt.CursorShape.word(Qt.Qt.CursorShape.WaitCursor())), "Cursor view mutation did not reach Qt"))
     # The change input may itself alias the stack entry Qt is replacing.
@@ -54,14 +54,14 @@ def cursor_view(+view: Qt.QCursor) -> Qt.Action(Unit):
 def cursor(value: Qt.QCursor) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QGuiApplication.setOverrideCursor(value)
-    Qt.QCursor.with(Unit, Qt.QGuiApplication.overrideCursor(), view => cursor_view(view))
-    empty: Qt.QCursor <- Qt.QGuiApplication.overrideCursor()
-    require(U32.is_eq(Qt.QCursor.word(empty), 0), "Override cursor stack did not empty")
+    Qt.QCursor.with(Unit, Qt.Action.requireSome(Qt.QCursor, Qt.QGuiApplication.overrideCursor()), view => cursor_view(view))
+    empty: Maybe<&2, Qt.QCursor> <- Qt.QGuiApplication.overrideCursor()
+    require(Maybe.is_none(&2, Qt.QCursor, empty), "Override cursor stack did not empty")
 
 def point_view(+event: Qt.QMouseEvent, +point: Qt.QEventPoint) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QEventPoint.setAccepted__Bool(point, False{})
-    Qt.QEventPoint.with(Unit, Qt.QMouseEvent.pointById(event, Qt.Int32{0}), alias => do Qt.Action<Unit>:
+    Qt.QEventPoint.with(Unit, Qt.Action.requireSome(Qt.QEventPoint, Qt.QMouseEvent.pointById(event, Qt.Int32{0})), alias => do Qt.Action<Unit>:
       accepted: Bool <- Qt.QEventPoint.isAccepted(alias)
       require(Bool.not(accepted), "Event-point mutation did not reach the event"))
     denied: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QMouseEvent.destroy(event))
@@ -69,9 +69,9 @@ def point_view(+event: Qt.QMouseEvent, +point: Qt.QEventPoint) -> Qt.Action(Unit
 
 def mouse(+event: Qt.QMouseEvent) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QEventPoint.with(Unit, Qt.QMouseEvent.pointById(event, Qt.Int32{0}), point => point_view(event, point))
-    absent: Qt.QEventPoint <- Qt.QMouseEvent.pointById(event, Qt.Int32{999})
-    require(U32.is_eq(Qt.QEventPoint.word(absent), 0), "Missing event point did not return a null view")
+    Qt.QEventPoint.with(Unit, Qt.Action.requireSome(Qt.QEventPoint, Qt.QMouseEvent.pointById(event, Qt.Int32{0})), point => point_view(event, point))
+    absent: Maybe<&2, Qt.QEventPoint> <- Qt.QMouseEvent.pointById(event, Qt.Int32{999})
+    require(Maybe.is_none(&2, Qt.QEventPoint, absent), "Missing event point did not return a null view")
 
 def point(position: Qt.QPointF, device: Qt.QPointingDevice) -> Qt.Action(Unit):
   Qt.QMouseEvent.with(Unit, Qt.QMouseEvent.new__QEvent_Type_QPointF_Qt_MouseButton_Qt_MouseButton_Qt_KeyboardModifier_QPointingDevice(Qt.QEvent.Type.MouseMove(), position, Qt.Qt.MouseButton.NoButton(), Qt.Qt.MouseButton.NoButton(), Qt.Qt.KeyboardModifier.NoModifier(), device), event => mouse(event))
@@ -96,7 +96,7 @@ def present_string(value: Maybe<&2, String>, expected: String) -> Qt.Action(Unit
 
 def backing_member(+stream: Qt.QTextStream, +buffer: Qt.QStringBuffer) -> Qt.Action(Qt.QStringBuffer):
   do Qt.Action<Qt.QStringBuffer>:
-    Qt.QTextStream.setString(stream, buffer, Qt.QIODeviceBase.OpenModeFlag.ReadWrite())
+    Qt.QTextStream.setString(stream, Some{buffer}, Qt.QIODeviceBase.OpenModeFlag.ReadWrite())
     denied: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QStringBuffer.destroy(buffer))
     error(Unit, denied, 16)
     return buffer
@@ -109,12 +109,12 @@ def string_backing(+stream: Qt.QTextStream) -> Qt.Action(Unit):
     Qt.QStringBuffer.replace(buffer, "changed")
     second: Maybe<&2, String> <- Qt.QTextStream.string(stream)
     present_string(second, "changed")
-    Qt.QTextStream.setString(stream, Qt.QStringBuffer{0}, Qt.QIODeviceBase.OpenModeFlag.ReadWrite())
+    Qt.QTextStream.setString(stream, None{}, Qt.QIODeviceBase.OpenModeFlag.ReadWrite())
     stale: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QStringBuffer.value(buffer))
     error(String, stale, 116)
 
 def backing_constructor(buffer: Qt.QStringBuffer) -> Qt.Action(Unit):
-  Qt.QTextStream.with(Unit, Qt.QTextStream.new__QStringBuffer_QIODeviceBase_OpenModeFlag(buffer, Qt.QIODeviceBase.OpenModeFlag.ReadOnly()), value => do Qt.Action<Unit>:
+  Qt.QTextStream.with(Unit, Qt.QTextStream.new__QStringBuffer_QIODeviceBase_OpenModeFlag(Some{buffer}, Qt.QIODeviceBase.OpenModeFlag.ReadOnly()), value => do Qt.Action<Unit>:
     snapshot: Maybe<&2, String> <- Qt.QTextStream.string(value)
     present_string(snapshot, "constructor"))
 

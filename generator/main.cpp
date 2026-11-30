@@ -75,8 +75,18 @@ static QJsonObject functionJson(const AbstractMetaFunctionCPtr &f,
                                 const AbstractMetaClassCPtr &c = {})
 {
     QJsonArray arguments, policies, snippets;
+    const auto positionType = [&f](const AbstractMetaType &type, int index) {
+        auto result = typeJson(type);
+        if (type.indirections()) {
+            // Use Shiboken's resolved annotation for this overload, including
+            // its declaring-class lookup and modified-type fallback.
+            const auto annotation = f->pyiTypeReplaced(index);
+            if (!annotation.isEmpty()) result.insert("pyi_type", annotation);
+        }
+        return result;
+    };
     for (const auto &a : f->arguments()) {
-        arguments.append(QJsonObject{{"name", a.name()}, {"type", typeJson(a.type())},
+        arguments.append(QJsonObject{{"name", a.name()}, {"type", positionType(a.type(), a.argumentIndex() + 1)},
                                      {"default", a.defaultValueExpression()},
                                      {"native_default", a.originalDefaultValueExpression()},
                                      {"removed", f->argumentRemoved(a.argumentIndex() + 1)},
@@ -89,23 +99,26 @@ static QJsonObject functionJson(const AbstractMetaFunctionCPtr &f,
             QJsonArray references;
             for (const auto &ref : arg.referenceCounts())
                 references.append(QJsonObject{{"action", int(ref.action)}, {"variable", ref.varName}});
-            policies.append(QJsonObject{{"index", arg.index()},
+            QJsonObject policy{{"index", arg.index()},
                 {"target_ownership", int(arg.targetOwnerShip())},
                 {"native_ownership", int(arg.nativeOwnership())},
                 {"parent_action", int(arg.owner().action)}, {"parent_index", arg.owner().index},
                 {"reference_count", !arg.referenceCounts().isEmpty()},
                 {"references", references},
                 {"conversion", !arg.conversionRules().isEmpty()},
-                {"modified_type", arg.modifiedType()}});
+                {"modified_type", arg.modifiedType()}};
+            if (arg.noNullPointers()) policy.insert("no_null_pointer", true);
+            if (!arg.pyiType().isEmpty()) policy.insert("pyi_type", arg.pyiType());
+            policies.append(policy);
         }
     }
-    return QJsonObject{
+    QJsonObject result{
         {"name", f->originalName()}, {"signature", f->signature()},
         {"minimal_signature", f->minimalSignature()},
         {"source_file", f->sourceLocation().fileName()},
         {"source_line", f->sourceLocation().lineNumber()},
         {"source_signatures", QJsonArray::fromStringList(f->unresolvedSignatures())},
-        {"return", typeJson(f->type())}, {"arguments", arguments},
+        {"return", positionType(f->type(), 0)}, {"arguments", arguments},
         {"public", f->isPublic()}, {"protected", f->isProtected()}, {"private", f->isPrivate()},
         {"static", !c || c->isNamespace() || f->isStatic()},
         {"final_cpp", f->cppAttributes().testFlag(FunctionAttribute::Final)},
@@ -122,6 +135,8 @@ static QJsonObject functionJson(const AbstractMetaFunctionCPtr &f,
         {"implementing_class", f->implementingClass() ? f->implementingClass()->qualifiedCppName() : QString()},
         {"declaring_class", f->declaringClass() ? f->declaringClass()->qualifiedCppName() : QString()}
     };
+    if (f->name() != f->originalName()) result.insert("binding_name", f->name());
+    return result;
 }
 
 int main(int argc, char **argv)
@@ -199,7 +214,8 @@ int main(int argc, char **argv)
         QJsonObject typedefs;
         for (const auto &entry : TypeDatabase::instance()->typedefEntries())
             typedefs.insert(entry->qualifiedCppName(), entry->sourceType());
-        const QJsonObject document{{"schema", 1}, {"extractor", "Shiboken ApiExtractor " BQT_SHIBOKEN_VERSION},
+        const QJsonObject document{{"schema", 1}, {"pyside_nullability_schema", 1},
+                                   {"extractor", "Shiboken ApiExtractor " BQT_SHIBOKEN_VERSION},
                                    {"shiboken_commit", BQT_SHIBOKEN_COMMIT},
                                    {"qt_headers", QT_VERSION_STR}, {"qt_runtime", qVersion()},
                                    {"classes", jsonClasses}, {"global_functions", functions}, {"enums", enums}, {"typedefs", typedefs}};

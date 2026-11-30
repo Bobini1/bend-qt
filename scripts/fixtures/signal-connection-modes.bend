@@ -129,7 +129,7 @@ def names(values: List<&2, Qt.QByteArray>) -> Qt.Action(Unit):
 
 def metadata(+self: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +meta: Qt.QMetaObject <- Qt.QObject.metaObject(self)
+    +meta: Qt.QMetaObject <- Qt.Action.requireSome(Qt.QMetaObject, Qt.QObject.metaObject(self))
     index: Qt.Int32 <- Qt.QMetaObject.indexOfSignal(meta, "fired(bool)")
     +method: Qt.QMetaMethod <- Qt.QMetaObject.method(meta, index)
     values: List<&2, Qt.QByteArray> <- Qt.QMetaMethod.parameterNames(method)

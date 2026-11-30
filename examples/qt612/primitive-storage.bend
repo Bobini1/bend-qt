@@ -33,9 +33,9 @@ def alias(+primitive: Qt.QJSPrimitiveValue, +meta: Qt.QMetaType, +source: Qt.Met
 
 def typed(+primitive: Qt.QJSPrimitiveValue, +meta: Qt.QMetaType, +source: Qt.MetaStorage) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.MetaStorage.with(Unit, Qt.QJSPrimitiveValue.data(primitive), storage => alias(primitive, meta, source, storage))
-    Qt.MetaStorage.with(Unit, Qt.QJSPrimitiveValue.constData(primitive), storage => read_only(meta, source, storage))
-    Qt.QJSPrimitiveValue.with(Unit, Qt.QJSPrimitiveValue.new__QMetaType_MetaStorage(meta, source), copy =>
+    Qt.MetaStorage.with(Unit, Qt.Action.requireSome(Qt.MetaStorage, Qt.QJSPrimitiveValue.data(primitive)), storage => alias(primitive, meta, source, storage))
+    Qt.MetaStorage.with(Unit, Qt.Action.requireSome(Qt.MetaStorage, Qt.QJSPrimitiveValue.constData(primitive)), storage => read_only(meta, source, storage))
+    Qt.QJSPrimitiveValue.with(Unit, Qt.QJSPrimitiveValue.new__QMetaType_MetaStorage(meta, Some{source}), copy =>
       do Qt.Action<Unit>:
         value: String <- Qt.QJSPrimitiveValue.toString(copy)
         require(String.eq(value, "updated"), "Primitive storage constructor lost its value"))
@@ -50,8 +50,8 @@ def demo() -> Qt.Action(Unit):
         Qt.QJSPrimitiveValue.with(Unit, Qt.QJSPrimitiveValue.new__String("original"), value => primitive(value, source))))
     Qt.QJSPrimitiveValue.with(Unit, Qt.QJSPrimitiveValue.new(), value =>
       do Qt.Action<Unit>:
-        absent: Qt.MetaStorage <- Qt.QJSPrimitiveValue.data(value)
-        require(U32.is_eq(Qt.MetaStorage.word(absent), 0), "Undefined primitive has native data"))
+        absent: Maybe<&2, Qt.MetaStorage> <- Qt.QJSPrimitiveValue.data(value)
+        require(Maybe.is_none(&2, Qt.MetaStorage, absent), "Undefined primitive has native data"))
     objects: U32 <- Qt.Runtime.liveObjects()
     pins: U32 <- Qt.Runtime.liveRetentions()
     require(U32.is_eq(objects, 0) && U32.is_eq(pins, 0), "Primitive storage leaked native resources")

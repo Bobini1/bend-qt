@@ -6,15 +6,10 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
     case True{}: Qt.Action.pure(Unit, Unit{})
     case False{}: Qt.Action.fail(Unit, 1, message)
 
-def range_error(result: Result<&1, &1, U32 & String, Qt.Outputs_Bool_Bool>) -> Qt.Action(Unit):
+def range_error(-A: Type, result: Result<&1, &1, U32 & String, A>) -> Qt.Action(Unit):
   match result:
     case Fail{(code, message)}: require(U32.is_eq(code, 34), message)
     case Done{value}: Qt.Action.fail(Unit, 1, "An NMEA parser accepted a byte count beyond its owned input")
-
-def parsed(value: Qt.Outputs_Bool_Bool) -> Qt.Action(Unit):
-  match value:
-    case Qt.Outputs_Bool_Bool{parsed, fixed}:
-      require(parsed && fixed, "Native NMEA position outputs were lost")
 
 def identifiers(values: List<&2, Qt.Int32>) -> Qt.Action(Unit):
   match values:
@@ -30,17 +25,17 @@ def satellites(values: List<&2, Qt.QGeoSatelliteInfo>) -> Qt.Action(Unit):
         require(U32.is_eq(Qt.Int32.word(id), 1), "NMEA satellite output changed its native identifier")
     case _: Qt.Action.fail(Unit, 1, "NMEA satellite output list was lost")
 
-def satellite_result(value: Qt.Outputs_QNmeaSatelliteInfoSource_SatelliteInfoParseStatus_List_QGeoSatelliteInfo_QGeoSatelliteInfo_SatelliteSystem) -> Qt.Action(Unit):
+def satellite_result(value: Qt.QNmeaSatelliteInfoSource.parseSatelliteInfoFromNmea__QByteArray_List_QGeoSatelliteInfo_QGeoSatelliteInfo_SatelliteSystem.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_QNmeaSatelliteInfoSource_SatelliteInfoParseStatus_List_QGeoSatelliteInfo_QGeoSatelliteInfo_SatelliteSystem{status, values, system}:
+    case Qt.QNmeaSatelliteInfoSource.parseSatelliteInfoFromNmea__QByteArray_List_QGeoSatelliteInfo_QGeoSatelliteInfo_SatelliteSystem.Result{status, values, system}:
       do Qt.Action<Unit>:
         require(U32.is_eq(Qt.QNmeaSatelliteInfoSource.SatelliteInfoParseStatus.word(status), 2), "Native NMEA parse status changed")
         require(U32.is_eq(Qt.QGeoSatelliteInfo.SatelliteSystem.word(system), 1), "Native NMEA satellite system output was lost")
         satellites(values)
 
-def in_use_result(value: Qt.Outputs_QGeoSatelliteInfo_SatelliteSystem_List_Int32) -> Qt.Action(Unit):
+def in_use_result(value: Qt.QNmeaSatelliteInfoSource.parseSatellitesInUseFromNmea__QByteArray_List_Int32.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_QGeoSatelliteInfo_SatelliteSystem_List_Int32{system, values}:
+    case Qt.QNmeaSatelliteInfoSource.parseSatellitesInUseFromNmea__QByteArray_List_Int32.Result{system, values}:
       do Qt.Action<Unit>:
         require(U32.is_eq(Qt.QGeoSatelliteInfo.SatelliteSystem.word(system), 1), "Native NMEA satellite system changed")
         identifiers(values)
@@ -50,7 +45,7 @@ def style_options() -> Qt.Action(Unit):
     +view: Qt.QListView <- Qt.QListView.new()
     +option: Qt.QStyleOptionViewItem <- Qt.QStyleOptionViewItem.new()
     Qt.QListView.initViewItemOption(view, option)
-    +widget: Qt.QWidget <- Qt.QStyleOptionViewItem.Fields.widget(option)
+    +widget: Qt.QWidget <- Qt.Action.requireSome(Qt.QWidget, Qt.QStyleOptionViewItem.Fields.widget(option))
     require(U32.is_eq(Qt.QWidget.word(widget), Qt.QListView.word(view)), "Style initialization lost its widget field")
     Qt.QListView.release(view)
     Qt.QWidget.setObjectName(widget, "retained view")
@@ -68,12 +63,12 @@ def graphics_outputs() -> Qt.Action(Unit):
     +offset: Qt.QPoint <- Qt.QPoint.new__Int32_Int32(Qt.Int32{5}, Qt.Int32{6})
     +effect: Qt.QGraphicsDropShadowEffect <- Qt.QGraphicsDropShadowEffect.new()
     +pixmap: Qt.QPixmap <- Qt.QGraphicsDropShadowEffect.sourcePixmap__Qt_CoordinateSystem_QPoint_QGraphicsEffect_PixmapPadMode(
-      effect, Qt.Qt.CoordinateSystem.LogicalCoordinates(), offset, Qt.QGraphicsEffect.PixmapPadMode.NoPad())
+      effect, Qt.Qt.CoordinateSystem.LogicalCoordinates(), Some{offset}, Qt.QGraphicsEffect.PixmapPadMode.NoPad())
     empty: Bool <- Qt.QPixmap.isNull(pixmap)
     require(empty, "An unattached graphics effect unexpectedly had a source")
     +image: Qt.QImage <- Qt.QImage.new()
-    redirected: Qt.QPaintDevice <- Qt.QImage.redirected(image, offset)
-    require(U32.is_eq(Qt.QPaintDevice.word(redirected), 0), "QImage unexpectedly redirected its paint device")
+    redirected: Maybe<&2, Qt.QPaintDevice> <- Qt.QImage.redirected(image, Some{offset})
+    require(Maybe.is_none(&2, Qt.QPaintDevice, redirected), "QImage unexpectedly redirected its paint device")
     x: Qt.Int32 <- Qt.QPoint.x(offset)
     y: Qt.Int32 <- Qt.QPoint.y(offset)
     require(U32.is_eq(Qt.Int32.word(x), 5) && U32.is_eq(Qt.Int32.word(y), 6), "Optional native output storage was damaged")
@@ -95,34 +90,36 @@ def modbus() -> Qt.Action(Unit):
     ok: Bool <- Qt.QModbusTcpServer.setMap(server, [Qt.PairValue{Qt.QModbusDataUnit.RegisterType.HoldingRegisters(), map}])
     require(ok, "The native Modbus server rejected its register map")
     +read: Qt.QModbusDataUnit <- Qt.QModbusDataUnit.new__QModbusDataUnit_RegisterType_Int32_U32(Qt.QModbusDataUnit.RegisterType.HoldingRegisters(), Qt.Int32{0}, 2)
-    ok: Bool <- Qt.QModbusTcpServer.readData(server, read)
+    ok: Bool <- Qt.QModbusTcpServer.readData(server, Some{read})
     require(ok, "The native Modbus server could not read its register range")
     value: U32 <- Qt.QModbusDataUnit.value(read, Qt.Int64{1, 0})
     require(U32.is_eq(value, 43), "Modbus readData lost its mutated value")
-    ok: Bool <- Qt.QModbusTcpServer.readData(server, Qt.QModbusDataUnit{0})
+    ok: Bool <- Qt.QModbusTcpServer.readData(server, None{})
     require(Bool.not(ok), "A null Modbus output changed Qt's false result")
 
 def nmea() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +position: Qt.QNmeaPositionInfoSource <- Qt.QNmeaPositionInfoSource.new__QNmeaPositionInfoSource_UpdateMode_QObject(Qt.QNmeaPositionInfoSource.UpdateMode.RealTimeMode(), Qt.QObject{0})
+    +position: Qt.QNmeaPositionInfoSource <- Qt.QNmeaPositionInfoSource.new__QNmeaPositionInfoSource_UpdateMode_QObject(Qt.QNmeaPositionInfoSource.UpdateMode.RealTimeMode(), None{})
     +bytes: Qt.QByteArray <- Qt.QByteArray.fromUtf8("$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47\r\n")
     +info: Qt.QGeoPositionInfo <- Qt.QGeoPositionInfo.new()
-    value: Qt.Outputs_Bool_Bool <- Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_QGeoPositionInfo(position, bytes, info)
-    parsed(value)
+    +value: Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_QGeoPositionInfo.Result <- Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_QGeoPositionInfo(position, bytes, info)
+    require(Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_QGeoPositionInfo.Result.result(value)
+      && Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_QGeoPositionInfo.Result.hasFix(value), "Native NMEA position outputs were lost")
     +coordinate: Qt.QGeoCoordinate <- Qt.QGeoPositionInfo.coordinate(info)
     valid: Bool <- Qt.QGeoCoordinate.isValid(coordinate)
     require(valid, "NMEA parsing did not mutate the supplied position")
-    value: Qt.Outputs_Bool_Bool <- Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_Int32_QGeoPositionInfo(position, bytes, Qt.Int32{67}, info)
-    parsed(value)
-    invalid: Result<&1, &1, U32 & String, Qt.Outputs_Bool_Bool> <- Qt.Action.attempt(Qt.Outputs_Bool_Bool,
+    +value: Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_Int32_QGeoPositionInfo.Result <- Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_Int32_QGeoPositionInfo(position, bytes, Qt.Int32{67}, info)
+    require(Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_Int32_QGeoPositionInfo.Result.result(value)
+      && Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_Int32_QGeoPositionInfo.Result.hasFix(value), "Native NMEA position outputs were lost")
+    invalid: Result<&1, &1, U32 & String, Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_Int32_QGeoPositionInfo.Result> <- Qt.Action.attempt(Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_Int32_QGeoPositionInfo.Result,
       Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_Int32_QGeoPositionInfo(position, bytes, Qt.Int32{68}, info))
-    range_error(invalid)
-    +source: Qt.QNmeaSatelliteInfoSource <- Qt.QNmeaSatelliteInfoSource.new__QNmeaSatelliteInfoSource_UpdateMode_QObject(Qt.QNmeaSatelliteInfoSource.UpdateMode.RealTimeMode(), Qt.QObject{0})
+    range_error(Qt.QNmeaPositionInfoSource.parsePosInfoFromNmeaData__QByteArray_Int32_QGeoPositionInfo.Result, invalid)
+    +source: Qt.QNmeaSatelliteInfoSource <- Qt.QNmeaSatelliteInfoSource.new__QNmeaSatelliteInfoSource_UpdateMode_QObject(Qt.QNmeaSatelliteInfoSource.UpdateMode.RealTimeMode(), None{})
     +satellite_bytes: Qt.QByteArray <- Qt.QByteArray.fromUtf8("$GPGSV,1,1,04,01,40,083,41,02,17,308,42,03,08,122,43,04,12,230,44*74\r\n")
-    value: Qt.Outputs_QNmeaSatelliteInfoSource_SatelliteInfoParseStatus_List_QGeoSatelliteInfo_QGeoSatelliteInfo_SatelliteSystem <- Qt.QNmeaSatelliteInfoSource.parseSatelliteInfoFromNmea__QByteArray_List_QGeoSatelliteInfo_QGeoSatelliteInfo_SatelliteSystem(source, satellite_bytes, [], Qt.QGeoSatelliteInfo.SatelliteSystem.Undefined())
+    value: Qt.QNmeaSatelliteInfoSource.parseSatelliteInfoFromNmea__QByteArray_List_QGeoSatelliteInfo_QGeoSatelliteInfo_SatelliteSystem.Result <- Qt.QNmeaSatelliteInfoSource.parseSatelliteInfoFromNmea__QByteArray_List_QGeoSatelliteInfo_QGeoSatelliteInfo_SatelliteSystem(source, satellite_bytes, [], Qt.QGeoSatelliteInfo.SatelliteSystem.Undefined())
     satellite_result(value)
     +use_bytes: Qt.QByteArray <- Qt.QByteArray.fromUtf8("$GPGSA,A,3,04,05,09,12,24,25,29,31,,,,,1.8,1.0,1.5*3D\r\n")
-    value: Qt.Outputs_QGeoSatelliteInfo_SatelliteSystem_List_Int32 <- Qt.QNmeaSatelliteInfoSource.parseSatellitesInUseFromNmea__QByteArray_List_Int32(source, use_bytes, [])
+    value: Qt.QNmeaSatelliteInfoSource.parseSatellitesInUseFromNmea__QByteArray_List_Int32.Result <- Qt.QNmeaSatelliteInfoSource.parseSatellitesInUseFromNmea__QByteArray_List_Int32(source, use_bytes, [])
     in_use_result(value)
 
 def signing() -> Qt.Action(Unit):
@@ -142,8 +139,8 @@ def voices() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +speech: Qt.QTextToSpeech <- Qt.QTextToSpeech.new()
     +locale: Qt.QLocale <- Qt.QLocale.new__String("en_US")
-    values: List<&2, Qt.QVoice> <- Qt.QTextToSpeech.allVoices(speech, locale)
-    values: List<&2, Qt.QVoice> <- Qt.QTextToSpeech.allVoices(speech, Qt.QLocale{0})
+    values: List<&2, Qt.QVoice> <- Qt.QTextToSpeech.allVoices(speech, Some{locale})
+    values: List<&2, Qt.QVoice> <- Qt.QTextToSpeech.allVoices(speech, None{})
     return Unit{}
 
 # The real HTTP request and scene graph data originate in Qt callbacks.
@@ -152,7 +149,7 @@ def match_request(rule: Qt.QHttpServerRouterRule, request: Qt.QHttpServerRequest
   Qt.QHttpServerRouterRule.matches(rule, request, result)
 
 def update_node(item: Qt.QQuickItem, node: Qt.QSGNode, data: Qt.QQuickItem.UpdatePaintNodeData) -> Qt.Action(Qt.QSGNode):
-  Qt.QQuickItem.updatePaintNode(item, node, data)
+  Qt.Action.requireSome(Qt.QSGNode, Qt.QQuickItem.updatePaintNode(item, Some{node}, data))
 
 def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

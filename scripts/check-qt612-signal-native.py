@@ -53,6 +53,8 @@ DRIVER = r'''#include "@WRAPPERS@"
 #include "@SENDER@"
 #include <QtNetwork/QAuthenticator>
 #include <QtNetwork/QNetworkAccessManager>
+#include <QtNetwork/QNetworkReply>
+#include <QtNetwork/QNetworkRequest>
 #include <memory>
 #include <thread>
 #include <vector>
@@ -101,6 +103,7 @@ struct Seen {
 static Seen seen;
 static QAction *expected_action;
 static QObject *expected_reference;
+static QNetworkReply *expected_reply;
 static QAuthenticator *expected_authenticator;
 static uint32_t authenticator_handle;
 static bool authenticator_borrowed, reference_live;
@@ -113,7 +116,9 @@ static int invoke(uint32_t handler, const BqtValue *request, const char **)
     if (handler == 79) {
         // authenticationRequired(QNetworkReply *, QAuthenticator *): the
         // handler fills in Qt's own authenticator, as a PySide slot does.
-        require(payload.tag == 2 && payload.count == 2 && !payload.items[0].word, "authenticationRequired payload");
+        require(payload.tag == 2 && payload.count == 2, "authenticationRequired payload");
+        const auto *reply = bendqt::entry(payload.items[0].word);
+        require(reply && reply->object == expected_reply && !reply->owned, "authenticationRequired reply identity");
         authenticator_handle = payload.items[1].word;
         auto *e = authenticator_handle ? bendqt::entry(authenticator_handle) : nullptr;
         authenticator_borrowed = e && e->value == expected_authenticator && !e->owned;
@@ -123,7 +128,8 @@ static int invoke(uint32_t handler, const BqtValue *request, const char **)
     if (handler == 80) {
         require(payload.tag == 2 && payload.count == 2, "reference payload");
         auto *e = payload.items[0].word ? bendqt::entry(payload.items[0].word) : nullptr;
-        reference_live = e && e->object == expected_reference && !payload.items[1].word;
+        reference_live = e && e->object == expected_reference;
+        require(!payload.items[1].word && !payload.items[1].borrowed_handle, "null pointer payload");
         return BQT_HANDLER_DONE;
     }
     ++seen.calls;
@@ -210,24 +216,21 @@ int main(int argc, char **argv)
     uint32_t connection = connect(sender, triggered, 77);
 
     // Qt runs the handler during the emission, on the main thread.
-    group->triggered(nullptr);
-    require(seen.calls == 1 && seen.main && seen.handler == 77 && !seen.word && !seen.borrowed,
-            "null payload");
     group->triggered(action);
-    require(seen.calls == 2 && seen.live && seen.word && seen.word == seen.borrowed,
+    require(seen.calls == 1 && seen.main && seen.handler == 77 && seen.live && seen.word && seen.word == seen.borrowed,
             "live payload lacks its borrowed guard");
 
     // An emission on another thread reaches the handler through Qt's queued
     // delivery, on the main thread.
     std::thread emitter([&] { group->triggered(action); });
     emitter.join();
-    require(seen.calls == 2, "another thread ran the handler");
+    require(seen.calls == 1, "another thread ran the handler");
     QCoreApplication::sendPostedEvents();
-    require(seen.calls == 3 && seen.main && seen.live, "queued emission was not delivered on the main thread");
+    require(seen.calls == 2 && seen.main && seen.live, "queued emission was not delivered on the main thread");
 
     // Signal.emit activates the native signal through the meta-object.
     require(!emit_request(sender, triggered, {wires.word(borrowed(action))}), "emit a native signal");
-    require(seen.calls == 4 && seen.live, "an emitted native signal did not reach its handler");
+    require(seen.calls == 3 && seen.live, "an emitted native signal did not reach its handler");
     // The runtime observes QObject.destroyed; Bend cannot emit it.
     require(emit_request(sender, wires.declaration("destroyed", {"QObject*"}), {wires.word(0)}) == EPERM,
             "an observed signal was emitted");
@@ -239,10 +242,10 @@ int main(int argc, char **argv)
     require(!disconnect(connection), "disconnect");
     require(releases == 1, "disconnect did not release the handler once");
     group->triggered(action);
-    require(seen.calls == 4, "a disconnected handler ran");
+    require(seen.calls == 3, "a disconnected handler ran");
     require(disconnect(connection) == ESTALE, "a closed connection was not stale");
 
-    // A QObject reference parameter arrives as the object's handle.
+    // The authored signal carries a live QObject reference and an optional pointer.
     auto *references = new ReferenceSender;
     QObject referenced;
     expected_reference = &referenced;
@@ -254,15 +257,18 @@ int main(int argc, char **argv)
 
     // authenticationRequired passes Qt's authenticator, borrowed for the call.
     auto *manager = new QNetworkAccessManager;
+    std::unique_ptr<QNetworkReply> reply(manager->get(QNetworkRequest(QUrl(QStringLiteral("data:,authentication")))));
+    expected_reply = reply.get();
     QAuthenticator authenticator;
     expected_authenticator = &authenticator;
     const uint32_t authentication = connect(borrowed(manager),
         wires.declaration("authenticationRequired", {"QNetworkReply*", "QAuthenticator*"}), 79);
-    manager->authenticationRequired(nullptr, &authenticator);
+    manager->authenticationRequired(reply.get(), &authenticator);
     require(authenticator_borrowed && authenticator.user() == QStringLiteral("bend"),
             "the handler did not fill in Qt's own authenticator");
     require(!bendqt::entry(authenticator_handle), "a borrowed authenticator outlived its call");
     require(!disconnect(authentication), "disconnect authenticationRequired");
+    reply.reset();
     delete manager;
 
     // Destroying the sender ends its connections and releases their handlers.
@@ -303,6 +309,7 @@ def check_connector_types():
         'wrong_result': ('state: Unit, checked: Bool', 'Bool', 'QPushButton', 'QPushButton', 'clicked', False),
         'wrong_sender': ('state: Unit, checked: Bool', 'Unit', 'QTimer', 'QPushButton', 'clicked', False),
     }
+    timeout = 120 * float(os.environ.get('BQT_CHECK_TIMEOUT_SCALE', '1'))
     results = {}
     for name, (parameters, result, sender, owner, signal, valid) in cases.items():
         source = OUT / f'types-{name}.bend'
@@ -317,7 +324,7 @@ def connect(object: Qt.{sender}) -> Qt.Action(Qt.Connection):
   Qt.Signal.connect(~Qt.{owner}.{signal}(), ~Unit, ~handler, object, Unit{{}})
 ''')
         checked = subprocess.run([bend, str(source), '--check-only'], cwd=ROOT,
-                                 text=True, capture_output=True, timeout=120)
+                                 text=True, capture_output=True, timeout=timeout)
         diagnostic = (checked.stdout + checked.stderr).strip()
         (OUT / f'types-{name}.log').write_text(diagnostic + '\n')
         if valid:

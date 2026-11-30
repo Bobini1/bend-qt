@@ -17,9 +17,9 @@ def same(value: Maybe<&2, Qt.QTimer>, expected: Qt.QTimer) -> Qt.Action(Unit):
 def tree() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +root: Qt.QObject <- Qt.QObject.new()
-    +branch: Qt.QObject <- Qt.QObject.new__QObject(root)
-    +nested: Qt.QTimer <- Qt.QTimer.new__QObject(branch)
-    +direct: Qt.QTimer <- Qt.QTimer.new__QObject(root)
+    +branch: Qt.QObject <- Qt.QObject.new__QObject(Some{root})
+    +nested: Qt.QTimer <- Qt.QTimer.new__QObject(Some{branch})
+    +direct: Qt.QTimer <- Qt.QTimer.new__QObject(Some{root})
     Qt.QTimer.setObjectName(nested, "match")
     Qt.QTimer.setObjectName(direct, "match")
     first: Maybe<&2, Qt.QTimer> <- Qt.QTimer.findIn(root, "match")

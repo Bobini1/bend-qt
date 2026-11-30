@@ -18,31 +18,31 @@ def held(device: Qt.QBuffer) -> Qt.Action(Unit):
 
 def copy_source(+source: Qt.QHttpPart, device: Qt.QIODevice) -> Qt.Action(Qt.QHttpPart):
   do Qt.Action<Qt.QHttpPart>:
-    Qt.QHttpPart.setBodyDevice(source, device)
+    Qt.QHttpPart.setBodyDevice(source, Some{device})
     Qt.QHttpPart.new__QHttpPart(source)
 
 def copied(+copy: Qt.QHttpPart, +device: Qt.QBuffer) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     held(device)
-    Qt.QHttpPart.setBodyDevice(copy, Qt.QIODevice{0})
+    Qt.QHttpPart.setBodyDevice(copy, None{})
     Qt.QBuffer.destroy(device)
 
 def returned(+result: Qt.QHttpPart, +target: Qt.QHttpPart, +source: Qt.QHttpPart, +device: Qt.QBuffer) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QHttpPart.destroy(target)
-    Qt.QHttpPart.setBodyDevice(source, Qt.QIODevice{0})
+    Qt.QHttpPart.setBodyDevice(source, None{})
     held(device)
-    Qt.QHttpPart.setBodyDevice(result, Qt.QIODevice{0})
+    Qt.QHttpPart.setBodyDevice(result, None{})
     Qt.QBuffer.destroy(device)
 
 def assignment(+target: Qt.QHttpPart, +source: Qt.QHttpPart, +device: Qt.QBuffer) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QHttpPart.setBodyDevice(source, Qt.QBuffer.as_QIODevice(device))
+    Qt.QHttpPart.setBodyDevice(source, Some{Qt.QBuffer.as_QIODevice(device)})
     Qt.QHttpPart.with(Unit, Qt.QHttpPart.op_assign(target, source), result => returned(result, target, source, device))
 
 def append_source(+part: Qt.QHttpPart, multipart: Qt.QHttpMultiPart, device: Qt.QIODevice) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QHttpPart.setBodyDevice(part, device)
+    Qt.QHttpPart.setBodyDevice(part, Some{device})
     Qt.QHttpMultiPart.append(multipart, part)
 
 def multipart(+value: Qt.QHttpMultiPart, +device: Qt.QBuffer) -> Qt.Action(Unit):
@@ -54,7 +54,7 @@ def multipart(+value: Qt.QHttpMultiPart, +device: Qt.QBuffer) -> Qt.Action(Unit)
 
 def post(+manager: Qt.QNetworkAccessManager, +request: Qt.QNetworkRequest, +multipart: Qt.QHttpMultiPart) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    reply: Qt.QNetworkReply <- Qt.QNetworkAccessManager.post__QNetworkRequest_QHttpMultiPart(manager, request, multipart)
+    reply: Qt.QNetworkReply <- Qt.Action.requireSome(Qt.QNetworkReply, Qt.QNetworkAccessManager.post__QNetworkRequest_QHttpMultiPart(manager, request, multipart))
     Qt.QNetworkReply.abort(reply)
     denied: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QHttpMultiPart.destroy(multipart))
     error(Unit, denied, 16)

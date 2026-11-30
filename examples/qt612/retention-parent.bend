@@ -18,7 +18,7 @@ def pins(expected: U32) -> Qt.Action(Unit):
 
 def attach_validator(edit: Qt.QLineEdit, +validator: Qt.QIntValidator) -> Qt.Action(Qt.QIntValidator):
   do Qt.Action<Qt.QIntValidator>:
-    Qt.QLineEdit.setValidator(edit, Qt.QIntValidator.as_QValidator(validator))
+    Qt.QLineEdit.setValidator(edit, Some{Qt.QIntValidator.as_QValidator(validator)})
     return validator
 
 def validator_case(+edit: Qt.QLineEdit) -> Qt.Action(Unit):
@@ -29,10 +29,10 @@ def validator_case(+edit: Qt.QLineEdit) -> Qt.Action(Unit):
     require(Bool.not(accepted), "Scoped validator stopped validating")
     busy: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QIntValidator.destroy(validator))
     expect_error(Unit, busy, 16)
-    invalid: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QLineEdit.setValidator(edit, Qt.QValidator{Qt.QLineEdit.word(edit)}))
+    invalid: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QLineEdit.setValidator(edit, Some{Qt.QValidator{Qt.QLineEdit.word(edit)}}))
     expect_error(Unit, invalid, 22)
     pins(1)
-    Qt.QLineEdit.setValidator(edit, Qt.QValidator{0})
+    Qt.QLineEdit.setValidator(edit, None{})
     accepted_now: Bool <- Qt.QLineEdit.hasAcceptableInput(edit)
     require(accepted_now, "Removing validator left validation active")
     stale: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QIntValidator.objectName(validator))
@@ -42,7 +42,7 @@ def validator_case(+edit: Qt.QLineEdit) -> Qt.Action(Unit):
 def attach_menu(button: Qt.QPushButton, +menu: Qt.QMenu) -> Qt.Action(Qt.QMenu):
   do Qt.Action<Qt.QMenu>:
     Qt.QMenu.setTitle(menu, "Retained menu🎵")
-    Qt.QPushButton.setMenu(button, menu)
+    Qt.QPushButton.setMenu(button, Some{menu})
     return menu
 
 def failed_menu(button: Qt.QPushButton, +menu: Qt.QMenu) -> Qt.Action(Unit):
@@ -55,16 +55,16 @@ def menu_case(+button: Qt.QPushButton) -> Qt.Action(Unit):
     +old: Qt.QMenu <- Qt.QMenu.with(Qt.QMenu, Qt.QMenu.new(), menu => attach_menu(button, menu))
     title: String <- Qt.QMenu.title(old)
     require(String.eq(title, "Retained menu🎵"), "Menu scope deleted a retained menu")
-    parent: Qt.QObject <- Qt.QMenu.parent(old)
-    require(U32.is_eq(Qt.QObject.word(parent), 0), "Button unexpectedly owns the menu")
+    parent: Maybe<&2, Qt.QObject> <- Qt.QMenu.parent(old)
+    require(Maybe.is_none(&2, Qt.QObject, parent), "Button unexpectedly owns the menu")
     +current: Qt.QMenu <- Qt.QMenu.new()
     failure: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QMenu.with(Unit, Qt.Action.pure(Qt.QMenu, current), menu => failed_menu(button, menu)))
     expect_error(Unit, failure, 83)
     gone: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QMenu.title(old))
     expect_error(String, gone, 116)
-    alias: Qt.QMenu <- Qt.QPushButton.menu(button)
+    alias: Qt.QMenu <- Qt.Action.requireSome(Qt.QMenu, Qt.QPushButton.menu(button))
     require(U32.is_eq(Qt.QMenu.word(alias), Qt.QMenu.word(current)), "Failed body lost the newly retained menu")
-    Qt.QPushButton.setMenu(button, Qt.QMenu{0})
+    Qt.QPushButton.setMenu(button, None{})
     gone_current: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QMenu.title(current))
     expect_error(String, gone_current, 116)
     pins(0)
@@ -77,8 +77,8 @@ def attach_widget(area: Qt.QScrollArea, +widget: Qt.QWidget) -> Qt.Action(Qt.QWi
 
 def taken_widget(+widget: Qt.QWidget) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    parent: Qt.QObject <- Qt.QWidget.parent(widget)
-    require(U32.is_eq(Qt.QObject.word(parent), 0), "takeWidget left its native parent")
+    parent: Maybe<&2, Qt.QObject> <- Qt.QWidget.parent(widget)
+    require(Maybe.is_none(&2, Qt.QObject, parent), "takeWidget left its native parent")
     Qt.QWidget.destroy(widget)
 
 def scroll_case(+area: Qt.QScrollArea) -> Qt.Action(Unit):
@@ -91,7 +91,7 @@ def scroll_case(+area: Qt.QScrollArea) -> Qt.Action(Unit):
     expect_error(String, gone, 116)
     name: String <- Qt.QWidget.objectName(current)
     require(String.eq(name, "Scroll child"), "Adopted widget did not survive its scope")
-    +taken: Qt.QWidget <- Qt.QScrollArea.takeWidget(area)
+    +taken: Qt.QWidget <- Qt.Action.requireSome(Qt.QWidget, Qt.QScrollArea.takeWidget(area))
     require(U32.is_eq(Qt.QWidget.word(taken), Qt.QWidget.word(current)), "takeWidget lost identity")
     pins(0)
     Qt.QWidget.with(Unit, Qt.Action.pure(Qt.QWidget, taken), widget => taken_widget(widget))
@@ -105,8 +105,8 @@ def first_model(+combo: Qt.QComboBox, +completer: Qt.QCompleter, +model: Qt.QStr
   do Qt.Action<Qt.QStringListModel>:
     model_ready(model)
     Qt.QComboBox.setModel(combo, Qt.QStringListModel.as_QAbstractItemModel(model))
-    Qt.QCompleter.setModel(completer, Qt.QStringListModel.as_QAbstractItemModel(model))
-    Qt.QComboBox.setCompleter(combo, completer)
+    Qt.QCompleter.setModel(completer, Some{Qt.QStringListModel.as_QAbstractItemModel(model)})
+    Qt.QComboBox.setCompleter(combo, Some{completer})
     return model
 
 def replacement_model(combo: Qt.QComboBox, +model: Qt.QStringListModel) -> Qt.Action(Qt.QStringListModel):
@@ -125,7 +125,7 @@ def retarget_combo(+completer: Qt.QCompleter, +combo: Qt.QComboBox) -> Qt.Action
     gone: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QStringListModel.objectName(old))
     expect_error(String, gone, 116)
     pins(3)
-    Qt.QComboBox.setCompleter(combo, Qt.QCompleter{0})
+    Qt.QComboBox.setCompleter(combo, None{})
     return current
 
 def retarget_case(+completer: Qt.QCompleter) -> Qt.Action(Unit):
@@ -135,10 +135,10 @@ def retarget_case(+completer: Qt.QCompleter) -> Qt.Action(Unit):
     # can keep this model alive now.
     rows: Qt.Int32 <- Qt.QStringListModel.rowCount(model)
     require(U32.is_eq(Qt.Int32.word(rows), 2), "Indirect getter change lost its retained model")
-    alias: Qt.QAbstractItemModel <- Qt.QCompleter.model(completer)
+    alias: Qt.QAbstractItemModel <- Qt.Action.requireSome(Qt.QAbstractItemModel, Qt.QCompleter.model(completer))
     require(U32.is_eq(Qt.QAbstractItemModel.word(alias), Qt.QStringListModel.word(model)), "Completer was not retargeted")
     pins(1)
-    Qt.QCompleter.setModel(completer, Qt.QAbstractItemModel{0})
+    Qt.QCompleter.setModel(completer, None{})
     gone: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QStringListModel.objectName(model))
     expect_error(String, gone, 116)
     pins(0)
@@ -151,12 +151,12 @@ def attach_mime(drag: Qt.QDrag, +mime: Qt.QMimeData) -> Qt.Action(Qt.QMimeData):
 
 def mime_case(source: Qt.QObject, +drag: Qt.QDrag) -> Qt.Action(Qt.QMimeData):
   do Qt.Action<Qt.QMimeData>:
-    parent: Qt.QObject <- Qt.QDrag.parent(drag)
+    parent: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QDrag.parent(drag))
     require(U32.is_eq(Qt.QObject.word(parent), Qt.QObject.word(source)), "QDrag constructor did not establish native parenting")
     +old: Qt.QMimeData <- Qt.QMimeData.with(Qt.QMimeData, Qt.QMimeData.new(), mime => attach_mime(drag, mime))
     # Qt 6.12 owns this MIME data without making it a QObject child.
-    native_parent: Qt.QObject <- Qt.QMimeData.parent(old)
-    require(U32.is_eq(Qt.QObject.word(native_parent), 0), "MIME fixture does not exercise non-parent ownership")
+    native_parent: Maybe<&2, Qt.QObject> <- Qt.QMimeData.parent(old)
+    require(Maybe.is_none(&2, Qt.QObject, native_parent), "MIME fixture does not exercise non-parent ownership")
     strict: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QMimeData.destroy(old))
     expect_error(Unit, strict, 16)
     +current: Qt.QMimeData <- Qt.QMimeData.with(Qt.QMimeData, Qt.QMimeData.new(), mime => attach_mime(drag, mime))
@@ -178,46 +178,46 @@ def custom_menu(window: Qt.QMainWindow, +widget: Qt.QWidget) -> Qt.Action(Qt.QWi
 def main_window_case(+window: Qt.QMainWindow) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     before: List<&2, Qt.QObject> <- Qt.QMainWindow.children(window)
-    Qt.QMainWindow.setStatusBar(window, Qt.QStatusBar{0})
+    Qt.QMainWindow.setStatusBar(window, None{})
     after: List<&2, Qt.QObject> <- Qt.QMainWindow.children(window)
     require(U32.is_eq(U32.from_nat(List.length(&2, Qt.QObject, before)), U32.from_nat(List.length(&2, Qt.QObject, after))), "Status-bar observer created a child during null reset")
-    Qt.QStatusBar.with(Unit, Qt.QStatusBar.new(), bar => Qt.QMainWindow.setStatusBar(window, bar))
-    Qt.QMainWindow.setStatusBar(window, Qt.QStatusBar{0})
+    Qt.QStatusBar.with(Unit, Qt.QStatusBar.new(), bar => Qt.QMainWindow.setStatusBar(window, Some{bar}))
+    Qt.QMainWindow.setStatusBar(window, None{})
     Qt.QMenuBar.with(Unit, Qt.QMenuBar.new(), bar => Qt.QMainWindow.setMenuBar(window, bar))
     +widget: Qt.QWidget <- Qt.QWidget.with(Qt.QWidget, Qt.QWidget.new(), value => custom_menu(window, value))
     # menuBar() creates a QMenuBar and replaces a custom menu widget. A
     # retention observer must use the noncreating menuWidget() accessor.
     Qt.QMainWindow.setWindowTitle(window, "Reconcile without mutating menus")
-    current: Qt.QWidget <- Qt.QMainWindow.menuWidget(window)
+    current: Qt.QWidget <- Qt.Action.requireSome(Qt.QWidget, Qt.QMainWindow.menuWidget(window))
     require(U32.is_eq(Qt.QWidget.word(current), Qt.QWidget.word(widget)), "Retention observer replaced the custom menu widget")
     name: String <- Qt.QWidget.objectName(widget)
     require(String.eq(name, "Custom menu widget"), "Retention observer destroyed the custom menu widget")
 
 def scene_style(scene: Qt.QGraphicsScene, +style: Qt.QProxyStyle) -> Qt.Action(Qt.QProxyStyle):
   do Qt.Action<Qt.QProxyStyle>:
-    Qt.QGraphicsScene.setStyle(scene, Qt.QProxyStyle.as_QStyle(style))
+    Qt.QGraphicsScene.setStyle(scene, Some{Qt.QProxyStyle.as_QStyle(style)})
     return style
 
 def scene_style_case(+scene: Qt.QGraphicsScene) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     style: Qt.QProxyStyle <- Qt.QProxyStyle.with(Qt.QProxyStyle, Qt.QProxyStyle.new(), value => scene_style(scene, value))
-    Qt.QGraphicsScene.setStyle(scene, Qt.QStyle{0})
+    Qt.QGraphicsScene.setStyle(scene, None{})
     gone: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QProxyStyle.objectName(style))
     expect_error(String, gone, 116)
 
 def proxy_style_case(+style: Qt.QProxyStyle) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    before: Qt.QStyle <- Qt.QProxyStyle.baseStyle(style)
-    self_cycle: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QProxyStyle.setBaseStyle(style, Qt.QProxyStyle.as_QStyle(style)))
+    before: Qt.QStyle <- Qt.Action.requireSome(Qt.QStyle, Qt.QProxyStyle.baseStyle(style))
+    self_cycle: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QProxyStyle.setBaseStyle(style, Some{Qt.QProxyStyle.as_QStyle(style)}))
     expect_error(Unit, self_cycle, 22)
-    after: Qt.QStyle <- Qt.QProxyStyle.baseStyle(style)
+    after: Qt.QStyle <- Qt.Action.requireSome(Qt.QStyle, Qt.QProxyStyle.baseStyle(style))
     require(U32.is_eq(Qt.QStyle.word(before), Qt.QStyle.word(after)), "Rejected proxy-style cycle changed the native base style")
-    Qt.QProxyStyle.setBaseStyle(style, Qt.QStyle{0})
+    Qt.QProxyStyle.setBaseStyle(style, None{})
 
 def attach_document(edit: Qt.QTextEdit, +document: Qt.QTextDocument) -> Qt.Action(Qt.QTextDocument):
   do Qt.Action<Qt.QTextDocument>:
     Qt.QTextDocument.setPlainText(document, "Retained document🎵")
-    Qt.QTextEdit.setDocument(edit, document)
+    Qt.QTextEdit.setDocument(edit, Some{document})
     return document
 
 def document_case(+edit: Qt.QTextEdit) -> Qt.Action(Unit):
@@ -226,12 +226,12 @@ def document_case(+edit: Qt.QTextEdit) -> Qt.Action(Unit):
     text: String <- Qt.QTextEdit.toPlainText(edit)
     require(String.eq(text, "Retained document🎵"), "External document did not survive its scope")
     pins(1)
-    Qt.QTextEdit.setDocument(edit, Qt.QTextDocument{0})
+    Qt.QTextEdit.setDocument(edit, None{})
     gone: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QTextDocument.toPlainText(old))
     expect_error(String, gone, 116)
-    +default_document: Qt.QTextDocument <- Qt.QTextEdit.document(edit)
-    parent: Qt.QObject <- Qt.QTextDocument.parent(default_document)
-    require(U32.is_ne(Qt.QObject.word(parent), 0), "Default document lost native ownership")
+    +default_document: Qt.QTextDocument <- Qt.Action.requireSome(Qt.QTextDocument, Qt.QTextEdit.document(edit))
+    parent: Maybe<&2, Qt.QObject> <- Qt.QTextDocument.parent(default_document)
+    require(Maybe.is_some(&2, Qt.QObject, parent), "Default document lost native ownership")
     strict: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QTextDocument.destroy(default_document))
     expect_error(Unit, strict, 1)
     Qt.QTextEdit.setPlainText(edit, "Default document is usable")

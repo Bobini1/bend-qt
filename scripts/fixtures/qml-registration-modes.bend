@@ -46,7 +46,7 @@ def error_message(errors: List<&2, Qt.QQmlError>, expected: String) -> Qt.Action
 def rejected(source: String, expected: String) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +engine: Qt.QQmlEngine <- Qt.QQmlEngine.new()
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, Qt.QObject{0})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
     data: Qt.QByteArray <- Qt.QByteArray.fromUtf8(source)
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, data, url)
@@ -58,15 +58,15 @@ def rejected(source: String, expected: String) -> Qt.Action(Unit):
 def read_title(source: String, name: String, object: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +engine: Qt.QQmlEngine <- Qt.QQmlEngine.new()
-    context: Qt.QQmlContext <- Qt.QQmlEngine.rootContext(engine)
-    Qt.QQmlContext.setContextProperty__String_QObject(context, name, object)
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, Qt.QObject{0})
+    context: Qt.QQmlContext <- Qt.Action.requireSome(Qt.QQmlContext, Qt.QQmlEngine.rootContext(engine))
+    Qt.QQmlContext.setContextProperty__String_QObject(context, name, Some{object})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
     data: Qt.QByteArray <- Qt.QByteArray.fromUtf8(source)
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, data, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "QML could not refer to the registered type")
-    root: Qt.QObject <- Qt.QQmlComponent.create__QQmlContext(component, Qt.QQmlContext{0})
+    root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{}))
     result: Qt.QVariant <- Qt.QQmlProperty.read__QObject_String(root, "result")
     text: String <- Qt.QVariant.toString(result)
     require(String.eq(text, "from-bend"), "Registered type lost its properties in QML")

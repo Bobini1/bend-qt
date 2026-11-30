@@ -6,16 +6,16 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
     case True{}: Qt.Action.pure(Unit, Unit{})
     case False{}: Qt.Action.fail(Unit, 1, message)
 
-def parsed(value: Qt.Outputs_QJsonDocument_QJsonParseError) -> Qt.Action(Unit):
+def parsed(value: Qt.QJsonDocument.fromJson.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_QJsonDocument_QJsonParseError{document, error}:
+    case Qt.QJsonDocument.fromJson.Result{document, error}:
       do Qt.Action<Unit>:
         empty: Bool <- Qt.QJsonDocument.isNull(document)
         description: String <- Qt.QJsonParseError.errorString(error)
         require(empty && Bool.not(String.eq(description, "")), "JSON parse error output was lost")
 
 def parse(bytes: Qt.QByteArray) -> Qt.Action(Unit):
-  Qt.Outputs_QJsonDocument_QJsonParseError.with(Unit, Qt.QJsonDocument.fromJson(bytes), parsed)
+  Qt.QJsonDocument.fromJson.Result.with(Unit, Qt.QJsonDocument.fromJson(bytes), parsed)
 
 def unit_axis(value: Qt.QVector3D) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -23,9 +23,9 @@ def unit_axis(value: Qt.QVector3D) -> Qt.Action(Unit):
     unit: Bool <- Qt.F64.equal(square, Qt.F64{0, 1072693248})
     require(unit, "Quaternion axis output was not initialized")
 
-def axes(value: Qt.Outputs_QVector3D_QVector3D_QVector3D) -> Qt.Action(Unit):
+def axes(value: Qt.QQuaternion.getAxes.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_QVector3D_QVector3D_QVector3D{+x, +y, z}:
+    case Qt.QQuaternion.getAxes.Result{+x, +y, z}:
       do Qt.Action<Unit>:
         unit_axis(x)
         unit_axis(y)
@@ -35,30 +35,28 @@ def axes(value: Qt.Outputs_QVector3D_QVector3D_QVector3D) -> Qt.Action(Unit):
         require(orthogonal, "Quaternion axis outputs alias each other")
 
 def quaternion(value: Qt.QQuaternion) -> Qt.Action(Unit):
-  Qt.Outputs_QVector3D_QVector3D_QVector3D.with(Unit, Qt.QQuaternion.getAxes(value), axes)
+  Qt.QQuaternion.getAxes.Result.with(Unit, Qt.QQuaternion.getAxes(value), axes)
 
-def cached(value: Qt.Outputs_Bool_QPixmap) -> Qt.Action(Unit):
+def cached(value: Qt.QPixmapCache.find__String.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_Bool_QPixmap{found, +pixmap}:
+    case Qt.QPixmapCache.find__String.Result{found, +pixmap}:
       do Qt.Action<Unit>:
         width: Qt.Int32 <- Qt.QPixmap.width(pixmap)
         height: Qt.Int32 <- Qt.QPixmap.height(pixmap)
         require(found && U32.is_eq(Qt.Int32.word(width), 17) && U32.is_eq(Qt.Int32.word(height), 19), "Pixmap output pointer was not copied")
 
-def exposed(value: Qt.Outputs_QRegion) -> Qt.Action(Unit):
-  match value:
-    case Qt.Outputs_QRegion{region}:
-      do Qt.Action<Unit>:
-        empty: Bool <- Qt.QRegion.isEmpty(region)
-        require(Bool.not(empty), "Pixmap scroll did not return its exposed region")
+def exposed(region: Qt.QRegion) -> Qt.Action(Unit):
+  do Qt.Action<Unit>:
+    empty: Bool <- Qt.QRegion.isEmpty(region)
+    require(Bool.not(empty), "Pixmap scroll did not return its exposed region")
 
 def pixmap(+value: Qt.QPixmap) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     inserted: Bool <- Qt.QPixmapCache.insert__String_QPixmap("bend-value-output", value)
     require(inserted, "Pixmap cache insertion failed")
-    Qt.Outputs_Bool_QPixmap.with(Unit, Qt.QPixmapCache.find__String("bend-value-output"), cached)
+    Qt.QPixmapCache.find__String.Result.with(Unit, Qt.QPixmapCache.find__String("bend-value-output"), cached)
     Qt.QPixmapCache.remove__String("bend-value-output")
-    Qt.Outputs_QRegion.with(Unit, Qt.QPixmap.scroll__Int32_Int32_Int32_Int32_Int32_Int32(value, Qt.Int32{1}, Qt.Int32{0}, Qt.Int32{0}, Qt.Int32{0}, Qt.Int32{17}, Qt.Int32{19}), exposed)
+    Qt.QRegion.with(Unit, Qt.QPixmap.scroll__Int32_Int32_Int32_Int32_Int32_Int32(value, Qt.Int32{1}, Qt.Int32{0}, Qt.Int32{0}, Qt.Int32{0}, Qt.Int32{17}, Qt.Int32{19}), exposed)
 
 def out_of_bounds(result: Result<&1, &1, U32 & String, Unit>) -> Qt.Action(Unit):
   match result:

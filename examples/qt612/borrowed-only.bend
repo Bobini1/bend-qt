@@ -21,7 +21,7 @@ def clipboard(+value: Qt.QClipboard) -> Qt.Action(Unit):
     require(String.eq(text, "Bend borrowed clipboard 🎵"), "Borrowed native object did not retain its state")
     deletion: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QClipboard.destroy(value))
     borrowed_delete(deletion)
-    alias: Qt.QClipboard <- Qt.QGuiApplication.clipboard()
+    alias: Qt.QClipboard <- Qt.Action.requireSome(Qt.QClipboard, Qt.QGuiApplication.clipboard())
     require(U32.is_eq(Qt.QClipboard.word(value), Qt.QClipboard.word(alias)), "Borrowed-only singleton lost identity")
     Qt.QClipboard.setText__String_QClipboard_Mode(value, original, Qt.QClipboard.Mode.Clipboard())
 
@@ -33,8 +33,8 @@ def input_method(+value: Qt.QInputMethod) -> Qt.Action(Unit):
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QClipboard.with(Unit, Qt.QGuiApplication.clipboard(), value => clipboard(value))
-    Qt.QInputMethod.with(Unit, Qt.QGuiApplication.inputMethod(), value => input_method(value))
+    Qt.QClipboard.with(Unit, Qt.Action.requireSome(Qt.QClipboard, Qt.QGuiApplication.clipboard()), value => clipboard(value))
+    Qt.QInputMethod.with(Unit, Qt.Action.requireSome(Qt.QInputMethod, Qt.QGuiApplication.inputMethod()), value => input_method(value))
     location: String <- Qt.QStandardPaths.writableLocation(Qt.QStandardPaths.StandardLocation.TempLocation())
     require(Bool.not(String.eq(location, "")), "Borrow-only static class was unavailable")
     Qt.Action.lift(Unit, IO.print("QT612_BORROWED_ONLY_OK singleton_identity=1 mutable_borrow=1 delete_rejected=1 scoped_release=1 static_api=1"))

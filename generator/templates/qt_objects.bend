@@ -132,29 +132,29 @@ def Method.call(~method: Method, self: QObject) -> Method.Handler(~method):
   MethodArguments.call(~Method.result(method), Method.arguments(method), values => Method.call_values(~method, self, values),
     EncodedArguments.empty(TypeDescriptor.Value(Method.result(method))))
 
-def Method.answer(~result: TypeDescriptor, call: U32, action: Action(TypeDescriptor.Value(result))) -> Action(Unit):
+def Internal.Method.answer(~result: TypeDescriptor, call: U32, action: Action(TypeDescriptor.Value(result))) -> Action(Unit):
   do Action<Unit>:
     value: TypeDescriptor.Value(result) <- action
-    Wire.withData(Unit, TypeDescriptor.encode(result, value), wire => Handler.answer(call, wire))
+    Wire.withData(Unit, TypeDescriptor.encode(result, value), wire => Internal.Handler.answer(call, wire))
 
-def MethodArguments.apply(~result: TypeDescriptor, arguments: SignalArguments, handler: MethodArguments.Handler(arguments, result), values: SignalArguments.Values(arguments), call: U32) -> Action(Unit):
+def Internal.MethodArguments.apply(~result: TypeDescriptor, arguments: SignalArguments, handler: MethodArguments.Handler(arguments, result), values: SignalArguments.Values(arguments), call: U32) -> Action(Unit):
   match arguments values:
-    case NoSignalArguments{} Unit{}: Method.answer(~result, call, handler)
-    case MoreSignalArguments{argument, rest} PairValue{head, tail}: MethodArguments.apply(~result, rest, handler(head), tail, call)
+    case NoSignalArguments{} Unit{}: Internal.Method.answer(~result, call, handler)
+    case MoreSignalArguments{argument, rest} PairValue{head, tail}: Internal.MethodArguments.apply(~result, rest, handler(head), tail, call)
 
-def MethodArguments.deliver(~result: TypeDescriptor, arguments: SignalArguments, handler: MethodArguments.Handler(arguments, result), values: Action(SignalArguments.Values(arguments)), call: U32) -> Action(Unit):
-  Action.bind(SignalArguments.Values(arguments), Unit, values, value => MethodArguments.apply(~result, arguments, handler, value, call))
+def Internal.MethodArguments.deliver(~result: TypeDescriptor, arguments: SignalArguments, handler: MethodArguments.Handler(arguments, result), values: Action(SignalArguments.Values(arguments)), call: U32) -> Action(Unit):
+  Action.bind(SignalArguments.Values(arguments), Unit, values, value => Internal.MethodArguments.apply(~result, arguments, handler, value, call))
 
-def Method.deliver(~method: Method, ~S: Data, ~f: S -> Method.Handler(~method), state: S, call: U32, wires: Maybe<&2, List<&2, Wire>>) -> Action(Unit):
+def Internal.Method.deliver(~method: Method, ~S: Data, ~f: S -> Method.Handler(~method), state: S, call: U32, wires: Maybe<&2, List<&2, Wire>>) -> Action(Unit):
   match wires:
-    case None{}: Handler.malformed(Unit)
-    case Some{values}: MethodArguments.deliver(~Method.result(method), Method.arguments(method), f(state), SignalArguments.decode(Method.arguments(method), values), call)
+    case None{}: Internal.Handler.malformed(Unit)
+    case Some{values}: Internal.MethodArguments.deliver(~Method.result(method), Method.arguments(method), f(state), SignalArguments.decode(Method.arguments(method), values), call)
 
-def Method.request(~method: Method, ~S: Data, ~f: S -> Method.Handler(~method), state: S, request: Maybe<&2, HandlerRequest>) -> Action(Unit):
+def Internal.Method.request(~method: Method, ~S: Data, ~f: S -> Method.Handler(~method), state: S, request: Maybe<&2, Internal.HandlerRequest>) -> Action(Unit):
   match request:
-    case None{}: Handler.malformed(Unit)
-    case Some{HandlerRequest{call, arguments}}: Method.deliver(~method, ~S, ~f, state, call, Codec.read_sequence(arguments))
+    case None{}: Internal.Handler.malformed(Unit)
+    case Some{Internal.HandlerRequest{call, arguments}}: Internal.Method.deliver(~method, ~S, ~f, state, call, Codec.read_sequence(arguments))
 
-def Method.invoke(~method: Method, ~S: Data, ~f: S -> Method.Handler(~method), pair: S & Wire) -> Action(Unit):
+def Internal.Method.invoke(~method: Method, ~S: Data, ~f: S -> Method.Handler(~method), pair: S & Wire) -> Action(Unit):
   match pair:
-    case (state, wire): Method.request(~method, ~S, ~f, state, HandlerRequest.decode(wire))
+    case (state, wire): Internal.Method.request(~method, ~S, ~f, state, Internal.HandlerRequest.decode(wire))

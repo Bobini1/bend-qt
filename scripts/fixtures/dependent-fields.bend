@@ -111,7 +111,7 @@ def style_copy(+widget: Qt.QWidget, original: Qt.QStyleOptionViewItem, +copy: Qt
     Qt.QStyleOptionViewItem.destroy(original)
     held: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QWidget.destroy(widget))
     error(Unit, 16, held)
-    alias: Qt.QObject <- Qt.QStyleOptionViewItem.Fields.styleObject(copy)
+    alias: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QStyleOptionViewItem.Fields.styleObject(copy))
     name: String <- Qt.QObject.objectName(alias)
     require(String.eq(name, ""), "Observed widget field changed identity")
     Qt.QStyleOptionViewItem.destroy(copy)
@@ -127,11 +127,11 @@ def style_widget(+widget: Qt.QWidget) -> Qt.Action(Unit):
 
 def native_style(+option: Qt.QStyleOptionViewItem) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    widget: Qt.QWidget <- Qt.QStyleOptionViewItem.Fields.widget(option)
+    widget: Qt.QWidget <- Qt.Action.requireSome(Qt.QWidget, Qt.QStyleOptionViewItem.Fields.widget(option))
     name: String <- Qt.QWidget.objectName(widget)
     require(String.eq(name, ""), "Native callback field observation changed the widget")
     Qt.Fixture.deleteStyleWidget()
-    stale: Result<&1, &1, U32 & String, Qt.QWidget> <- Qt.Action.attempt(Qt.QWidget, Qt.QStyleOptionViewItem.Fields.widget(option))
+    stale: Result<&1, &1, U32 & String, Qt.QWidget> <- Qt.Action.attempt(Qt.QWidget, Qt.Action.requireSome(Qt.QWidget, Qt.QStyleOptionViewItem.Fields.widget(option)))
     error(Qt.QWidget, 116, stale)
 
 def checks() -> Qt.Action(Unit):

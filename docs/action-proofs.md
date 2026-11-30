@@ -22,11 +22,13 @@ Those rely on integration tests.
 | Area | Proven property |
 | --- | --- |
 | Result precedence | A body failure preserves its complete error even if cleanup returns another failure. Cleanup failure is returned after a successful body. Successful cleanup preserves the body's value or error. Nested precedence is associative. |
+| Required lookup | `Action.requireSome` returns the value in `Some`, fails with ENODATA for `None`, and propagates an existing failure with its original code and message. |
 | Scoped composition | Failed acquisition skips the body and release. Successful acquisition passes the same resource to the body and its cleanup action. `finally` sequences the body, cleanup and final continuation in that order. A returned body failure still passes through cleanup. Action bind stops on failure. |
 | Nested cleanup | The actual continuation-passing expression sequences inner cleanup before outer cleanup, including when the inner cleanup returns `Fail`. |
 | Scoped error normalization | Error code 116 becomes success. Every other U32 code and its message remain unchanged. Success remains success, and applying the normalization twice has the same result as applying it once. |
 | Fatal termination | A body's `Halt` or `Exit` bypasses cleanup. A cleanup `Halt` prevents the final continuation from returning, even when the body already returned a Result. |
 | Scalar transport | Encoding and decoding preserve arbitrary U32 words and Strings. Wide transport preserves both U32 fields, including every high bit. |
+| Handle pointer transport | A nullable pointer encodes absence as zero. The wire decoder applies the descriptor's absence policy to zero and rejects the reserved word for a forged zero handle. A null return yields successful absence, and a native failure keeps its original error. |
 | Sequence and pair framing | Sequence framing preserves the complete wire list. Pair framing preserves both fields and their order. Empty, one-element and three-or-more-element sequences are rejected as pairs. |
 | List conversion | Encoding and decoding arbitrary-length U32 and String lists preserves every element, its order and duplicates. Induction proves these shared recursive combinators, rather than testing a fixed sample list. |
 | Failed elements | The shared list combiner returns failure if either the decoded head or tail fails. |

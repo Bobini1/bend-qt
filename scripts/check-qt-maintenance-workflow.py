@@ -286,13 +286,14 @@ class ExtractionTests(TemporaryWorkspace):
         headers, system = self.file('work/headers.h', '// headers'), self.file('work/typesystem.xml', '<typesystem/>')
         workflow.write_json(work / 'upstream.json', {'commit': 'pinned'})
         import qt_targets
-        api = dict(qt_headers='6.12.0', qt_runtime='6.12.0',
+        api = dict(qt_headers='6.12.0', qt_runtime='6.12.0', classes=[], pyside_nullability_schema=1,
                    shiboken_commit=qt_targets.target('6.12.0')['shiboken_commit'])
         def extract(command, **kwargs):
             workflow.write_json(work / 'api.json', api)
             return argparse.Namespace(stdout='', stderr='')
         with patch.object(sys, 'argv', ['generate.py', '--extract-only', '--profile', str(profile), '--work', str(work)]), \
-             patch.object(generate, 'prepare', return_value=(headers, system, ['QtCore', 'QtGui', 'QtWidgets'], {}, {})), \
+             patch.object(generate, 'prepare', return_value=(headers, system, ['QtCore', 'QtGui', 'QtWidgets'], {}, {'commit': 'pinned'})), \
+             patch.object(generate.pyside_nullability, 'optional_returns', return_value=set()), \
              patch.object(generate, 'command', side_effect=extract), \
              patch.object(generate, 'generation_inputs', return_value={'all': 'stable'}), \
              patch.object(generate, 'extraction_inputs', return_value={'extraction': 'stable'}), \
@@ -315,7 +316,7 @@ class ExtractionTests(TemporaryWorkspace):
         reviewed = self.file('reviewed.json', '{"reviewed": []}')
         headers, system = self.file('work/headers.h', '// headers'), self.file('work/typesystem.xml', '<typesystem/>')
         import qt_targets
-        api = dict(qt_headers='6.12.0', qt_runtime='6.12.0',
+        api = dict(qt_headers='6.12.0', qt_runtime='6.12.0', classes=[], pyside_nullability_schema=1,
                    shiboken_commit=qt_targets.target('6.12.0')['shiboken_commit'])
         lock = argparse.Namespace(unacknowledged=lambda: [('Owner', 'Owner.removed')],
                                   tombstoned=[], reshaped=[], created=[], acknowledge=Mock())
@@ -332,7 +333,8 @@ class ExtractionTests(TemporaryWorkspace):
             for target, kwargs in (
                 ('sys.argv', {'new': ['generate.py', '--profile', str(profile), '--work', str(work),
                                       '--reviewed-name-removals', str(reviewed), '--acknowledge-removed-names']}),
-                ('generate.prepare', {'return_value': (headers, system, ['QtCore', 'QtGui', 'QtWidgets'], {}, {})}),
+                ('generate.prepare', {'return_value': (headers, system, ['QtCore', 'QtGui', 'QtWidgets'], {}, {'commit': 'pinned'})}),
+                ('generate.pyside_nullability.optional_returns', {'return_value': set()}),
                 ('generate.command', {'side_effect': extract}),
                 ('generate.generation_inputs', {'return_value': {'all': 'stable'}}),
                 ('generate.extraction_inputs', {'return_value': {'extraction': 'stable'}}),

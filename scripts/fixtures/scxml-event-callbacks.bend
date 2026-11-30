@@ -35,7 +35,7 @@ def service(+fail: Bool, +value: Qt.QScxmlInvokableService) -> Qt.Action(Unit):
     require(U32.is_eq(deleted, 1), "The native SCXML event leaked or was deleted twice")
 
 def run(+fail: Bool) -> Qt.Action(Unit):
-  Qt.QScxmlInvokableService.with(Unit, Qt.QScxmlInvokableService.newOverride(Qt.QScxmlStateMachine{0}, Qt.QScxmlInvokableServiceFactory{0}), value => service(fail, value))
+  Qt.QScxmlInvokableService.with(Unit, Qt.QScxmlInvokableService.newOverride(None{}, None{}), value => service(fail, value))
 
 def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

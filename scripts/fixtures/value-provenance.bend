@@ -81,7 +81,7 @@ def property_context(+context: Qt.QQmlContext) -> Qt.Action(Unit):
   Qt.QObject.with(Unit, Qt.QObject.new(), object => property_object(context, object))
 
 def property_engine(engine: Qt.QQmlEngine) -> Qt.Action(Unit):
-  Qt.QQmlContext.with(Unit, Qt.QQmlContext.new__QQmlEngine_QObject(engine, Qt.QObject{0}), context => property_context(context))
+  Qt.QQmlContext.with(Unit, Qt.QQmlContext.new__QQmlEngine_QObject(engine, None{}), context => property_context(context))
 
 def script_list(+engine: Qt.QJSEngine, values: List<&2, Qt.QJSValue>) -> Qt.Action(Unit):
   match values:

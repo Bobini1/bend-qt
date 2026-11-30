@@ -261,7 +261,7 @@ def _emit_script_singletons(g):
         '  Method.define("createScriptSingleton", [QQmlEngine.arg()], QJSValue.arg())', '',
         'def Qml.registerScriptSingleton(~S: Data, ~f: S -> Method.Handler(~Qml.scriptFactoryMethod()), uri: String, major: U32, minor: U32, name: String, state: S) -> Action(Qml.RegistrationHandle):',
         '  do Action.Raw<Result<&1, &1, U32 & String, Qml.RegistrationHandle>>:',
-        f'    result: Result<&1, &1, U32 & String, U32> <- {raw["name"]}(S, {operation}, 0, uri, major, minor, name, pair => run(Unit, Method.invoke(~Qml.scriptFactoryMethod(), ~S, ~f, pair)), state)',
+        f'    result: Result<&1, &1, U32 & String, U32> <- {raw["name"]}(S, {operation}, 0, uri, major, minor, name, pair => run(Unit, Internal.Method.invoke(~Qml.scriptFactoryMethod(), ~S, ~f, pair)), state)',
         '    return Qml.RegistrationHandle.wrap(result)', '']
 
 

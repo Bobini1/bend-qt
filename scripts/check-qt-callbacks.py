@@ -22,7 +22,7 @@ import native_objects
 import representations
 import overload_names
 from generate import Generator
-from adapters import native_header_support
+from adapters import native_header_support, nullable_handle
 from lifetime import evaluate_tables, cpp_tables
 from backend import compile_backend, versioned_include_paths
 from upstream import prepare as prepare_upstream
@@ -47,6 +47,7 @@ EXAMPLES = [('callbacks', 'QT612_CALLBACKS_OK'), ('qml-types', 'QT612_QML_TYPES_
 
 # Fixture, marker, and what it needs: Qt modules, or 'rhi'.
 FIXTURES = [
+    ('pointer-nullability', 'QT612_POINTER_NULLABILITY_OK', ()),
     ('renderer-interface-views', 'QT_RENDERER_INTERFACE_VIEWS_OK', ()),
     ('action-scopes', 'QT612_ACTION_SCOPES_OK', ()),
     ('resource-growth', 'QT612_RESOURCE_GROWTH_OK', ()),
@@ -307,7 +308,7 @@ def probe_definitions(g, args, modules, shader_path):
         'r->result = string_value(QString::fromUtf8(' + json.dumps(str(args.work / 'image-plugin')) + ')); return true;')
 
     if 'QAbstractTransition' in ids:
-        add('transition-constructors', 'transitionVirtual', [('transition', handle('QAbstractTransition')), ('source', handle('QState'))], BOOL, f'''
+        add('transition-constructors', 'transitionVirtual', [('transition', handle('QAbstractTransition')), ('source', nullable_handle(handle('QState')))], BOOL, f'''
     NativeCallScope scope;
     auto *transition = get<QAbstractTransition>(r, r->arguments[0].word, {ids['QAbstractTransition']});
     auto *source = get<QState>(r, r->arguments[1].word, {ids['QState']}, true, false);
@@ -1119,9 +1120,10 @@ QtObject {{
     NativeCallScope scope;
     auto *manager = get<QNetworkAccessManager>(r, r->self, {ids['QNetworkAccessManager']});
     if (r->error) return true;
+    std::unique_ptr<QNetworkReply> reply(manager->get(QNetworkRequest(QUrl(QStringLiteral("data:,authentication")))));
     QAuthenticator authenticator;
     authenticator.setRealm(QStringLiteral("Bend native authentication fixture"));
-    manager->authenticationRequired(nullptr, &authenticator);
+    manager->authenticationRequired(reply.get(), &authenticator);
     r->result.word = authenticator.user() == QStringLiteral("bend-user") &&
         authenticator.password() == QStringLiteral("bend-password") &&
         authenticator.realm() == QStringLiteral("Bend native authentication fixture");
@@ -1131,9 +1133,10 @@ QtObject {{
     NativeCallScope scope;
     auto *manager = get<QNetworkAccessManager>(r, r->self, {ids['QNetworkAccessManager']});
     if (r->error) return true;
+    std::unique_ptr<QNetworkReply> reply(manager->get(QNetworkRequest(QUrl(QStringLiteral("data:,authentication")))));
     QAuthenticator authenticator;
     authenticator.setRealm(QStringLiteral("Bend native authentication fixture"));
-    probe_on_thread([&] {{ manager->authenticationRequired(nullptr, &authenticator); }});
+    probe_on_thread([&] {{ manager->authenticationRequired(reply.get(), &authenticator); }});
     r->result.word = authenticator.user() == QStringLiteral("bend-user") &&
         authenticator.password() == QStringLiteral("bend-password");
     return true;''', True)
@@ -1360,7 +1363,8 @@ Image {{ width: 16; height: 16; cache: false; source: "image://bend-async/ready"
     probe_saved_state = 0;
     // A default state: the handler copies it and never reads renderer data.
     QSGMaterialShader::RenderState state;
-    shader->updateUniformData(state, nullptr, nullptr);
+    QSGFlatColorMaterial material;
+    shader->updateUniformData(state, &material, nullptr);
     delete shader;
     collect_pending();
     if (probe_handler_failed()) return true;
@@ -1860,13 +1864,16 @@ def main():
     def select_signal_codecs(g):
         if not args.minimal_signal_codecs:
             return
-        required = {'QObject.arg', 'QVariant.arg'} | set(re.findall(r'Qt\.([A-Za-z0-9_.]+\.(?:arg|valueArg))\(', sources))
+        descriptor = r'([A-Za-z0-9_.]+\.(?:arg|nullableArg|valueArg))\('
+        required = {'QObject.arg', 'QVariant.arg'} | set(re.findall(r'Qt\.' + descriptor, sources))
         # Shared convenience declarations are typechecked too, even when this
         # fixture does not call them (for example Qml.factoryMethod).
         for template in [*(ROOT / 'generator/templates').glob('*.bend'), *(ROOT / 'generator').glob('*.py')]:
-            required.update(re.findall(r'\b([A-Za-z0-9_.]+\.(?:arg|valueArg))\(', template.read_text()))
+            required.update(re.findall(r'\b' + descriptor, template.read_text()))
         original = g.custom_signal_arguments
-        keep = {public for public, _, _ in original if public and ('.' not in public or public in required)}
+        keep = {public for public, _, _ in original if public and
+                ('.' not in public or public in required or
+                 any(name in required for name, _ in g.custom_pointer_descriptors.get(public, [])))}
         leaves = {kind['bend'] for public, _, kind in original if public in keep}
         # The argument types of the native signal declarations this fixture keeps.
         import signals

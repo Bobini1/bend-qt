@@ -29,7 +29,7 @@ def available(object: Qt.QObject) -> Qt.Action(Unit):
 def prepared(object: Qt.QObject, engine: Qt.QQmlEngine) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     mark(object, "E")
-    context: Qt.QQmlContext <- Qt.QQmlEngine.rootContext(engine)
+    context: Qt.QQmlContext <- Qt.Action.requireSome(Qt.QQmlContext, Qt.QQmlEngine.rootContext(engine))
     answer: Qt.QVariant <- Qt.QVariant.fromValue(~Qt.int32(), Qt.Int32{42})
     Qt.QQmlContext.setContextProperty__String_QVariant(context, "bendAnswer", answer)
 

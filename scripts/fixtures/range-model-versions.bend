@@ -23,15 +23,15 @@ def number(+model: Qt.QRangeModel, row: U32, column: U32, expected: U32) -> Qt.A
 def qml(+model: Qt.QRangeModel, expression: String) -> Qt.Action(String):
   do Qt.Action<String>:
     +engine: Qt.QQmlEngine <- Qt.QQmlEngine.new()
-    +context: Qt.QQmlContext <- Qt.QQmlEngine.rootContext(engine)
-    Qt.QQmlContext.setContextProperty__String_QObject(context, "ranges", Qt.QRangeModel.as_QObject(model))
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, Qt.QObject{0})
+    +context: Qt.QQmlContext <- Qt.Action.requireSome(Qt.QQmlContext, Qt.QQmlEngine.rootContext(engine))
+    Qt.QQmlContext.setContextProperty__String_QObject(context, "ranges", Some{Qt.QRangeModel.as_QObject(model)})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
     +data: Qt.QByteArray <- Qt.QByteArray.fromUtf8("import QtQml\nQtObject { property string answer: String(" ++ expression ++ ") }")
     +url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, data, url)
     +ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "Range QML did not compile")
-    +root: Qt.QObject <- Qt.QQmlComponent.create__QQmlContext(component, Qt.QQmlContext{0})
+    +root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{}))
     +value: Qt.QVariant <- Qt.QQmlProperty.read__QObject_String(root, "answer")
     Qt.QVariant.toString(value)
 
@@ -66,7 +66,7 @@ def ExtendedRange() -> Qt.ObjectType:
 def schema_models() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +one: Qt.QVariant <- Qt.QVariant.fromValue(~Qt.int32(), Qt.Int32{1})
-    +instance: Qt.ObjectType.Instance(ExtendedRange()) <- Qt.QRangeModel.newAs__List_QVariant_QObject(~ExtendedRange(), [one], Qt.QObject{0})
+    +instance: Qt.ObjectType.Instance(ExtendedRange()) <- Qt.QRangeModel.newAs__List_QVariant_QObject(~ExtendedRange(), [one], None{})
     +model: Qt.QRangeModel = Qt.ObjectType.asNativeBase(~ExtendedRange(), instance)
     Qt.Property.set(~title(), Qt.QRangeModel.as_QObject(model), "extended")
     text: String <- Qt.Property.get(~title(), Qt.QRangeModel.as_QObject(model))
@@ -101,7 +101,7 @@ def metadata_models() -> Qt.Action(Unit):
     +map: Qt.QQmlPropertyMap <- Qt.QQmlPropertyMap.new()
     +seven: Qt.QVariant <- Qt.QVariant.fromValue(~Qt.int32(), Qt.Int32{7})
     Qt.QQmlPropertyMap.insert__String_QVariant(map, "seed", seven)
-    +meta: Qt.QMetaObject <- Qt.QQmlPropertyMap.metaObject(map)
+    +meta: Qt.QMetaObject <- Qt.Action.requireSome(Qt.QMetaObject, Qt.QQmlPropertyMap.metaObject(map))
     +index: Qt.Int32 <- Qt.QMetaObject.indexOfProperty(meta, "seed")
     +property: Qt.QMetaProperty <- Qt.QMetaObject.property(meta, index)
     +boxed: Qt.QVariant <- Qt.QVariant.fromValue(~Qt.QMetaProperty.arg(), property)

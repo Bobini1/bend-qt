@@ -56,6 +56,110 @@ VALUE_POINTER_CALLS = {
     ('QTextToSpeech', 'allVoices'): {0: ('QLocale', True)},
 }
 
+# Qt accepts these nulls even though PySide gives the pointer no annotation.
+# The ownership, retention, renderer and QML signal examples exercise them.
+NULLABLE_OBJECT_ARGUMENTS = {
+    ('QAbstractTransition', 'setTargetState', 1), ('QGraphicsWidget', 'setLayout', 1),
+    ('QWidget', 'insertActions', 1), ('QWidget', 'setStyle', 1),
+    ('QQuickItem', 'setParentItem', 1), ('QQuickItem', 'updatePaintNode', 1),
+    ('QComboBox', 'setCompleter', 1), ('QCompleter', 'setModel', 1),
+    ('QGraphicsScene', 'setStyle', 1), ('QLineEdit', 'setValidator', 1),
+    ('QMainWindow', 'setStatusBar', 1), ('QProxyStyle', 'setBaseStyle', 1),
+    ('QPushButton', 'setMenu', 1), ('QTextEdit', 'setDocument', 1),
+    ('QAbstractProxyModel', 'setSourceModel', 1),
+    ('QAbstractItemView', 'setItemDelegateForColumn', 2),
+    ('QAbstractItemView', 'setItemDelegateForRow', 2),
+    ('QHttpPart', 'setBodyDevice', 1), ('QQmlEngine', 'setIncubationController', 1),
+    ('QAbstractItemDelegate', 'createEditor', 1), ('QQmlApplicationEngine', 'objectCreated', 1),
+    # Qt forwards this parent to the registered creator. Its standard creators
+    # construct the widget with that parent, including a null parent.
+    ('QItemEditorFactory', 'createEditor', 2), ('QItemEditorCreatorBase', 'createWidget', 1),
+    ('QGraphicsSceneDragDropEvent', 'setMimeData', 1), ('QGraphicsSceneDragDropEvent', 'setSource', 1),
+    ('QGraphicsSceneEvent', 'setWidget', 1), ('QQmlContext', 'setContextObject', 1),
+    ('QQmlContext', 'setContextProperty', 2),
+    ('QScxmlInvokableService', 'QScxmlInvokableService', 1),
+    ('QScxmlInvokableService', 'QScxmlInvokableService', 2),
+    ('QActionGroup', 'QActionGroup', 1), ('QItemSelectionModel', 'QItemSelectionModel', 2),
+    ('QDesktopServices', 'setUrlHandler', 2),
+    ('QPlainTextEdit', 'setDocument', 1), ('QGraphicsTextItem', 'setDocument', 1),
+    ('QGraphicsWidget', 'setStyle', 1), ('QQmlFileSelector', 'setSelector', 1),
+    ('QQuickImageProvider', 'requestImage', 2), ('QQuickImageProvider', 'requestPixmap', 2),
+    ('QQuickImageProvider', 'requestTexture', 2), ('QSGMaterialShader', 'updateSampledImage', 5),
+    ('QSGMaterialShader', 'updateGraphicsPipelineState', 4), ('QSGMaterialShader', 'updateUniformData', 3),
+    ('QSqlQuery', 'QSqlQuery', 1), ('Q3DGraphsWidgetItem', 'setActiveTheme', 1),
+    *((owner, method, 1) for owner in ('Q3DBarsWidgetItem', 'Q3DScatterWidgetItem', 'Q3DSurfaceWidgetItem')
+      for method in ('setRowAxis', 'setColumnAxis', 'setValueAxis', 'setAxisX', 'setAxisY', 'setAxisZ')),
+}
+
+
+def audited_nullable_argument(f, index):
+    if not index:
+        return False
+    owners = (f.get('implementing_class'), f['declaring_class'])
+    if any((owner, f['name'], index) in NULLABLE_OBJECT_ARGUMENTS for owner in owners):
+        return True
+    # The REST callback adapter uses the manager as the context when omitted.
+    argument = f['arguments'][index - 1]
+    return ('QRestAccessManager' in owners and argument.get('name') == 'context'
+            and argument['type']['name'] == 'QObject')
+
+
+def nullable_handle(t):
+    if t.get('nullable_handle'):
+        return t
+    result = dict(t, nullable_handle=t['bend'], bend='Maybe<&2, ' + t['bend'] + '>')
+    for field in ('codec', 'native_codec', 'nonnull_handle'):
+        result.pop(field, None)
+    return result
+
+
+def nonnull_handle(t):
+    if t.get('nonnull_handle'):
+        return t
+    result = dict(t, nonnull_handle=True)
+    result.pop('codec', None)
+    result.pop('native_codec', None)
+    return result
+
+
+def pointer_contract(f, index, t):
+    """Use one contract for this native position, including overrides and signals."""
+    if t['kind'] == 'buffer' and t['buffer'].get('bytes') and t['buffer'].get('nullable'):
+        # The host byte buffer represents optional native storage. Its GPU
+        # offset alternative has its own conversion and no handle to unwrap.
+        return nullable_handle(t)
+    source = f['arguments'][index - 1]['type'] if index else f['return']
+    if (source.get('pointers') != 1 or source.get('array') or
+            t.get('kind') not in ('object', 'object_snapshot', 'value') or t.get('raw') != 'U32' or
+            not (t.get('pointer') or 'required_pointer' in t or 'nullable' in t or t.get('name') == source['name'])):
+        return t
+    if t.get('nullable_handle') or t.get('nonnull_handle'):
+        return t
+    state = source.get('nullability', {}).get('state', 'unknown')
+    if 'nullability' not in source:
+        # Focused maintainer fixtures can consume the extractor's JSON
+        # directly, before normalization of the production snapshot.
+        from pyside_nullability import optional_type
+        if any(p.get('no_null_pointer') and p['index'] == index for p in f.get('policies', ())):
+            state = 'required'
+        elif optional_type(source.get('pyi_type')):
+            state = 'nullable'
+    if t.get('required_pointer') or t.get('nullable') is False or state == 'required':
+        return nonnull_handle(t)
+    audited = VALUE_POINTER_CALLS.get((f['declaring_class'], f['name']), {}).get(index - 1)
+    if audited and audited[0] == source['name']:
+        return nullable_handle(t) if audited[1] else nonnull_handle(t)
+    if (state == 'nullable' or t.get('required_pointer') is False or t.get('nullable') or
+            audited_nullable_argument(f, index)):
+        return nullable_handle(t)
+    if index:
+        # Restored or synthetic inputs can gain a native default after extraction.
+        from pyside_nullability import NULL_DEFAULTS
+        if f['arguments'][index - 1].get('native_default') in NULL_DEFAULTS:
+            return nullable_handle(t)
+        return nonnull_handle(t)
+    return nullable_handle(t)
+
 
 # These public factories return fresh allocations to their native caller.
 # Their reverse calls transfer those allocations to Qt's renderer. Borrowed
@@ -142,6 +246,8 @@ def install_carriers(classes, selected):
 
 
 def excluded_internal_api(f):
+    if (f['declaring_class'], f['name']) == ('QDBusAbstractInterface', 'internalConstCall'):
+        return 'Qt-internal D-Bus proxy hook; use callWithArgumentList'
     if (f['name'] == 'sharedPainter' and not f['arguments']
             and f['return']['name'] == 'QPainter' and f['return']['pointers'] == 1):
         return 'Qt-internal painter-sharing hook excluded from the public API'
@@ -378,7 +484,7 @@ def emit_adapters(g):
                 # start. No raw handle is consumed, even if allocation throws.
                 emit(name + '.create', [], shared,
                      [f'r->result.word = own(r, new {name}({name}::create()), {g.ids[name]});'])
-            emit(name + '.data', [('value', shared)], handle(target),
+            emit(name + '.data', [('value', shared)], nullable_handle(handle(target)),
                  get + [f'r->result.word = borrow_shared(r, value->data(), {g.ids[target]}, r->arguments[0].word);'])
     if 'QMetaEnum' in g.ids:
         optional = optional_uint64(g)

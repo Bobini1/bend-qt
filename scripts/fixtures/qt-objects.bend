@@ -59,7 +59,7 @@ def Child() -> Qt.ObjectType:
   Qt.ObjectType.derive(~Card(), "BendChildCard", [Qt.Property.constant("version", Qt.int32())])
 
 def peer() -> Qt.Property:
-  Qt.Property.define("peer", Qt.ObjectType.arg(~Card()))
+  Qt.Property.define("peer", Qt.ObjectType.nullableArg(~Card()))
 
 def details() -> Qt.Property:
   Qt.Property.define("details", Qt.variantMap())
@@ -156,7 +156,7 @@ def native_dynamic_meta() -> Qt.Action(Unit):
     result: Qt.QVariant <- Qt.QQmlPropertyMap.value(map, "nativeValue")
     text: String <- Qt.QVariant.toString(result)
     require(String.eq(text, "native metadata"), "Native dynamic property storage changed")
-    meta: Qt.QMetaObject <- Qt.QObject.metaObject(Qt.QQmlPropertyMap.as_QObject(map))
+    meta: Qt.QMetaObject <- Qt.Action.requireSome(Qt.QMetaObject, Qt.QObject.metaObject(Qt.QQmlPropertyMap.as_QObject(map)))
     index: Qt.Int32 <- Qt.QMetaObject.indexOfProperty(meta, "nativeValue")
     require(U32.is_ne(Qt.Int32.word(index), 4294967295), "A proxy hid the native dynamic metaobject")
     refused: Result<&1, &1, U32 & String, Qt.ObjectType.Instance(DynamicBase())> <- Qt.Action.attempt(Qt.ObjectType.Instance(DynamicBase()), Qt.ObjectType.attach(~DynamicBase(), map))
@@ -181,8 +181,8 @@ def inheritance() -> Qt.Action(Unit):
     unset: Qt.QVariant <- Qt.Property.get(~variant_value(), holder)
     storage: Result<&1, &1, U32 & String, Qt.MetaStorage> <- Qt.Action.attempt(Qt.MetaStorage, Qt.MetaStorage.fromVariant(unset))
     expected(Qt.MetaStorage, storage, 22)
-    Qt.Property.set(~peer(), holder, card)
-    copied: Qt.ObjectType.Instance(Card()) <- Qt.Property.get(~peer(), holder)
+    Qt.Property.set(~peer(), holder, Some{card})
+    copied: Qt.ObjectType.Instance(Card()) <- Qt.Action.requireSome(Qt.ObjectType.Instance(Card()), Qt.Property.get(~peer(), holder))
     text: String <- Qt.ObjectType.get(~Card(), ~title(), copied)
     require(String.eq(text, "inherited"), "Concrete QObject property type was lost")
     mismatch: Result<&1, &1, U32 & String, Qt.ObjectType.Instance(Card())> <- Qt.Action.attempt(Qt.ObjectType.Instance(Card()), Qt.ObjectType.cast(~Card(), holder))
@@ -194,8 +194,8 @@ def inheritance() -> Qt.Action(Unit):
     result: String <- Qt.QObject.objectName(probe)
     require(String.eq(result, "inherited"), "Typed Bend class signal lost its identity")
     Qt.ObjectType.destroy(~Child(), child)
-    cleared: Qt.ObjectType.Instance(Card()) <- Qt.Property.get(~peer(), holder)
-    require(U32.is_eq(Qt.ObjectType.word(~Card(), cleared), 0), "Destroyed QObject property was not cleared")
+    cleared: Maybe<&2, Qt.ObjectType.Instance(Card())> <- Qt.Property.get(~peer(), holder)
+    require(Maybe.is_none(&2, Qt.ObjectType.Instance(Card()), cleared), "Destroyed QObject property was not cleared")
 
 def qml_source() -> String:
   "import QtQuick\nQtObject { property string captured: card.title; property string result: card.greet('QML'); property string nested: box.peer.title; property string typedResult: card.echoPeer(box.peer).title; property var made: card.makePeer(); property string fresh: made.title; property string mapName: box.details.name; property int count: card.counter; property real nativeWidth: card.width; Component.onCompleted: { card.title = 'from QML'; box.details = {name: 'edited'} } }"
@@ -203,22 +203,22 @@ def qml_source() -> String:
 def qml(+self: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +engine: Qt.QQmlEngine <- Qt.QQmlEngine.new()
-    +context: Qt.QQmlContext <- Qt.QQmlEngine.rootContext(engine)
-    Qt.QQmlContext.setContextProperty__String_QObject(context, "card", self)
+    +context: Qt.QQmlContext <- Qt.Action.requireSome(Qt.QQmlContext, Qt.QQmlEngine.rootContext(engine))
+    Qt.QQmlContext.setContextProperty__String_QObject(context, "card", Some{self})
     box: Qt.ObjectType.Instance(Box()) <- Qt.ObjectType.new(~Box())
     +holder: Qt.QObject = Qt.ObjectType.as_QObject(~Box(), box)
     card: Qt.ObjectType.Instance(Card()) <- Qt.ObjectType.cast(~Card(), self)
-    Qt.Property.set(~peer(), holder, card)
+    Qt.Property.set(~peer(), holder, Some{card})
     map_value: Qt.QVariant <- Qt.QVariant.fromString("map")
     Qt.Property.set(~details(), holder, [Qt.PairValue{"name", map_value}])
-    Qt.QQmlContext.setContextProperty__String_QObject(context, "box", holder)
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, Qt.QObject{0})
+    Qt.QQmlContext.setContextProperty__String_QObject(context, "box", Some{holder})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
     data: Qt.QByteArray <- Qt.QByteArray.fromUtf8(qml_source())
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, data, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "QObject schema QML did not compile")
-    +root: Qt.QObject <- Qt.QQmlComponent.create__QQmlContext(component, Qt.QQmlContext{0})
+    +root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{}))
     text: String <- Qt.Property.get(~title(), self)
     require(String.eq(text, "from QML"), "QML property write failed")
     result: Qt.QVariant <- Qt.QQmlProperty.read__QObject_String(root, "result")
@@ -279,22 +279,22 @@ def objects() -> Qt.Action(Unit):
     require(String.eq(read, "get:set:value"), "Typed property handlers failed")
 
 def MutualFirst() -> Qt.ObjectType:
-  Qt.QObject.define("MutualFirst", [Qt.Property.define("peer", Qt.ObjectType.reference("MutualSecond"))])
+  Qt.QObject.define("MutualFirst", [Qt.Property.define("peer", Qt.ObjectType.nullableReference("MutualSecond"))])
 
 def MutualSecond() -> Qt.ObjectType:
-  Qt.QObject.define("MutualSecond", [Qt.Property.define("peer", Qt.ObjectType.reference("MutualFirst"))])
+  Qt.QObject.define("MutualSecond", [Qt.Property.define("peer", Qt.ObjectType.nullableReference("MutualFirst"))])
 
 def mutual_references() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +first: Qt.ObjectType.Instance(MutualFirst()) <- Qt.ObjectType.new(~MutualFirst())
     +first_object: Qt.QObject = Qt.ObjectType.as_QObject(~MutualFirst(), first)
-    empty: Qt.ObjectType.Instance(MutualSecond()) <- Qt.Property.get(~Qt.Property.define("peer", Qt.ObjectType.reference("MutualSecond")), first_object)
-    require(U32.is_eq(Qt.ObjectType.word(~MutualSecond(), empty), 0), "A forward reference did not default to null")
+    empty: Maybe<&2, Qt.ObjectType.Instance(MutualSecond())> <- Qt.Property.get(~Qt.Property.define("peer", Qt.ObjectType.nullableReference("MutualSecond")), first_object)
+    require(Maybe.is_none(&2, Qt.ObjectType.Instance(MutualSecond()), empty), "A forward reference did not default to null")
     +second: Qt.ObjectType.Instance(MutualSecond()) <- Qt.ObjectType.new(~MutualSecond())
     +second_object: Qt.QObject = Qt.ObjectType.as_QObject(~MutualSecond(), second)
-    Qt.Property.set(~Qt.Property.define("peer", Qt.ObjectType.reference("MutualSecond")), first_object, second)
-    Qt.Property.set(~Qt.Property.define("peer", Qt.ObjectType.reference("MutualFirst")), second_object, first)
-    back: Qt.ObjectType.Instance(MutualFirst()) <- Qt.Property.get(~Qt.Property.define("peer", Qt.ObjectType.reference("MutualFirst")), second_object)
+    Qt.Property.set(~Qt.Property.define("peer", Qt.ObjectType.nullableReference("MutualSecond")), first_object, Some{second})
+    Qt.Property.set(~Qt.Property.define("peer", Qt.ObjectType.nullableReference("MutualFirst")), second_object, Some{first})
+    back: Qt.ObjectType.Instance(MutualFirst()) <- Qt.Action.requireSome(Qt.ObjectType.Instance(MutualFirst()), Qt.Property.get(~Qt.Property.define("peer", Qt.ObjectType.nullableReference("MutualFirst")), second_object))
     require(U32.is_eq(Qt.ObjectType.word(~MutualFirst(), back), Qt.ObjectType.word(~MutualFirst(), first)), "Mutual QObject references changed identity")
 
 def checks() -> Qt.Action(Unit):

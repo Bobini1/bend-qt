@@ -451,7 +451,7 @@ def merge_bend(parts, preferred=None):
     return ''.join(result)
 
 
-def prepare_generators(records, lock, *, selective=False):
+def prepare_generators(records, lock, *, selective=False, collect_only=False):
     """Collect each native part with process-wide handle and operation IDs.
 
     Records supply independently extracted APIs, profiles and namespace maps.
@@ -505,17 +505,24 @@ def prepare_generators(records, lock, *, selective=False):
                   if exports_class(generator, name) or partition_assigned(generator, name)}
         owners.update(generator.namespaces if not generator.partition_export_packages else
                       [name for name in generator.namespaces if name == 'Global'])
+        part.lock_owners = owners
         generator.name_lock = overload_names.NameLock(names=copy.deepcopy({
             name: rows for name, rows in lock.names.items() if name in owners}), removed=copy.deepcopy({
             name: rows for name, rows in lock.removed.items() if name in owners}))
+        # An inherited method can share its published result with a base class
+        # exported by another partition (whose method names are outside this lock).
+        generator.output_name_lock = lock
         generator.next_id = next_operation
         part.operation_begin = next_operation
         generator.collect()
         callbacks.prepare(generator)
+        if collect_only:
+            continue
         overload_names.finalize(generator, generator.name_lock)
         part.bend, _, part.native = generator.emit()
         part.operation_end = next_operation = generator.next_id
-    family_preferences(parts, lock)
+    if not collect_only:
+        family_preferences(parts, lock)
     return parts
 
 
@@ -541,7 +548,9 @@ def family_preferences(parts, lock):
         locked = list(lock.names.get(owner, {}).get(key, ()))
         index = next((i for i, value in sorted(values.items()) if value == locked), min(values))
         lock_preferences[(owner, key)] = index
-        bend_preferences[owner.replace('::', '.') + '.' + values[index][0]] = index
+        public = values[index][0]
+        bend_preferences[public] = index
+        bend_preferences['Internal.' + public] = index
     for part in parts:
         part.lock_preferences, part.bend_preferences = lock_preferences, bend_preferences
 

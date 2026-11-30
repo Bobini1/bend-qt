@@ -22,7 +22,7 @@ def property(+meta: Qt.QMetaObject) -> Qt.Action(Qt.QMetaProperty):
     Qt.QMetaObject.property(meta, index)
 
 def object(value: Qt.QObject) -> Qt.Action(Qt.QMetaProperty):
-  Qt.QMetaObject.with(Qt.QMetaProperty, Qt.QObject.metaObject(value), meta => property(meta))
+  Qt.QMetaObject.with(Qt.QMetaProperty, Qt.Action.requireSome(Qt.QMetaObject, Qt.QObject.metaObject(value)), meta => property(meta))
 
 def escaped(value: Qt.QMetaProperty) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -36,7 +36,7 @@ def changed(+map: Qt.QQmlPropertyMap, +meta: Qt.QMetaObject, value: Qt.QVariant)
     error(Qt.Int32, stale, 116)
 
 def map_meta(+map: Qt.QQmlPropertyMap) -> Qt.Action(Unit):
-  Qt.QMetaObject.with(Unit, Qt.QQmlPropertyMap.metaObject(map), meta =>
+  Qt.QMetaObject.with(Unit, Qt.Action.requireSome(Qt.QMetaObject, Qt.QQmlPropertyMap.metaObject(map)), meta =>
     Qt.QVariant.with(Unit, Qt.QVariant.fromString("value"), value => changed(map, meta, value)))
 
 def demo() -> Qt.Action(Unit):

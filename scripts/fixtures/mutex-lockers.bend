@@ -14,10 +14,10 @@ def expected(-A: Type, result: Result<&1, &1, U32 & String, A>, code: U32) -> Qt
 def basic() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +mutex: Qt.QMutex <- Qt.QMutex.new()
-    +locker: Qt.QMutexLocker <- Qt.QMutexLocker.new(mutex)
+    +locker: Qt.QMutexLocker <- Qt.QMutexLocker.new(Some{mutex})
     locked: Bool <- Qt.QMutexLocker.isLocked(locker)
     require(locked, "QMutexLocker did not lock its native mutex")
-    same: Qt.QMutex <- Qt.QMutexLocker.mutex(locker)
+    same: Qt.QMutex <- Qt.Action.requireSome(Qt.QMutex, Qt.QMutexLocker.mutex(locker))
     require(U32.is_eq(Qt.QMutex.word(same), Qt.QMutex.word(mutex)), "The locker erased its concrete mutex type")
     blocked: Bool <- Qt.QMutex.tryLock(mutex)
     require(Bool.not(blocked), "A locked mutex was available")
@@ -44,7 +44,7 @@ def scoped_failure() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +mutex: Qt.QMutex <- Qt.QMutex.new()
     failed: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit,
-      Qt.QMutexLocker.with(Unit, Qt.QMutexLocker.new(mutex), locker => failing(locker)))
+      Qt.QMutexLocker.with(Unit, Qt.QMutexLocker.new(Some{mutex}), locker => failing(locker)))
     expected(Unit, failed, 86)
     available: Bool <- Qt.QMutex.tryLock(mutex)
     require(available, "A failed Action body left its native mutex locked")
@@ -53,29 +53,29 @@ def scoped_failure() -> Qt.Action(Unit):
 def recursive_and_null() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +mutex: Qt.QRecursiveMutex <- Qt.QRecursiveMutex.new()
-    +first: Qt.QRecursiveMutexLocker <- Qt.QMutexLocker.new__QRecursiveMutex(mutex)
-    +second: Qt.QRecursiveMutexLocker <- Qt.QMutexLocker.new__QRecursiveMutex(mutex)
+    +first: Qt.QRecursiveMutexLocker <- Qt.QMutexLocker.new__QRecursiveMutex(Some{mutex})
+    +second: Qt.QRecursiveMutexLocker <- Qt.QMutexLocker.new__QRecursiveMutex(Some{mutex})
     locked: Bool <- Qt.QRecursiveMutexLocker.isLocked(second)
     require(locked, "The recursive specialization did not lock recursively")
     Qt.QRecursiveMutexLocker.unlock(first)
-    same: Qt.QRecursiveMutex <- Qt.QRecursiveMutexLocker.mutex(second)
+    same: Qt.QRecursiveMutex <- Qt.Action.requireSome(Qt.QRecursiveMutex, Qt.QRecursiveMutexLocker.mutex(second))
     require(U32.is_eq(Qt.QRecursiveMutex.word(same), Qt.QRecursiveMutex.word(mutex)), "The recursive specialization lost its mutex type")
-    +empty: Qt.QMutexLocker <- Qt.QMutexLocker.new__QMutex(Qt.QMutex{0})
+    +empty: Qt.QMutexLocker <- Qt.QMutexLocker.new__QMutex(None{})
     locked: Bool <- Qt.QMutexLocker.isLocked(empty)
     require(Bool.not(locked), "A null mutex locker was locked")
     Qt.QMutexLocker.unlock(empty)
     Qt.QMutexLocker.relock(empty)
-    same: Qt.QMutex <- Qt.QMutexLocker.mutex(empty)
-    require(U32.is_eq(Qt.QMutex.word(same), 0), "A null locker invented a native mutex")
+    missing: Maybe<&2, Qt.QMutex> <- Qt.QMutexLocker.mutex(empty)
+    require(Maybe.is_none(&2, Qt.QMutex, missing), "A null locker invented a native mutex")
 
 def swapping() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +first: Qt.QMutex <- Qt.QMutex.new()
     +second: Qt.QMutex <- Qt.QMutex.new()
-    +a: Qt.QMutexLocker <- Qt.QMutexLocker.new(first)
-    +b: Qt.QMutexLocker <- Qt.QMutexLocker.new(second)
+    +a: Qt.QMutexLocker <- Qt.QMutexLocker.new(Some{first})
+    +b: Qt.QMutexLocker <- Qt.QMutexLocker.new(Some{second})
     Qt.QMutexLocker.swap(a, b)
-    selected: Qt.QMutex <- Qt.QMutexLocker.mutex(a)
+    selected: Qt.QMutex <- Qt.Action.requireSome(Qt.QMutex, Qt.QMutexLocker.mutex(a))
     require(U32.is_eq(Qt.QMutex.word(selected), Qt.QMutex.word(second)), "A native locker swap kept its old mutex")
     Qt.QMutexLocker.destroy(a)
     Qt.QMutex.destroy(second)
@@ -89,7 +89,7 @@ def future_state() -> Qt.Action(Unit):
     +first: Qt.QFutureInterfaceBase <- Qt.QFutureInterfaceBase.new()
     +second: Qt.QFutureInterfaceBase <- Qt.QFutureInterfaceBase.new()
     +mutex: Qt.QMutex <- Qt.QFutureInterfaceBase.mutex(first)
-    +locker: Qt.QMutexLocker <- Qt.QMutexLocker.new(mutex)
+    +locker: Qt.QMutexLocker <- Qt.QMutexLocker.new(Some{mutex})
     held: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QFutureInterfaceBase.swap(first, second))
     expected(Unit, held, 16)
     Qt.QMutexLocker.unlock(locker)
@@ -102,7 +102,7 @@ def future_state() -> Qt.Action(Unit):
 
 def escaped(+mutex: Qt.QMutex) -> Qt.Action(Qt.QMutexLocker):
   do Qt.Action<Qt.QMutexLocker>:
-    locker: Qt.QMutexLocker <- Qt.QMutexLocker.new(mutex)
+    locker: Qt.QMutexLocker <- Qt.QMutexLocker.new(Some{mutex})
     Qt.QMutexLocker.moveToParentScope(locker)
 
 def kept() -> Qt.Action(Unit):

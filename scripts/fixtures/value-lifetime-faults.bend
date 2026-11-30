@@ -9,7 +9,7 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
 def error(-A: Type, result: Result<&1, &1, U32 & String, A>, expected: U32) -> Qt.Action(Unit):
   match result:
     case Fail{(code, message)}: require(U32.is_eq(code, expected), "Wrong injected failure: " ++ message)
-    case Done{value}: Qt.Action.fail(Unit, 1, "Expected injected allocation failure")
+    case Done{value}: Qt.Action.fail(Unit, 1, "Expected the operation to fail")
 
 def assignment(+receiver: Qt.QTextBlock, +source: Qt.QTextBlock, +old: Qt.QTextDocument, +fresh: Qt.QTextDocument) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -37,7 +37,7 @@ def native_tree_deletion(+tree: Qt.QTreeWidget, +iterator: Qt.QTreeWidgetItemIte
   do Qt.Action<Unit>:
     model_alive: Bool <- Qt.Test.deleteTree(tree, iterator)
     require(model_alive, "Iterator cleanup ran after its native tree model died")
-    stale: Result<&1, &1, U32 & String, Qt.QTreeWidgetItem> <- Qt.Action.attempt(Qt.QTreeWidgetItem, Qt.QTreeWidgetItemIterator.op_multiply(iterator))
+    stale: Result<&1, &1, U32 & String, Qt.QTreeWidgetItem> <- Qt.Action.attempt(Qt.QTreeWidgetItem, Qt.Action.requireSome(Qt.QTreeWidgetItem, Qt.QTreeWidgetItemIterator.op_multiply(iterator)))
     error(Qt.QTreeWidgetItem, stale, 116)
 
 def tree(+value: Qt.QTreeWidget) -> Qt.Action(Unit):
@@ -79,6 +79,49 @@ def registration(stage: U32, derived: Bool) -> Qt.Action(Unit):
     objects: U32 <- Qt.Runtime.liveObjects()
     require(U32.is_eq(objects, 0), "Failed QObject registration left a live registry entry")
 
+def region_body(reject: Bool) -> Qt.Action(Unit):
+  match reject:
+    case True{}: Qt.Action.fail(Unit, 71, "Injected region body failure")
+    case False{}: Qt.Action.pure(Unit, Unit{})
+
+def inspect_region(region: Qt.QRegion, reject: Bool) -> Qt.Action(Unit):
+  do Qt.Action<Unit>:
+    empty: Bool <- Qt.QRegion.isEmpty(region)
+    require(Bool.not(empty), "The exposed region did not survive the native return")
+    region_body(reject)
+
+def scroll(pixmap: Qt.QPixmap) -> Qt.Action(Qt.QRegion):
+  Qt.QPixmap.scroll__Int32_Int32_Int32_Int32_Int32_Int32(pixmap,
+    Qt.Int32{1}, Qt.Int32{0}, Qt.Int32{0}, Qt.Int32{0}, Qt.Int32{8}, Qt.Int32{8})
+
+def singleton_cleanup(+pixmap: Qt.QPixmap) -> Qt.Action(Unit):
+  do Qt.Action<Unit>:
+    +before: U32 <- Qt.Runtime.liveObjects()
+    Qt.QRegion.with(Unit, scroll(pixmap), region => inspect_region(region, False{}))
+    after: U32 <- Qt.Runtime.liveObjects()
+    require(U32.is_eq(before, after), "The direct output handle leaked after a successful scope")
+    failed: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit,
+      Qt.QRegion.with(Unit, scroll(pixmap), region => inspect_region(region, True{})))
+    error(Unit, failed, 71)
+    after: U32 <- Qt.Runtime.liveObjects()
+    require(U32.is_eq(before, after), "The direct output handle leaked after a failed scope")
+
+def record_cleanup(bytes: Qt.QByteArray) -> Qt.Action(Unit):
+  do Qt.Action<Unit>:
+    +pair: Qt.QCborValue.fromCbor__QByteArray.Result <- Qt.QCborValue.fromCbor__QByteArray(bytes)
+    +value: Qt.QCborValue = Qt.QCborValue.fromCbor__QByteArray.Result.result(pair)
+    detail: Qt.QCborParserError = Qt.QCborValue.fromCbor__QByteArray.Result.error(pair)
+    Qt.Test.failNextRelease(value)
+    failed: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit,
+      Qt.QCborValue.fromCbor__QByteArray.Result.with(Unit,
+        Qt.Action.pure(Qt.QCborValue.fromCbor__QByteArray.Result, pair), ignored => Qt.Action.pure(Unit, Unit{})))
+    error(Unit, failed, 5)
+    live: Bool <- Qt.QCborValue.isString(value)
+    require(live, "The failed first release did not preserve its owned value")
+    released: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QCborParserError.errorString(detail))
+    error(String, released, 116)
+    Qt.QCborValue.release(value)
+
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     post: Bool <- Qt.Test.collectionScheduling(1)
@@ -98,6 +141,8 @@ def demo() -> Qt.Action(Unit):
     Qt.QTreeWidget.with(Unit, Qt.QTreeWidget.new(), value => tree(value))
     Qt.QTextDocument.with(Unit, Qt.QTextDocument.new(), value => document(value))
     Qt.QTextDocument.with(Unit, Qt.QTextDocument.new(), value => guarded_document(value))
+    Qt.QPixmap.with(Unit, Qt.QPixmap.new__Int32_Int32(Qt.Int32{8}, Qt.Int32{8}), pixmap => singleton_cleanup(pixmap))
+    Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8("aA"), record_cleanup)
     Qt.Test.failNextOwnedFinalization()
     allocation: Result<&1, &1, U32 & String, Qt.QSize> <- Qt.Action.attempt(Qt.QSize, Qt.QSize.new())
     error(Qt.QSize, allocation, 12)
@@ -106,8 +151,8 @@ def demo() -> Qt.Action(Unit):
     require(U32.is_eq(objects, 0) && U32.is_eq(pins, 0), "Fault cleanup leaked native resources")
     # Leave the borrowed application identity registered through host teardown.
     # Its destroyed observer must still invalidate after the host stops work.
-    application: Qt.QCoreApplication <- Qt.QCoreApplication.instance()
-    require(U32.is_ne(Qt.QCoreApplication.word(application), 0), "No application identity")
+    application: Maybe<&2, Qt.QCoreApplication> <- Qt.QCoreApplication.instance()
+    require(Maybe.is_some(&2, Qt.QCoreApplication, application), "No application identity")
     Qt.Action.lift(Unit, IO.print("QT612_VALUE_LIFETIME_FAULTS_OK qobject_registration_faults=6 exactly_one_destructor=1 no_dead_registration=1 assigned_stale=1 source_valid=1 result_copy_cleanup=1 native_tree_delete=1 model_alive_during_iterator_cleanup=1 native_document_delete=1 native_blocker_referent_delete=1 owned_finalization_rollback=1 host_teardown=1 objects=0 pins=0"))
 
 def main() -> IO(Unit):

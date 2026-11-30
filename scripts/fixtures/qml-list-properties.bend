@@ -144,7 +144,7 @@ def basic() -> Qt.Action(Unit):
     +reference: Qt.QQmlListReference <- Qt.QmlListView.reference(~Qt.QPushButton.arg(), view)
     valid: Bool <- Qt.QQmlListReference.isValid(reference)
     require(valid, "Authored native QQmlListReference is invalid")
-    element: Qt.QMetaObject <- Qt.QQmlListReference.listElementType(reference)
+    element: Qt.QMetaObject <- Qt.Action.requireSome(Qt.QMetaObject, Qt.QQmlListReference.listElementType(reference))
     name: Maybe<&2, String> <- Qt.QMetaObject.className(element)
     name_is(name, "QPushButton")
     Qt.ListProperty.handleAppend(~buttons(), ~Qt.QObject, ~rejected_append, self, self)
@@ -191,7 +191,7 @@ def copied_views() -> Qt.Action(Unit):
 
 def component(engine: Qt.QQmlEngine, text: String) -> Qt.Action(Qt.QQmlComponent):
   do Qt.Action<Qt.QQmlComponent>:
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, Qt.QObject{0})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
     bytes: Qt.QByteArray <- Qt.QByteArray.fromUtf8(text)
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, bytes, url)
@@ -205,7 +205,7 @@ def qml() -> Qt.Action(Unit):
     node_registration: Qt.Qml.Registration(Node()) <- Qt.Qml.registerType(~Node(), "Bend.AuthoredLists", 1, 0, "Node")
     +engine: Qt.QQmlEngine <- Qt.QQmlEngine.new()
     +component: Qt.QQmlComponent <- component(engine, "import QtQml\nimport Bend.AuthoredLists 1.0\nNode { Item { title: 'first' } Item { title: 'second' } property string summary: items.length + ':' + items[0].title; Component.onCompleted: { items[0] = items[1]; items.pop(); } }")
-    +root: Qt.QObject <- Qt.QQmlComponent.create__QQmlContext(component, Qt.QQmlContext{0})
+    +root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{}))
     require(U32.is_ne(Qt.QObject.word(root), 0), "QML authored list construction failed")
     count: Qt.Int64 <- Qt.ListProperty.count(~items(), root)
     equal_count(count, 1)
@@ -213,7 +213,7 @@ def qml() -> Qt.Action(Unit):
     text: String <- Qt.ObjectType.get(~Item(), ~title(), item)
     require(String.eq(text, "second"), "QML default list replace/remove failed")
     +reference: Qt.QQmlListReference <- Qt.QQmlListReference.new__QObject_String(root, "items")
-    element: Qt.QMetaObject <- Qt.QQmlListReference.listElementType(reference)
+    element: Qt.QMetaObject <- Qt.Action.requireSome(Qt.QMetaObject, Qt.QQmlListReference.listElementType(reference))
     name: Maybe<&2, String> <- Qt.QMetaObject.className(element)
     name_is(name, "AuthoredListItem")
     Qt.ListProperty.clear(~items(), root)

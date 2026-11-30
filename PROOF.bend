@@ -10,6 +10,33 @@ def Laws.add_zero(x):
       %Laws.add_zero(previous) : {1n+Nat.add(previous, 0n) == 1n+_ : Nat}
       {==}
 
+def Laws.qt_require_present(A, value):
+  {==}
+
+def Laws.qt_require_absent(A):
+  {==}
+
+def Laws.qt_require_preserves_failure(A, code, message):
+  {==}
+
+def Laws.qt_absent_pointer_word(A, get):
+  {==}
+
+def Laws.qt_present_zero_pointer_is_invalid():
+  {==}
+
+def Laws.qt_wire_pointer_zero_uses_descriptor_absence(A, make, absent):
+  {==}
+
+def Laws.qt_wire_pointer_rejects_forged_zero(A, make, absent):
+  {==}
+
+def Laws.qt_nullable_pointer_zero_return(A, make):
+  {==}
+
+def Laws.qt_nullable_pointer_preserves_failure(A, make, error):
+  {==}
+
 def Laws.qt_body_error_wins(A, error, released):
   {==}
 

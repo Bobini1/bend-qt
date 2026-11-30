@@ -38,6 +38,15 @@ def Action.bind(-A: Type, -B: Type, action: Action(A), next: A -> Action(B)) -> 
 def Action.fail(-A: Type, code: U32, message: String) -> Action(A):
   Action.result(A, Fail{(code, message)})
 
+def Internal.requireValue(-A: Data, item: Maybe<&2, A>) -> Action(A):
+  match item:
+    case Some{value}: Action.pure(A, value)
+    case None{}: Action.fail(A, 61, "Expected a value from Qt")
+
+# Require a result when the caller needs an object. Native errors pass through.
+def Action.requireSome(-A: Data, action: Action(Maybe<&2, A>)) -> Action(A):
+  Action.bind(Maybe<&2, A>, A, action, item => Internal.requireValue(A, item))
+
 def Action.lift(-A: Type, action: IO(A)) -> Action(A):
   scope => IO.bind(A, Result<&1, &1, U32 & String, A>, action,
     value => IO.pure(Result<&1, &1, U32 & String, A>, Done{value}))

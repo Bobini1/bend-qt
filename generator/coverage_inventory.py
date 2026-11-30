@@ -3,6 +3,97 @@ from collections import Counter, defaultdict
 import converter_cleanup
 import native_operators
 import glyph_arrays
+from adapters import VALUE_POINTER_CALLS, audited_nullable_argument
+from pyside_nullability import NULL_DEFAULTS
+
+
+def _handle_positions(method, arguments, result):
+    """Join native parameter positions to their actual Bend conversions."""
+    f = method['function']
+    if result is not None and not f['constructor']:
+        yield 0, f['return'], result
+    for source, converted in arguments:
+        yield source + 1, f['arguments'][source]['type'], converted
+
+
+def _pointer_methods(g):
+    for method in g.methods:
+        if 'signal_args' in method:
+            yield method, enumerate(method['signal_args']), None
+        else:
+            args = method['args']
+            inputs = ((p['source'], args[p['input']]) for p in method.get('parameters', ())
+                      if p['input'] is not None and p['input'] < len(args))
+            yield method, inputs, method.get('native_return', method['return'])
+    for cls in getattr(g, 'callback_classes', ()):
+        for method in cls['constructors']:
+            yield method, ((p['source'], p['type']) for p in method['parameters']), None
+        for method in cls['virtuals']:
+            # The QIODevice virtual adapter replaces a native byte buffer
+            # with a byte count or a copy. Neither represents an object pointer.
+            if not method.get('device_io'):
+                yield method, enumerate(method['args']), method['native_result']
+    for method in getattr(g, 'callback_functions', ()):
+        # The Qt callable is exposed separately from its ordinary parameters.
+        indices = (i for i in range(len(method['function']['arguments']))
+                   if i != method['callback_position'])
+        yield method, zip(indices, method['forward']), method['return_']
+
+
+def pointer_nullability(generators):
+    """Count native single-pointer positions once across receivers and modules."""
+    observations = defaultdict(set)
+    public_types = defaultdict(set)
+    for g in generators:
+        for method, arguments, result in _pointer_methods(g):
+            f = method['function']
+            owner = f.get('implementing_class') or f['declaring_class'] or 'Global'
+            for index, source, converted in _handle_positions(method, arguments, result):
+                if source.get('pointers') != 1 or source.get('array'):
+                    continue
+                optional = converted['kind'] == 'optional'
+                value = converted['children'][0] if optional else converted
+                if value['kind'] not in ('object', 'object_snapshot', 'value'):
+                    continue
+                if not value.get('pointer') and value.get('name') != source['name']:
+                    continue  # A typed buffer, scalar output or other adapted payload.
+                key = (owner, native_operators.identity(f), index)
+                evidence = observations[key]
+                public_types[key].add('nullable' if optional or value.get('nullable_handle') else 'required')
+                upstream = source.get('nullability')
+                if upstream and upstream['state'] != 'unknown':
+                    evidence.add((upstream['state'], upstream['source']))
+                elif index and f['arguments'][index - 1].get('native_default') in NULL_DEFAULTS:
+                    # Convenience overloads can introduce a default after PySide extraction.
+                    evidence.add(('nullable', 'adapter_null_default'))
+                if optional:
+                    evidence.add(('nullable', 'adapter_optional'))
+                if 'required_pointer' in value:
+                    evidence.add(('required' if value['required_pointer'] else 'nullable',
+                                  'adapter_required_pointer'))
+                if 'nullable' in value:
+                    evidence.add(('nullable' if value['nullable'] else 'required', 'adapter_nullable'))
+                if audited_nullable_argument(f, index):
+                    evidence.add(('nullable', 'adapter_nullable_argument'))
+                audited = VALUE_POINTER_CALLS.get((f['declaring_class'], f['name']), {}).get(index - 1)
+                if audited and audited[0] == source['name']:
+                    evidence.add(('nullable' if audited[1] else 'required', 'adapter_value_pointer'))
+
+    positions = []
+    counts = dict.fromkeys(('required', 'nullable', 'unknown', 'conflict'), 0)
+    for (owner, signature, index), evidence in sorted(observations.items()):
+        by_state = defaultdict(list)
+        for state, source in sorted(evidence):
+            by_state[state].append(source)
+        state = next(iter(by_state)) if len(by_state) == 1 else 'conflict' if by_state else 'unknown'
+        counts[state] += 1
+        positions.append(dict(owner=owner, signature=signature, index=index, state=state, evidence=dict(by_state),
+                              public=sorted(public_types[(owner, signature, index)])))
+    return dict(scope='Top-level single pointers represented by object or value handles in collected methods, signals, '
+                      'proxy constructors, virtual methods and stored-function registrations. Index 0 is the native return; '
+                      'arguments are numbered from 1. Raw byte storage is outside this count. '
+                      'Unknown means no recorded nullability evidence.',
+                counts=counts, positions=positions)
 
 
 def source_classification(f):
@@ -10,6 +101,12 @@ def source_classification(f):
     owner, name = f['declaring_class'], f['name']
     from adapters import excluded_internal_api
     if excluded_internal_api(f):
+        if (owner, name) == ('QDBusAbstractInterface', 'internalConstCall'):
+            return dict(category='qt_internal_api_excluded', supported=False,
+                        source_evidence=dict(qt_version='6.12.0', path='qtbase/src/dbus/qdbusabstractinterface.cpp', line=798,
+                            url='https://github.com/qt/qtbase/blob/v6.12.0/src/dbus/qdbusabstractinterface.cpp#L795-L804',
+                            reason='Qt marks this protected proxy hook internal and forwards directly to callWithArgumentList.'),
+                        alternatives=[dict(bend_name='QDBusAbstractInterface.callWithArgumentList', contract='public_dbus_call')])
         return dict(category='qt_internal_api_excluded', supported=False,
                     source_evidence=dict(qt_version='6.12.0',
                         path='qtbase/src/gui/painting/qpaintdevice.cpp', line=65,

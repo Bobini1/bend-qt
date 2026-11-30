@@ -11,10 +11,10 @@ def retention() -> Qt.Action(Unit):
     +view: Qt.QTableView <- Qt.QTableView.new()
     +first: Qt.QStyledItemDelegate <- Qt.QStyledItemDelegate.new()
     +fresh: Qt.QStyledItemDelegate <- Qt.QStyledItemDelegate.new()
-    Qt.QTableView.setItemDelegateForRow(view, Qt.Int32{0}, Qt.QStyledItemDelegate.as_QAbstractItemDelegate(first))
+    Qt.QTableView.setItemDelegateForRow(view, Qt.Int32{0}, Some{Qt.QStyledItemDelegate.as_QAbstractItemDelegate(first)})
     full: Bool <- Qt.CallbackProbe.retentionAtLimit(view, fresh)
     require(full, "The full retention admission checks failed")
-    current: Qt.QAbstractItemDelegate <- Qt.QTableView.itemDelegateForRow(view, Qt.Int32{0})
+    current: Qt.QAbstractItemDelegate <- Qt.Action.requireSome(Qt.QAbstractItemDelegate, Qt.QTableView.itemDelegateForRow(view, Qt.Int32{0}))
     require(U32.is_eq(Qt.QAbstractItemDelegate.word(current), Qt.QStyledItemDelegate.word(fresh)), "Replacement at full capacity changed identity")
 
 def consume(urls: List<&2, Qt.QUrl>) -> Qt.Action(Unit):

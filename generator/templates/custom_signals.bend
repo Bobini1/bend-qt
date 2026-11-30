@@ -211,13 +211,13 @@ def SignalArguments.decode(arguments: SignalArguments, wires: List<&2, Wire>) ->
               Action.pure(PairValue<TypeDescriptor.Value(argument), SignalArguments.Values(rest)>, PairValue{first, last})))
     case _ _: Action.fail(SignalArguments.Values(arguments), 22, "Signal argument mismatch")
 
-def SignalArguments.apply(arguments: SignalArguments, handler: SignalArguments.Handler(arguments), values: SignalArguments.Values(arguments)) -> Action(Unit):
+def Internal.SignalArguments.apply(arguments: SignalArguments, handler: SignalArguments.Handler(arguments), values: SignalArguments.Values(arguments)) -> Action(Unit):
   match arguments values:
     case NoSignalArguments{} Unit{}: handler
-    case MoreSignalArguments{argument, rest} PairValue{head, tail}: SignalArguments.apply(rest, handler(head), tail)
+    case MoreSignalArguments{argument, rest} PairValue{head, tail}: Internal.SignalArguments.apply(rest, handler(head), tail)
 
-def SignalArguments.run(arguments: SignalArguments, handler: SignalArguments.Handler(arguments), values: Action(SignalArguments.Values(arguments))) -> Action(Unit):
-  Action.bind(SignalArguments.Values(arguments), Unit, values, value => SignalArguments.apply(arguments, handler, value))
+def Internal.SignalArguments.run(arguments: SignalArguments, handler: SignalArguments.Handler(arguments), values: Action(SignalArguments.Values(arguments))) -> Action(Unit):
+  Action.bind(SignalArguments.Values(arguments), Unit, values, value => Internal.SignalArguments.apply(arguments, handler, value))
 
 def SignalArguments.emit(arguments: SignalArguments, sink: List<&2, Wire> -> Action(Unit), values: EncodedArguments(Unit)) -> SignalArguments.Handler(arguments):
   match arguments:
@@ -285,8 +285,8 @@ def Signal.word(signal: Signal, value: Signal.Sender(signal)) -> U32:
   match signal:
     case Signal{name, arguments, names, flags, major, minor, sender}: SignalSender.word(sender, value)
 
-def Signal.deliver(~signal: Signal, ~S: Data, ~handler: S -> SignalArguments.Handler(Signal.arguments(signal)), state: S, values: List<&2, Wire>) -> Action(Unit):
-  SignalArguments.run(Signal.arguments(signal), handler(state), SignalArguments.decode(Signal.arguments(signal), values))
+def Internal.Signal.deliver(~signal: Signal, ~S: Data, ~handler: S -> SignalArguments.Handler(Signal.arguments(signal)), state: S, values: List<&2, Wire>) -> Action(Unit):
+  Internal.SignalArguments.run(Signal.arguments(signal), handler(state), SignalArguments.decode(Signal.arguments(signal), values))
 
 def SignalArguments.names(arguments: SignalArguments) -> Action(List<&2, Wire>):
   match arguments:
@@ -324,17 +324,17 @@ def SignalSchemas.encode(signals: List<&1, Signal>) -> Action(Wire):
     values: List<&2, Wire> <- SignalSchemas.items(signals)
     return WireSequence{values}
 
-def Signal.invoke_arguments(~signal: Signal, ~S: Data, ~handler: S -> SignalArguments.Handler(Signal.arguments(signal)), state: S, arguments: Maybe<&2, List<&2, Wire>>) -> Action(Unit):
+def Internal.Signal.invoke_arguments(~signal: Signal, ~S: Data, ~handler: S -> SignalArguments.Handler(Signal.arguments(signal)), state: S, arguments: Maybe<&2, List<&2, Wire>>) -> Action(Unit):
   match arguments:
-    case None{}: Handler.malformed(Unit)
-    case Some{values}: Signal.deliver(~signal, ~S, ~handler, state, values)
+    case None{}: Internal.Handler.malformed(Unit)
+    case Some{values}: Internal.Signal.deliver(~signal, ~S, ~handler, state, values)
 
-def Signal.invoke_request(~signal: Signal, ~S: Data, ~handler: S -> SignalArguments.Handler(Signal.arguments(signal)), state: S, request: Maybe<&2, HandlerRequest>) -> Action(Unit):
+def Internal.Signal.invoke_request(~signal: Signal, ~S: Data, ~handler: S -> SignalArguments.Handler(Signal.arguments(signal)), state: S, request: Maybe<&2, Internal.HandlerRequest>) -> Action(Unit):
   match request:
-    case None{}: Handler.malformed(Unit)
-    case Some{HandlerRequest{call, arguments}}:
-      Signal.invoke_arguments(~signal, ~S, ~handler, state, Codec.read_sequence(arguments))
+    case None{}: Internal.Handler.malformed(Unit)
+    case Some{Internal.HandlerRequest{call, arguments}}:
+      Internal.Signal.invoke_arguments(~signal, ~S, ~handler, state, Codec.read_sequence(arguments))
 
-def Signal.invoke(~signal: Signal, ~S: Data, ~handler: S -> SignalArguments.Handler(Signal.arguments(signal)), pair: S & Wire) -> Action(Unit):
+def Internal.Signal.invoke(~signal: Signal, ~S: Data, ~handler: S -> SignalArguments.Handler(Signal.arguments(signal)), pair: S & Wire) -> Action(Unit):
   match pair:
-    case (state, wire): Signal.invoke_request(~signal, ~S, ~handler, state, HandlerRequest.decode(wire))
+    case (state, wire): Internal.Signal.invoke_request(~signal, ~S, ~handler, state, Internal.HandlerRequest.decode(wire))

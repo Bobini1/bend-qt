@@ -83,7 +83,7 @@ def reject_reset(state: Unit) -> Qt.Action(Unit):
 
 def meta_property(self: Qt.QObject, name: String) -> Qt.Action(Qt.QMetaProperty):
   do Qt.Action<Qt.QMetaProperty>:
-    +meta: Qt.QMetaObject <- Qt.QObject.metaObject(self)
+    +meta: Qt.QMetaObject <- Qt.Action.requireSome(Qt.QMetaObject, Qt.QObject.metaObject(self))
     +index: Qt.Int32 <- Qt.QMetaObject.indexOfProperty(meta, name)
     require(U32.is_ne(Qt.Int32.word(index), 4294967295), "Property metadata is missing")
     Qt.QMetaObject.property(meta, index)
@@ -120,16 +120,16 @@ def qml_source() -> String:
 def qml(+self: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.Property.set(~theme(), self, "dark")
-    +engine: Qt.QQmlEngine <- Qt.QQmlEngine.new__QObject(Qt.QObject{0})
-    context: Qt.QQmlContext <- Qt.QQmlEngine.rootContext(engine)
-    Qt.QQmlContext.setContextProperty__String_QObject(context, "settings", self)
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, Qt.QObject{0})
+    +engine: Qt.QQmlEngine <- Qt.QQmlEngine.new__QObject(None{})
+    context: Qt.QQmlContext <- Qt.Action.requireSome(Qt.QQmlContext, Qt.QQmlEngine.rootContext(engine))
+    Qt.QQmlContext.setContextProperty__String_QObject(context, "settings", Some{self})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
     data: Qt.QByteArray <- Qt.QByteArray.fromUtf8(qml_source())
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, data, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "Property QML did not compile")
-    +root: Qt.QObject <- Qt.QQmlComponent.create__QQmlContext(component, Qt.QQmlContext{0})
+    +root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{}))
     current: String <- Qt.Property.get(~theme(), self)
     require(String.eq(current, "system"), "QML undefined did not invoke RESET")
     value: Qt.QVariant <- Qt.QQmlProperty.read__QObject_String(root, "version")

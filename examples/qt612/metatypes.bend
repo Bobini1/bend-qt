@@ -20,16 +20,16 @@ def allocated(+meta: Qt.QMetaType, +original: Qt.MetaStorage, +storage: Qt.MetaS
     require(Bool.not(initial), "Raw aligned storage already has a value")
     absent: Result<&1, &1, U32 & String, Qt.QVariant> <- Qt.Action.attempt(Qt.QVariant, Qt.MetaStorage.toVariant(storage))
     expected(Qt.QVariant, 61, absent)
-    alias: Qt.MetaStorage <- Qt.QMetaType.construct__MetaStorage_MetaStorage(meta, storage, original)
+    alias: Qt.MetaStorage <- Qt.Action.requireSome(Qt.MetaStorage, Qt.QMetaType.construct__MetaStorage_MetaStorage(meta, storage, Some{original}))
     require(U32.is_eq(Qt.MetaStorage.word(alias), Qt.MetaStorage.word(storage)), "Placement construction changed storage identity")
     value: String <- text(storage)
     require(String.eq(value, "42"), "Placement copy lost its QString")
-    duplicate: Result<&1, &1, U32 & String, Qt.MetaStorage> <- Qt.Action.attempt(Qt.MetaStorage, Qt.QMetaType.construct__MetaStorage_MetaStorage(meta, storage, original))
+    duplicate: Result<&1, &1, U32 & String, Qt.MetaStorage> <- Qt.Action.attempt(Qt.MetaStorage, Qt.Action.requireSome(Qt.MetaStorage, Qt.QMetaType.construct__MetaStorage_MetaStorage(meta, storage, Some{original})))
     expected(Qt.MetaStorage, 114, duplicate)
     Qt.QMetaType.destruct__MetaStorage(meta, storage)
     twice: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QMetaType.destruct__MetaStorage(meta, storage))
     expected(Unit, 61, twice)
-    rebuilt: Qt.MetaStorage <- Qt.QMetaType.construct__MetaStorage(meta, storage)
+    rebuilt: Qt.MetaStorage <- Qt.Action.requireSome(Qt.MetaStorage, Qt.QMetaType.construct__MetaStorage(meta, storage))
     empty: String <- text(rebuilt)
     require(String.eq(empty, ""), "Default placement construction did not initialize QString")
 
@@ -51,12 +51,12 @@ def converted(+source_type: Qt.QMetaType, +source: Qt.MetaStorage, +target_type:
     expected(Bool, 22, wrong)
 
 def conversion(source_type: Qt.QMetaType, source: Qt.MetaStorage, +target_type: Qt.QMetaType) -> Qt.Action(Unit):
-  Qt.MetaStorage.with(Unit, Qt.QMetaType.create(target_type), target => converted(source_type, source, target_type, target))
+  Qt.MetaStorage.with(Unit, Qt.Action.requireSome(Qt.MetaStorage, Qt.QMetaType.create(target_type)), target => converted(source_type, source, target_type, target))
 
 def typed(+meta: Qt.QMetaType, +storage: Qt.MetaStorage) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.MetaStorage.with(Unit, Qt.MetaStorage.allocate(meta), value => allocated(meta, storage, value))
-    Qt.MetaStorage.with(Unit, Qt.QMetaType.create__MetaStorage(meta, storage), copy => copied(meta, storage, copy))
+    Qt.MetaStorage.with(Unit, Qt.Action.requireSome(Qt.MetaStorage, Qt.QMetaType.create__MetaStorage(meta, Some{storage})), copy => copied(meta, storage, copy))
     Qt.QMetaType.with(Unit, Qt.QMetaType.new__Int32(Qt.Int32{Qt.QMetaType.Type.word(Qt.QMetaType.Type.Int())}), target => conversion(meta, storage, target))
 
 def storage_demo(+storage: Qt.MetaStorage) -> Qt.Action(Unit):

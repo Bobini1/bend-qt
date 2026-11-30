@@ -15,7 +15,7 @@ def nativeValues() -> Qt.Signal:
   Qt.Signal.define("nativeValues", [Qt.QPushButton.arg(), Qt.QColor.arg(), Qt.variantMap(), Qt.variant(), Qt.variantList()])
 
 def buttonReady() -> Qt.Signal:
-  Qt.Signal.define("buttonReady", [Qt.QPushButton.arg()])
+  Qt.Signal.define("buttonReady", [Qt.QPushButton.nullableArg()])
 
 def inspect_map(values: List<&2, Qt.PairValue<String, Qt.QVariant>>) -> Qt.Action(Unit):
   match values:
@@ -74,21 +74,24 @@ def failed_emit(+object: Qt.QObject, button: Qt.QPushButton) -> Qt.Action(Unit):
     result: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, emit_values(object, button))
     expect_error(Unit, result, 47)
 
-def nullable(probe: Qt.QObject, button: Qt.QPushButton) -> Qt.Action(Unit):
+def nullable(probe: Qt.QObject, button: Maybe<&2, Qt.QPushButton>) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    require(U32.is_eq(Qt.QPushButton.word(button), 0), "Null QObject argument was lost")
+    require(Maybe.is_none(&2, Qt.QPushButton, button), "Null QObject argument was lost")
     Qt.QObject.setObjectName(probe, "null")
 
 def rejected(+object: Qt.QObject, +probe: Qt.QObject, +button: Qt.QPushButton) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     wrong: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit,
-      Qt.Signal.emit(~buttonReady(), object, Qt.QPushButton{Qt.QObject.word(probe)}))
+      Qt.Signal.emit(~buttonReady(), object, Some{Qt.QPushButton{Qt.QObject.word(probe)}}))
     expect_error(Unit, wrong, 22)
+    forged: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit,
+      Qt.Signal.emit(~buttonReady(), object, Some{Qt.QPushButton{0}}))
+    expect_error(Unit, forged, 22)
     Qt.QPushButton.destroy(button)
-    stale: Result<&1, &1, U32 &String, Unit> <- Qt.Action.attempt(Unit, Qt.Signal.emit(~buttonReady(), object, button))
+    stale: Result<&1, &1, U32 &String, Unit> <- Qt.Action.attempt(Unit, Qt.Signal.emit(~buttonReady(), object, Some{button}))
     expect_error(Unit, stale, 116)
 
-def forbidden(state: Unit, button: Qt.QPushButton) -> Qt.Action(Unit):
+def forbidden(state: Unit, button: Maybe<&2, Qt.QPushButton>) -> Qt.Action(Unit):
   Qt.Action.fail(Unit, 99, "Queued deleted QObject reached a Bend handler")
 
 def queued_deleted(+object: Qt.QObject, nested: Bool) -> Qt.Action(Unit):
@@ -114,7 +117,7 @@ def native_demo(+object: Qt.QObject, +probe: Qt.QObject, +button: Qt.QPushButton
     Qt.Connection.with(Unit, Qt.Signal.connect(~nativeValues(), ~Unit, ~failed, object, Unit{}),
       connection => failed_emit(object, button))
     Qt.Connection.with(Unit, Qt.Signal.connect(~buttonReady(), ~Qt.QObject, ~nullable, object, probe),
-      connection => Qt.Signal.emit(~buttonReady(), object, Qt.QPushButton{0}))
+      connection => Qt.Signal.emit(~buttonReady(), object, None{}))
     null_label: String <- Qt.QObject.objectName(probe)
     require(String.eq(null_label, "null"), "Null QObject argument handler did not run")
     Qt.Connection.with(Unit, Qt.Signal.connect(~buttonReady(), ~Unit, ~forbidden, object, Unit{}),

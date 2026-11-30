@@ -38,18 +38,19 @@ def configure_node(+probe: Qt.QObject, +node: Qt.QSGRectangleNode) -> Qt.Action(
 
 def fresh(+probe: Qt.QObject, window: Qt.QQuickWindow) -> Qt.Action(Qt.QSGNode):
   do Qt.Action<Qt.QSGNode>:
-    node: Qt.QSGRectangleNode <- Qt.QQuickWindow.createRectangleNode(window)
+    node: Qt.QSGRectangleNode <- Qt.Action.requireSome(Qt.QSGRectangleNode, Qt.QQuickWindow.createRectangleNode(window))
     configure_node(probe, node)
 
-def next_node(+probe: Qt.QObject, +window: Qt.QQuickWindow, +old: Qt.QSGNode, count: U32) -> Qt.Action(Qt.QSGNode):
+def next_node(+probe: Qt.QObject, +window: Qt.QQuickWindow, previous: Maybe<&2, Qt.QSGNode>, count: U32) -> Qt.Action(Qt.QSGNode):
   match count:
     case 0: fresh(probe, window)
     case 1:
       do Qt.Action<Qt.QSGNode>:
+        +old: Qt.QSGNode <- Qt.Action.requireSome(Qt.QSGNode, Qt.Action.pure(Maybe<&2, Qt.QSGNode>, previous))
         children: Qt.Int32 <- Qt.QSGNode.childCount(old)
         require(U32.is_eq(Qt.Int32.word(children), 1), "A factory handoff lost its observed child")
         child: U32 <- recall(probe, "child")
-        parent: Qt.QSGNode <- Qt.QSGNode.parent(Qt.QSGNode{child})
+        parent: Qt.QSGNode <- Qt.Action.requireSome(Qt.QSGNode, Qt.QSGNode.parent(Qt.QSGNode{child}))
         require(U32.is_eq(Qt.QSGNode.word(parent), Qt.QSGNode.word(old)), "A child lost the factory parent identity")
         return old
     case _: fresh(probe, window)
@@ -57,16 +58,19 @@ def next_node(+probe: Qt.QObject, +window: Qt.QQuickWindow, +old: Qt.QSGNode, co
 type Scene is Data:
   Scene{item: Qt.QQuickItem, probe: Qt.QObject}
 
-def painted(+item: Qt.QQuickItem, +probe: Qt.QObject, old: Qt.QSGNode) -> Qt.Action(Qt.QSGNode):
+def painted(+item: Qt.QQuickItem, +probe: Qt.QObject, old: Maybe<&2, Qt.QSGNode>) -> Qt.Action(Qt.QSGNode):
   do Qt.Action<Qt.QSGNode>:
     +count: U32 <- recall(probe, "frames")
     remember(probe, "frames", U32.add(count, 1))
-    window: Qt.QQuickWindow <- Qt.QQuickItem.window(item)
+    window: Qt.QQuickWindow <- Qt.Action.requireSome(Qt.QQuickWindow, Qt.QQuickItem.window(item))
     next_node(probe, window, old, count)
 
-def update(scene: Scene, old: Qt.QSGNode, data: Qt.QQuickItem.UpdatePaintNodeData) -> Qt.Action(Qt.QSGNode):
+def update(scene: Scene, old: Maybe<&2, Qt.QSGNode>, data: Qt.QQuickItem.UpdatePaintNodeData) -> Qt.Action(Maybe<&2, Qt.QSGNode>):
   match scene:
-    case Scene{item, probe}: painted(item, probe, old)
+    case Scene{item, probe}:
+      do Qt.Action<Maybe<&2, Qt.QSGNode>>:
+        value: Qt.QSGNode <- painted(item, probe, old)
+        return Some{value}
 
 def pixel(color: Qt.QColor) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -108,8 +112,8 @@ def configured(+window: Qt.QQuickWindow, +probe: Qt.QObject, +item: Qt.QQuickIte
 def window(+probe: Qt.QObject, +window: Qt.QQuickWindow) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QQuickWindow.resize__Int32_Int32(window, Qt.Int32{64}, Qt.Int32{48})
-    content: Qt.QQuickItem <- Qt.QQuickWindow.contentItem(window)
-    Qt.QQuickItem.with(Unit, Qt.QQuickItem.newOverride__QQuickItem(content), item => configured(window, probe, item))
+    content: Qt.QQuickItem <- Qt.Action.requireSome(Qt.QQuickItem, Qt.QQuickWindow.contentItem(window))
+    Qt.QQuickItem.with(Unit, Qt.QQuickItem.newOverride__QQuickItem(Some{content}), item => configured(window, probe, item))
 
 def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

@@ -44,7 +44,7 @@ def watch_names(+child: Qt.QPushButton, +probe: Qt.QObject) -> Qt.Action(Unit):
 
 def child_case(+parent: Qt.QWidget, +child: Qt.QPushButton) -> Qt.Action(Qt.QPushButton):
   do Qt.Action<Qt.QPushButton>:
-    alias: Qt.QWidget <- Qt.QPushButton.parentWidget(child)
+    alias: Qt.QWidget <- Qt.Action.requireSome(Qt.QWidget, Qt.QPushButton.parentWidget(child))
     require(U32.is_eq(Qt.QWidget.word(alias), Qt.QWidget.word(parent)), "Object identity was lost")
     wrong: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QPoint.destroy(Qt.QPoint{Qt.QPushButton.word(child)}))
     expect_error(Unit, wrong, 22)
@@ -56,7 +56,7 @@ def child_case(+parent: Qt.QWidget, +child: Qt.QPushButton) -> Qt.Action(Qt.QPus
     return child
 
 def parent_case(+parent: Qt.QWidget) -> Qt.Action(Qt.QPushButton):
-  Qt.QPushButton.with(Qt.QPushButton, Qt.QPushButton.new__QWidget(parent), child => child_case(parent, child))
+  Qt.QPushButton.with(Qt.QPushButton, Qt.QPushButton.new__QWidget(Some{parent}), child => child_case(parent, child))
 
 # Each click runs the handler once, before click returns.
 def bump(+counter: Qt.QTimer) -> Qt.Action(Unit):

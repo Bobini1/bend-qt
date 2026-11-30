@@ -15,7 +15,7 @@ type ProviderState is Data:
 type CancelState is Data:
   CancelState{probe: Qt.QObject, response: Qt.QQuickImageResponse}
 
-def texture(image: Qt.QImage) -> Qt.Action(Qt.QQuickTextureFactory):
+def texture(image: Qt.QImage) -> Qt.Action(Maybe<&2, Qt.QQuickTextureFactory>):
   Qt.QQuickTextureFactory.textureFactoryForImage(image)
 
 def cancel_response(+probe: Qt.QObject, response: Qt.QQuickImageResponse) -> Qt.Action(Unit):
@@ -37,15 +37,15 @@ def complete_or_wait(probe: Qt.QObject, +response: Qt.QQuickImageResponse, ready
     case True{}: Qt.Signal.emit(~finished(), Qt.QQuickImageResponse.as_QObject(response))
     case False{}: pending(probe, response)
 
-def response(+probe: Qt.QObject, image: Qt.QImage, id: String) -> Qt.Action(Qt.QQuickImageResponse):
-  do Qt.Action<Qt.QQuickImageResponse>:
+def response(+probe: Qt.QObject, image: Qt.QImage, id: String) -> Qt.Action(Maybe<&2, Qt.QQuickImageResponse>):
+  do Qt.Action<Maybe<&2, Qt.QQuickImageResponse>>:
     +value: Qt.QQuickImageResponse <- Qt.QQuickImageResponse.newOverride()
     Qt.QQuickImageResponse.Virtual.textureFactory.handle(~Qt.QImage, ~texture, value, image)
     Qt.QQuickImageResponse.Virtual.cancel.handle(~CancelState, ~cancelled, value, CancelState{probe, value})
     complete_or_wait(probe, value, String.eq(id, "ready"))
-    return value
+    return Some{value}
 
-def requested(state: ProviderState, id: String, requestedSize: Qt.QSize) -> Qt.Action(Qt.QQuickImageResponse):
+def requested(state: ProviderState, id: String, requestedSize: Qt.QSize) -> Qt.Action(Maybe<&2, Qt.QQuickImageResponse>):
   match state:
     case ProviderState{probe, image}: response(probe, image, id)
 

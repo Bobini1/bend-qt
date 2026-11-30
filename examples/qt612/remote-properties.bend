@@ -32,7 +32,7 @@ def read_bytes(metadata: Qt.QMetaObject, property: Qt.QMetaProperty, target: Qt.
 
 def stream_bytes(+metadata: Qt.QMetaObject, +property: Qt.QMetaProperty, source: Qt.MetaStorage, +target: Qt.MetaStorage, +bytes: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QDataStream.with(Unit, Qt.QDataStream.new__QByteArray_QIODeviceBase_OpenModeFlag(bytes, Qt.QIODeviceBase.OpenModeFlag.ReadWrite()), stream =>
+    Qt.QDataStream.with(Unit, Qt.QDataStream.new__QByteArray_QIODeviceBase_OpenModeFlag(Some{bytes}, Qt.QIODeviceBase.OpenModeFlag.ReadWrite()), stream =>
       Qt.QtRemoteObjects.copyStoredProperties__QMetaObject_MetaStorage_QDataStream(metadata, source, stream))
     read_bytes(metadata, property, target, bytes)
 
@@ -53,10 +53,10 @@ def targets(+metadata: Qt.QMetaObject, +property: Qt.QMetaProperty, +source: Qt.
     Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8(""), bytes => stream_bytes(metadata, property, source, target, bytes))
 
 def source(+meta: Qt.QMetaType, metadata: Qt.QMetaObject, property: Qt.QMetaProperty, source: Qt.MetaStorage) -> Qt.Action(Unit):
-  Qt.MetaStorage.with(Unit, Qt.QMetaType.create(meta), target => targets(metadata, property, source, target))
+  Qt.MetaStorage.with(Unit, Qt.Action.requireSome(Qt.MetaStorage, Qt.QMetaType.create(meta)), target => targets(metadata, property, source, target))
 
 def property(+meta: Qt.QMetaType, metadata: Qt.QMetaObject, property: Qt.QMetaProperty) -> Qt.Action(Unit):
-  Qt.MetaStorage.with(Unit, Qt.QMetaType.create(meta), value => source(meta, metadata, property, value))
+  Qt.MetaStorage.with(Unit, Qt.Action.requireSome(Qt.MetaStorage, Qt.QMetaType.create(meta)), value => source(meta, metadata, property, value))
 
 def metadata(meta: Qt.QMetaType, +metadata: Qt.QMetaObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -64,7 +64,7 @@ def metadata(meta: Qt.QMetaType, +metadata: Qt.QMetaObject) -> Qt.Action(Unit):
     Qt.QMetaProperty.with(Unit, Qt.QMetaObject.property(metadata, index), value => property(meta, metadata, value))
 
 def gadget(+meta: Qt.QMetaType) -> Qt.Action(Unit):
-  Qt.QMetaObject.with(Unit, Qt.QMetaType.metaObject(meta), object => metadata(meta, object))
+  Qt.QMetaObject.with(Unit, Qt.Action.requireSome(Qt.QMetaObject, Qt.QMetaType.metaObject(meta)), object => metadata(meta, object))
 
 def lookup(name: Qt.QByteArray) -> Qt.Action(Unit):
   Qt.QMetaType.with(Unit, Qt.QMetaType.fromName(name), meta => gadget(meta))

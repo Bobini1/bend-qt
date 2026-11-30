@@ -11,91 +11,91 @@ def expect_error(-A: Type, result: Result<&1, &1, U32 & String, A>, expected: U3
     case Fail{(code, message)}: require(U32.is_eq(code, expected), "Wrong error: " ++ message)
     case Done{value}: Qt.Action.fail(Unit, 1, "Expected checked reference error")
 
-def color_result(value: Qt.Outputs_Int32_Int32_Int32_Int32) -> Qt.Action(Unit):
+def color_result(value: Qt.QColor.getRgb.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_Int32_Int32_Int32_Int32{r, g, b, a}:
-      require(U32.is_eq(Qt.Int32.word(r), 17) && U32.is_eq(Qt.Int32.word(g), 41) && U32.is_eq(Qt.Int32.word(b), 93) && U32.is_eq(Qt.Int32.word(a), 127), "Scalar output pointers lost order or values")
+    case Qt.QColor.getRgb.Result{red, green, blue, alpha}:
+      require(U32.is_eq(Qt.Int32.word(red), 17) && U32.is_eq(Qt.Int32.word(green), 41) && U32.is_eq(Qt.Int32.word(blue), 93) && U32.is_eq(Qt.Int32.word(alpha), 127), "RGB output lost a color channel")
 
 def color(value: Qt.QColor) -> Qt.Action(Unit):
-  Qt.Outputs_Int32_Int32_Int32_Int32.with(Unit, Qt.QColor.getRgb(value), color_result)
+  do Qt.Action<Unit>:
+    channels: Qt.QColor.getRgb.Result <- Qt.QColor.getRgb(value)
+    color_result(channels)
 
-def rect_result(value: Qt.Outputs_Int32_Int32_Int32_Int32) -> Qt.Action(Unit):
+def rect_result(value: Qt.QRect.getRect.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_Int32_Int32_Int32_Int32{x, y, width, height}:
+    case Qt.QRect.getRect.Result{x, y, width, height}:
       require(U32.is_eq(Qt.Int32.word(x), 4294967293) && U32.is_eq(Qt.Int32.word(y), 9) && U32.is_eq(Qt.Int32.word(width), 20) && U32.is_eq(Qt.Int32.word(height), 30), "Signed rectangle outputs changed")
 
 def rect(value: Qt.QRect) -> Qt.Action(Unit):
-  Qt.Outputs_Int32_Int32_Int32_Int32.with(Unit, Qt.QRect.getRect(value), rect_result)
+  do Qt.Action<Unit>:
+    bounds: Qt.QRect.getRect.Result <- Qt.QRect.getRect(value)
+    rect_result(bounds)
 
-def number_result(expected: U32, valid: Bool, value: Qt.Outputs_Int32_Bool) -> Qt.Action(Unit):
-  match value:
-    case Qt.Outputs_Int32_Bool{number, ok}:
-      require(U32.is_eq(Qt.Int32.word(number), expected) && Bool.not(Bool.xor(ok, valid)), "Native return/output pointer combination changed")
+def number_result(expected: U32, valid: Bool, +value: Qt.QByteArray.toInt.Result) -> Qt.Action(Unit):
+  number = Qt.QByteArray.toInt.Result.result(value)
+  ok = Qt.QByteArray.toInt.Result.ok(value)
+  require(U32.is_eq(Qt.Int32.word(number), expected) && Bool.not(Bool.xor(ok, valid)), "Integer conversion changed its value or success flag")
 
 def number(value: Qt.QByteArray) -> Qt.Action(Unit):
-  Qt.Outputs_Int32_Bool.with(Unit, Qt.QByteArray.toInt(value, Qt.Int32{10}), result => number_result(42, True{}, result))
+  Qt.QByteArray.toInt.Result.with(Unit, Qt.QByteArray.toInt(value, Qt.Int32{10}), result => number_result(42, True{}, result))
 
 def invalid_number(value: Qt.QByteArray) -> Qt.Action(Unit):
-  Qt.Outputs_Int32_Bool.with(Unit, Qt.QByteArray.toInt(value, Qt.Int32{10}), result => number_result(0, False{}, result))
+  Qt.QByteArray.toInt.Result.with(Unit, Qt.QByteArray.toInt(value, Qt.Int32{10}), result => number_result(0, False{}, result))
 
-def inverse_result(value: Qt.Outputs_QTransform_Bool) -> Qt.Action(Unit):
+def inverse_result(value: Qt.QTransform.inverted.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_QTransform_Bool{inverse, ok}:
+    case Qt.QTransform.inverted.Result{inverse, ok}:
       do Qt.Action<Unit>:
         identity: Bool <- Qt.QTransform.isIdentity(inverse)
         require(ok && identity, "Owning value plus output pointer failed")
 
-def fail_inverse(value: Qt.Outputs_QTransform_Bool) -> Qt.Action(Unit):
+def fail_inverse(value: Qt.QTransform.inverted.Result) -> Qt.Action(Unit):
   Qt.Action.fail(Unit, 37, "Output scope body failed")
 
 def transform(+value: Qt.QTransform) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.Outputs_QTransform_Bool.with(Unit, Qt.QTransform.inverted(value), inverse_result)
+    Qt.QTransform.inverted.Result.with(Unit, Qt.QTransform.inverted(value), inverse_result)
     before: U32 <- Qt.Runtime.liveObjects()
-    failed: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.Outputs_QTransform_Bool.with(Unit, Qt.QTransform.inverted(value), fail_inverse))
+    failed: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QTransform.inverted.Result.with(Unit, Qt.QTransform.inverted(value), fail_inverse))
     expect_error(Unit, failed, 37)
     after: U32 <- Qt.Runtime.liveObjects()
     require(U32.is_eq(before, after), "Failed output scope leaked returned value")
     identity: Bool <- Qt.QTransform.isIdentity(value)
     require(identity, "Output cleanup destroyed the input handle")
 
-def validation_result(value: Qt.Outputs_QValidator_State_String_Int32) -> Qt.Action(Unit):
+def validation_result(value: Qt.QIntValidator.validate.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_QValidator_State_String_Int32{state, text, position}:
+    case Qt.QIntValidator.validate.Result{state, text, position}:
       require(U32.is_eq(Qt.QValidator.State.word(state), Qt.QValidator.State.word(Qt.QValidator.State.Acceptable())) && String.eq(text, "42") && U32.is_eq(Qt.Int32.word(position), 1), "Mutable string/scalar reference result changed")
 
-def validation_invalid(value: Qt.Outputs_QValidator_State_String_Int32) -> Qt.Action(Unit):
+def validation_invalid(value: Qt.QIntValidator.validate.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_QValidator_State_String_Int32{state, text, position}:
+    case Qt.QIntValidator.validate.Result{state, text, position}:
       require(U32.is_eq(Qt.QValidator.State.word(state), Qt.QValidator.State.word(Qt.QValidator.State.Invalid())) && String.eq(text, "音符🎵") && U32.is_eq(Qt.Int32.word(position), 2), "Reference conversion lost Unicode or input position")
 
 def validator(+value: Qt.QIntValidator) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.Outputs_QValidator_State_String_Int32.with(Unit, Qt.QIntValidator.validate(value, "42", Qt.Int32{1}), validation_result)
-    Qt.Outputs_QValidator_State_String_Int32.with(Unit, Qt.QIntValidator.validate(value, "音符🎵", Qt.Int32{2}), validation_invalid)
-
-def fixed_text(value: Qt.Outputs_String) -> Qt.Action(Unit):
-  match value:
-    case Qt.Outputs_String{text}:
-      require(String.eq(text, "-1234.68"), "Mutable QString output did not preserve native changes")
+    Qt.QIntValidator.validate.Result.with(Unit, Qt.QIntValidator.validate(value, "42", Qt.Int32{1}), validation_result)
+    Qt.QIntValidator.validate.Result.with(Unit, Qt.QIntValidator.validate(value, "音符🎵", Qt.Int32{2}), validation_invalid)
 
 def fixer_locale(+validator: Qt.QDoubleValidator, locale: Qt.QLocale) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QDoubleValidator.setLocale(validator, locale)
     Qt.QDoubleValidator.setNotation(validator, Qt.QDoubleValidator.Notation.StandardNotation())
     Qt.QDoubleValidator.setDecimals(validator, Qt.Int32{2})
-    Qt.Outputs_String.with(Unit, Qt.QDoubleValidator.fixup(validator, "-1234.6789"), fixed_text)
+    text: String <- Qt.QDoubleValidator.fixup(validator, "-1234.6789")
+    require(String.eq(text, "-1234.68"), "Mutable QString output did not preserve native changes")
 
 def fixer(validator: Qt.QDoubleValidator) -> Qt.Action(Unit):
   Qt.QLocale.with(Unit, Qt.QLocale.c(), locale => fixer_locale(validator, locale))
 
-def changed_position(value: Qt.Outputs_QValidator_State_String_Int32) -> Qt.Action(Unit):
+def changed_position(value: Qt.QRegularExpressionValidator.validate.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_QValidator_State_String_Int32{state, text, position}:
+    case Qt.QRegularExpressionValidator.validate.Result{state, text, position}:
       require(U32.is_eq(Qt.QValidator.State.word(state), Qt.QValidator.State.word(Qt.QValidator.State.Invalid())) && String.eq(text, "abc") && U32.is_eq(Qt.Int32.word(position), 3), "Mutable scalar reference did not return native changes")
 
 def regex_validator(value: Qt.QRegularExpressionValidator) -> Qt.Action(Unit):
-  Qt.Outputs_QValidator_State_String_Int32.with(Unit, Qt.QRegularExpressionValidator.validate(value, "abc", Qt.Int32{1}), changed_position)
+  Qt.QRegularExpressionValidator.validate.Result.with(Unit, Qt.QRegularExpressionValidator.validate(value, "abc", Qt.Int32{1}), changed_position)
 
 def regex(value: Qt.QRegularExpression) -> Qt.Action(Unit):
   Qt.QRegularExpressionValidator.with(Unit, Qt.QRegularExpressionValidator.new__QRegularExpression(value), regex_validator)
@@ -134,15 +134,20 @@ def point_rhs(+left: Qt.QPoint, right: Qt.QPoint) -> Qt.Action(Unit):
 def point_left(left: Qt.QPoint) -> Qt.Action(Unit):
   Qt.QPoint.with(Unit, Qt.QPoint.new__Int32_Int32(Qt.Int32{3}, Qt.Int32{5}), right => point_rhs(left, right))
 
-def no_native_copy(value: Qt.QTemporaryFile) -> Qt.Action(Unit):
-  require(U32.is_eq(Qt.QTemporaryFile.word(value), 0), "Already-native file unexpectedly needed a copy")
+def no_native_copy(result: Maybe<&2, Qt.QTemporaryFile>) -> Qt.Action(Unit):
+  match result:
+    case None{}: Qt.Action.pure(Unit, Unit{})
+    case Some{file}:
+      Qt.QTemporaryFile.with(Unit, Qt.Action.pure(Qt.QTemporaryFile, file), copy =>
+        Qt.Action.fail(Unit, 1, "Already-native file unexpectedly needed a copy"))
 
 def native_file(value: Qt.QFile) -> Qt.Action(Unit):
-  Qt.QTemporaryFile.with(Unit, Qt.QTemporaryFile.createNativeFile__QFile(value), no_native_copy)
+  do Qt.Action<Unit>:
+    result: Maybe<&2, Qt.QTemporaryFile> <- Qt.QTemporaryFile.createNativeFile__QFile(value)
+    no_native_copy(result)
 
 def temporary_copy(+value: Qt.QTemporaryFile) -> Qt.Action(String):
   do Qt.Action<String>:
-    require(U32.is_ne(Qt.QTemporaryFile.word(value), 0), "Qt resource did not produce a native temporary file")
     automatic: Bool <- Qt.QTemporaryFile.autoRemove(value)
     +path: String <- Qt.QTemporaryFile.fileName(value)
     exists: Bool <- Qt.QFile.exists__String(path)
@@ -155,7 +160,7 @@ def temporary_copy(+value: Qt.QTemporaryFile) -> Qt.Action(String):
 
 def resource_file(+source: Qt.QFile) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    path: String <- Qt.QTemporaryFile.with(String, Qt.QTemporaryFile.createNativeFile__QFile(source), value => temporary_copy(value))
+    path: String <- Qt.QTemporaryFile.with(String, Qt.Action.requireSome(Qt.QTemporaryFile, Qt.QTemporaryFile.createNativeFile__QFile(source)), value => temporary_copy(value))
     survives: Bool <- Qt.QFile.exists(source)
     copied: Bool <- Qt.QFile.exists__String(path)
     require(survives && Bool.not(copied), "Factory scope failed to remove copied file or invalidated its input reference")
@@ -166,10 +171,10 @@ def resource_factory() -> Qt.Action(Unit):
     # the factory's non-native-resource branch without a consumer C++ helper.
     +resource: String = ":/qt-project.org/styles/commonstyle/images/file-16.png"
     Qt.QFile.with(Unit, Qt.QFile.new__String(resource), source => resource_file(source))
-    path: String <- Qt.QTemporaryFile.with(String, Qt.QTemporaryFile.createNativeFile__String(resource), value => temporary_copy(value))
+    path: String <- Qt.QTemporaryFile.with(String, Qt.Action.requireSome(Qt.QTemporaryFile, Qt.QTemporaryFile.createNativeFile__String(resource)), value => temporary_copy(value))
     copied: Bool <- Qt.QFile.exists__String(path)
     require(Bool.not(copied), "String factory overload leaked its owned temporary file")
-    invalid: Result<&1, &1, U32 & String, Qt.QTemporaryFile> <- Qt.Action.attempt(Qt.QTemporaryFile, Qt.QTemporaryFile.createNativeFile__QFile(Qt.QFile{0}))
+    invalid: Result<&1, &1, U32 & String, Qt.QTemporaryFile> <- Qt.Action.attempt(Qt.QTemporaryFile, Qt.Action.requireSome(Qt.QTemporaryFile, Qt.QTemporaryFile.createNativeFile__QFile(Qt.QFile{0})))
     expect_error(Qt.QTemporaryFile, invalid, 116)
 
 def demo() -> Qt.Action(Unit):

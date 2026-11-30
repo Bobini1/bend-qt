@@ -15,25 +15,25 @@ def length_is_three(value: Qt.Int64) -> Bool:
   match value:
     case Qt.Int64{lo, hi}: U32.is_eq(hi, 0) && U32.is_eq(lo, 3)
 
-def bytes(value: Qt.Outputs_QDataStream_QByteArray_Int64) -> Qt.Action(Unit):
+def bytes(value: Qt.QDataStream.readBytes__charPtr_qint64.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_QDataStream_QByteArray_Int64{alias, array, length}:
+    case Qt.QDataStream.readBytes__charPtr_qint64.Result{alias, array, length}:
       do Qt.Action<Unit>:
         require(length_is_three(length), "Native output length changed")
         contents: List<&2, U32> <- Qt.QByteArray.toBytes(array)
         payload(contents)
 
-def string(value: Qt.Outputs_QDataStream_QByteArray) -> Qt.Action(Unit):
+def string(value: Qt.QDataStream.op_shift_right.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_QDataStream_QByteArray{alias, array}:
+    case Qt.QDataStream.op_shift_right.Result{alias, array}:
       do Qt.Action<Unit>:
         contents: List<&2, U32> <- Qt.QByteArray.toBytes(array)
         payload(contents)
 
 def read(+stream: Qt.QDataStream) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.Outputs_QDataStream_QByteArray_Int64.with(Unit, Qt.QDataStream.readBytes__charPtr_qint64(stream), bytes)
-    Qt.Outputs_QDataStream_QByteArray.with(Unit, Qt.QDataStream.op_shift_right(stream), string)
+    Qt.QDataStream.readBytes__charPtr_qint64.Result.with(Unit, Qt.QDataStream.readBytes__charPtr_qint64(stream), bytes)
+    Qt.QDataStream.op_shift_right.Result.with(Unit, Qt.QDataStream.op_shift_right(stream), string)
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

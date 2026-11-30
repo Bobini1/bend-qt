@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+from coverage_inventory import pointer_nullability
 from portable_paths import portable
 from qt_licenses import Inventory, allows
 
@@ -61,6 +62,22 @@ def merged_lock(parts, original):
             result.removed.get(owner, {}).pop(key, None)
     current = {(owner, name) for owner, rows in result.names.items() for name, _ in rows.values()}
     result.tombstoned = [row for row in result.tombstoned if (row[0], row[1]) not in current]
+    return result
+
+
+def partition_removed_names(part, published):
+    """Report package retirements and methods omitted only from this partition."""
+    from overload_names import removal_reason
+    result = {}
+    for owner in sorted(part.lock_owners):
+        rows = dict(published.removed.get(owner, {}))
+        local = part.generator.name_lock.names.get(owner, {})
+        for key, (name, shape) in published.names.get(owner, {}).items():
+            if key not in local:
+                rows[key] = dict(name=name, shape=shape, reason=removal_reason(part.generator, owner, key),
+                                 acknowledged=False)
+        if rows:
+            result[owner] = dict(sorted(rows.items()))
     return result
 
 
@@ -314,6 +331,7 @@ def combined_coverage(reports, parts, bundle, licensing):
         declarations=sum('signal' in row for row in result['generated']), excluded=dict(sorted(excluded.items())),
         borrowed_arguments=sorted({name for report in reports for name in report['native_signals']['borrowed_arguments']}))
     result['qt_modules'] = sorted({module for part in parts for module in part.owned_modules})
+    result['pointer_nullability'] = pointer_nullability(part.generator for part in parts)
     result['qt_licensing'] = licensing
     result['bundled_runtime'] = bundle['manifest'] if bundle else None
     result['full_coverage'] = False
@@ -406,7 +424,10 @@ def generate(args, profile, source_inputs, prepared_release):
         print('Compatible native module extractions prepared', flush=True)
         return
     original = overload_names.NameLock.load(args.profile / 'names.lock.json')
-    parts = module_partitions.prepare_generators(records, original, selective=True)
+    parts = module_partitions.prepare_generators(records, original, selective=True, collect_only=args.nullability_only)
+    if args.nullability_only:
+        driver.write_pointer_nullability(args, source_inputs, [part.generator for part in parts])
+        return
     lock = merged_lock(parts, original)
     proxy = SimpleNamespace(name_lock=lock, methods=[row for part in parts for row in part.generator.methods])
     preflight = driver.preflight_names(proxy, args.work, source_inputs,
@@ -432,6 +453,7 @@ def generate(args, profile, source_inputs, prepared_release):
                                  part.profile['qt_modules'])
         if driver.generation_inputs(args.profile) != source_inputs:
             raise RuntimeError('Generator inputs changed during native module emission')
+        driver.json_write(args.work / 'pointer-nullability.json', pointer_nullability(part.generator for part in parts))
         output_files.write_text(args.work / 'emitted-api.bend', module_partitions.merge_bend([part.bend for part in parts], getattr(parts[0], 'bend_preferences', None)))
         print('Native module source emission complete', flush=True)
         return
@@ -459,7 +481,7 @@ def generate(args, profile, source_inputs, prepared_release):
                         detail=line.strip().replace(str(args.qt_prefix), '<QT>')))
         report = driver.coverage_report(part.generator, part.generator.api, part.profile,
             inventory.require(part.owned_modules, 'gpl'), None, policy, backend, part.traits,
-            part.owned_modules, part.upstream, omissions)
+            part.owned_modules, part.upstream, omissions, removed_names=partition_removed_names(part, lock))
         reports.append(report)
         driver.json_write(part.work / 'coverage.json', report)
         manifests.extend(backend.get('native_dependency_manifests', []))
@@ -472,7 +494,7 @@ def generate(args, profile, source_inputs, prepared_release):
         runtime=dict(bundle=bundle, selection=prepared_release['selection']))
     licensing = inventory.require(profile['qt_modules'], 'gpl')
     coverage = combined_coverage(reports, parts, bundle, licensing)
-    coverage['removed_names'] = lock.removed
+    coverage['removed_names'] = lock.removed_inventory()
     if driver.generation_inputs(args.profile) != source_inputs:
         raise RuntimeError('Generator inputs changed during native module compilation; package not replaced')
     if args.reviewed_name_removals and hashlib.sha256(args.reviewed_name_removals.read_bytes()).hexdigest() != reviewed_digest:

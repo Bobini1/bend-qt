@@ -85,7 +85,7 @@ def completer_case(+probe: Qt.QObject, +completer: Qt.QCompleter) -> Qt.Action(U
 def cases(+probe: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QSlider.with(Unit, Qt.QSlider.new(), slider => slider_case(probe, slider))
-    Qt.QStandardItemModel.with(Unit, Qt.QStandardItemModel.new__Int32_Int32_QObject(Qt.Int32{1}, Qt.Int32{1}, Qt.QObject{0}), model => model_case(probe, model))
+    Qt.QStandardItemModel.with(Unit, Qt.QStandardItemModel.new__Int32_Int32_QObject(Qt.Int32{1}, Qt.Int32{1}, None{}), model => model_case(probe, model))
     Qt.QCompleter.with(Unit, Qt.QCompleter.new(), completer => completer_case(probe, completer))
 
 def demo() -> Qt.Action(Unit):

@@ -26,11 +26,11 @@ def tray_case(tray: Qt.QSystemTrayIcon) -> Qt.Action(Qt.QMenu):
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +application: Qt.QCoreApplication <- Qt.QCoreApplication.instance()
+    +application: Qt.QCoreApplication <- Qt.Action.requireSome(Qt.QCoreApplication, Qt.QCoreApplication.instance())
     # These scopes deliberately leave Qt-owned retainers alive. Their referenced
     # model/menu scopes have ended and their deletion is pending until shutdown.
-    model: Qt.QStringListModel <- Qt.QDataWidgetMapper.with(Qt.QStringListModel, Qt.QDataWidgetMapper.new__QObject(Qt.QCoreApplication.as_QObject(application)), mapper_case)
-    menu: Qt.QMenu <- Qt.QSystemTrayIcon.with(Qt.QMenu, Qt.QSystemTrayIcon.new__QObject(Qt.QCoreApplication.as_QObject(application)), tray_case)
+    model: Qt.QStringListModel <- Qt.QDataWidgetMapper.with(Qt.QStringListModel, Qt.QDataWidgetMapper.new__QObject(Some{Qt.QCoreApplication.as_QObject(application)}), mapper_case)
+    menu: Qt.QMenu <- Qt.QSystemTrayIcon.with(Qt.QMenu, Qt.QSystemTrayIcon.new__QObject(Some{Qt.QCoreApplication.as_QObject(application)}), tray_case)
     strings: List<&2, String> <- Qt.QStringListModel.stringList(model)
     title: String <- Qt.QMenu.title(menu)
     require(String.eq(title, "Retained QWidget shutdown"), "Pending menu was destroyed prematurely")

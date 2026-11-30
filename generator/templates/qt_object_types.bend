@@ -293,16 +293,29 @@ def ObjectType.derive(~parent: ObjectType, name: String, properties: List<&1, Pr
 
 def QtInstance.encode(-name: String, value: QtInstance<name>) -> Wire:
   match value:
-    case QtInstance{word}: WireScalar{word, 0}
+    case QtInstance{word}: WireScalar{Internal.Pointer.presentWord(word), 0}
 
 def QtInstance.decode(-name: String, wire: Wire) -> Maybe<&2, QtInstance<name>>:
-  match wire:
-    case WireScalar{word, 0}: Some{QtInstance{word}}
-    case _: None{}
+  Internal.Pointer.decode(QtInstance<name>, w => QtInstance{w}, None{}, wire)
+
+def Internal.QtInstance.encodeNullable(-name: String, value: Maybe<&2, QtInstance<name>>) -> Wire:
+  match value:
+    case None{}: WireScalar{0, 0}
+    case Some{instance}: QtInstance.encode(name, instance)
+
+def Internal.QtInstance.decodeNullable(-name: String, wire: Wire) -> Maybe<&2, Maybe<&2, QtInstance<name>>>:
+  Internal.Pointer.decode(Maybe<&2, QtInstance<name>>, w => Some{QtInstance{w}}, Some{None{}}, wire)
+
+def Internal.ObjectType.nullableDescriptor(+name: String, dependency: Action(Wire)) -> TypeDescriptor:
+  TypeDescriptor{Maybe<&2, QtInstance<name>>, name ++ "*", value => Internal.QtInstance.encodeNullable(name, value),
+    wire => Internal.QtInstance.decodeNullable(name, wire), dependency}
 
 def ObjectType.reference(+name: String) -> TypeDescriptor:
   TypeDescriptor{QtInstance<name>, name ++ "*", value => QtInstance.encode(name, value),
     wire => QtInstance.decode(name, wire), Action.pure(Wire, WireScalar{0, 0})}
+
+def ObjectType.nullableReference(name: String) -> TypeDescriptor:
+  Internal.ObjectType.nullableDescriptor(name, Action.pure(Wire, WireScalar{0, 0}))
 
 def ObjectType.argument(object: ObjectType) -> TypeDescriptor:
   match object:
@@ -312,6 +325,9 @@ def ObjectType.argument(object: ObjectType) -> TypeDescriptor:
 
 def ObjectType.arg(~object: ObjectType) -> TypeDescriptor:
   ObjectType.argument(object)
+
+def ObjectType.nullableArg(~object: ObjectType) -> TypeDescriptor:
+  Internal.ObjectType.nullableDescriptor(ObjectType.name(object), ObjectType.schema(object))
 
 def UnitArgument.decode(wire: Wire) -> Maybe<&2, Unit>:
   match wire:

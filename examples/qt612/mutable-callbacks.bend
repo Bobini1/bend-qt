@@ -20,19 +20,19 @@ def validate(state: Unit, text: String, position: Qt.Int32) -> Qt.Action(Qt.Call
 def refuse(code: U32, text: String, position: Qt.Int32) -> Qt.Action(Qt.CallbackReply_QValidator_State_String_Int32):
   Qt.Action.fail(Qt.CallbackReply_QValidator_State_String_Int32, code, "Intentional validator failure")
 
-def inspect(result: Qt.Outputs_QValidator_State_String_Int32) -> Qt.Action(Unit):
+def inspect(result: Qt.QValidator.validate.Result) -> Qt.Action(Unit):
   match result:
-    case Qt.Outputs_QValidator_State_String_Int32{state, text, position}:
+    case Qt.QValidator.validate.Result{state, text, position}:
       require(U32.is_eq(Qt.QValidator.State.word(state), Qt.QValidator.State.word(Qt.QValidator.State.Acceptable())) && String.eq(text, "input changed by Bend") && U32.is_eq(Qt.Int32.word(position), 9), "Reference outputs were not committed")
 
 def run_validator(+validator: Qt.QValidator) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QValidator.Virtual.validate.handle(~Unit, ~validate, validator, Unit{})
-    result: Qt.Outputs_QValidator_State_String_Int32 <- Qt.QValidator.validate(validator, "input", Qt.Int32{1})
+    result: Qt.QValidator.validate.Result <- Qt.QValidator.validate(validator, "input", Qt.Int32{1})
     inspect(result)
     Qt.QValidator.Virtual.validate.handle(~U32, ~refuse, validator, 45)
-    failed: Result<&1, &1, U32 & String, Qt.Outputs_QValidator_State_String_Int32> <- Qt.Action.attempt(Qt.Outputs_QValidator_State_String_Int32, Qt.QValidator.validate(validator, "input", Qt.Int32{1}))
-    expect_error(Qt.Outputs_QValidator_State_String_Int32, failed, 45)
+    failed: Result<&1, &1, U32 & String, Qt.QValidator.validate.Result> <- Qt.Action.attempt(Qt.QValidator.validate.Result, Qt.QValidator.validate(validator, "input", Qt.Int32{1}))
+    expect_error(Qt.QValidator.validate.Result, failed, 45)
 
 def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

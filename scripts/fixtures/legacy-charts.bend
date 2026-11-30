@@ -73,7 +73,7 @@ def bars() -> Qt.Action(Unit):
     Qt.DataVisualization.QBarDataItem.release(item)
     count: Qt.Int32 <- Qt.DataVisualization.QBarDataProxy.rowCount(proxy)
     require(U32.is_eq(Qt.Int32.word(count), 2), "Bar rows were not copied")
-    +snapshot: Qt.DataVisualization.QBarDataItem <- Qt.DataVisualization.QBarDataProxy.itemAt__Int32_Int32(proxy, Qt.Int32{1}, Qt.Int32{0})
+    +snapshot: Qt.DataVisualization.QBarDataItem <- Qt.Action.requireSome(Qt.DataVisualization.QBarDataItem, Qt.DataVisualization.QBarDataProxy.itemAt__Int32_Int32(proxy, Qt.Int32{1}, Qt.Int32{0}))
     Qt.DataVisualization.QBarDataProxy.resetArray(proxy)
     value: Qt.F64 <- Qt.DataVisualization.QBarDataItem.value(snapshot)
     require(U32.is_eq(Qt.F64.hi(value), 1078263808), "Bar snapshot expired after replacing its array")

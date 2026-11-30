@@ -1,5 +1,6 @@
 """Checked native RHI records and bounded direct dynamic-buffer updates."""
 from pathlib import Path
+from adapters import nullable_handle
 
 
 def full_update(f):
@@ -119,7 +120,7 @@ def emit(g):
     if 'QRhiNativeHandles' in g.ids:
         emit_one('QRhi', 'setQueueSubmitParams',
             [('self', dict(bend='QRhi', raw='U32')),
-             ('parameters', dict(bend='QRhiNativeHandles', raw='U32'))],
+             ('parameters', nullable_handle(dict(bend='QRhiNativeHandles', raw='U32')))],
             dict(kind='void', bend='Unit', raw='Unit'), [
                 'NativeCallScope scope;',
                 f'auto *self = get<QRhi>(r, r->self, {g.ids["QRhi"]});',

@@ -14,6 +14,7 @@ import callback_adapters
 import video_buffers
 import accessible_facets
 import effect_transport
+import public_parameters
 from adapters import excluded_internal_api, method_policy, transfers_argument, reverse_transfers_result
 
 HERE = Path(__file__).resolve().parent
@@ -77,6 +78,12 @@ def _record(g, types, prefix):
         if t.get('callback_enum'):
             t.pop('cpp', None)
     return g.conversions.record(records, prefix=prefix)
+
+
+def _pointer_conversion(g, function, index, t):
+    from adapters import pointer_contract
+    converted = pointer_contract(function, index, t)
+    return g.conversions.register(converted) if converted is not t else t
 
 
 def _object_leaves(t):
@@ -157,7 +164,7 @@ def prepare(g):
         variant_source = dict(name='QVariant', cpp='QVariant', pointers=0, reference=0, const=False, container=False, enum=False, flags=False, instantiations=[])
         g.callback_variant = g.conversions.register(g.type(variant_source))
         g.callback_variant_list = g.conversions.container(dict(variant_source, name='QList', cpp='QVariantList', container=True, instantiations=[variant_source]), False)
-        g.callback_qml_request = _record(g, [dict(kind='u32', bend='U32', raw='U32', cpp='quint32'), g.callback_variant_list], 'QmlArgs_')
+        g.callback_qml_request = _record(g, [dict(kind='u32', bend='U32', raw='U32', cpp='quint32'), g.callback_variant_list], 'Internal.QmlArgs_')
     used_ids = {}
     def proxy_observable(c):
         return bool(c.get('virtual_destructor') and c.get('derived_destructible', c.get('public_destructor')) and not c.get('final_cpp'))
@@ -226,6 +233,7 @@ def prepare(g):
                         args.append(t)
                     else:
                         args.append(_conversion(g, a['type']))
+                args = [_pointer_conversion(g, f, i, t) for i, t in enumerate(args, 1)]
                 transfer = (f['return']['pointers'] == 1 and not f['return']['const'] and
                             f['return']['name'] in g.ids and (g.classes[f['return']['name']]['qobject'] or proxy_observable(g.classes[f['return']['name']])) and
                             reverse_transfers_result(f))
@@ -241,6 +249,7 @@ def prepare(g):
                 leaves = _object_leaves(candidate) if candidate.get('children') else []
                 retained_container = bool(leaves) and all(g.classes[t['name']]['qobject'] or proxy_observable(g.classes[t['name']]) for t in leaves)
                 ret = _conversion(g, return_source, result=True, transfer=transfer, retained=retained or retained_container)
+                ret = _pointer_conversion(g, f, 0, ret)
                 ret['callback_transfer'] = transfer
                 ret['callback_retained'] = retained
                 ret['callback_retained_container'] = retained_container
@@ -260,7 +269,7 @@ def prepare(g):
                 if method in used_ids and used_ids[method] != key:
                     raise ValueError('Virtual method id hash collision: ' + key)
                 used_ids[method] = key
-                payload = _record(g, args, 'CallbackArgs_')
+                payload = _record(g, args, 'Internal.CallbackArgs_')
                 outputs = [(i, t) for i, (a, t) in enumerate(zip(f['arguments'], args))
                            if (a['type']['reference'] == 1 or t.get('callback_pointer_copy') or t.get('callback_scalar_pointer')) and
                            not a['type']['const'] and not t.get('callback_input_only') and t['kind'] != 'object']
@@ -277,6 +286,8 @@ def prepare(g):
                         raise ValueError('Combined callback ownership/output commit requires measured noexcept assignment')
                 reply_return = g.conversions.owned_objects(ret) if outputs and (transfer or retained) else ret
                 response = _record(g, ([] if ret['kind'] == 'void' else [reply_return]) + [_retained_cleanup(g, t) for i, t in outputs], 'CallbackReply_') if outputs else ret
+                if not outputs and ret.get('nullable_handle') and (transfer or retained):
+                    response = _retained_cleanup(g, ret)
                 public = bend_ident(owner) + '.Virtual.' + ident(f['name']) + '_' + str(method)
                 item = dict(function=f, args=args, result=response, native_result=ret, outputs=outputs,
                             payload=payload, method_id=method, public=public, render_update=render_update,
@@ -375,7 +386,7 @@ def emit(g):
     g.bend.append((HERE / 'templates/handlers.bend').read_text().removeprefix('import Base\n\n'))
     g.callback_operations = {}
     for public, params, result, function, has_self in [
-        ('Handler.answer', [('self', word), ('value', wire)], unit, 'callback_resolve', True),
+        ('Internal.Handler.answer', [('self', word), ('value', wire)], unit, 'callback_resolve', True),
     ]:
         operation = g.next_id
         g.next_id += 1
@@ -390,13 +401,14 @@ def emit(g):
     import signals
     for method in g.callback_methods.values():
         public, ret, payload = method['public'], method['result'], method['payload']
-        scope = ret['bend'] if ret.get('callback_transfer') or ret.get('callback_retained') else None
-        method['handler'] = signals.invoke(g, public, [t['bend'] for t in method['args']], payload, ret, scope)
+        scope = ret['bend'] if not ret.get('nullable_handle') and (ret.get('callback_transfer') or ret.get('callback_retained')) else None
+        trampoline = 'Internal.' + public
+        method['handler'] = signals.invoke(g, trampoline, [t['bend'] for t in method['args']], payload, ret, scope)
         if '.Virtual.' not in public:
             continue
         receiver = dict(kind='object', bend=public.split('.Virtual.')[0], raw='U32')
         g.emit_effect(public + '.handle', [('self', receiver), ('method', dict(word, constant=method['method_id'])),
-                      ('state', effect_transport.handler(method['handler'], public + '.invoke'))],
+                      ('state', effect_transport.handler(method['handler'], trampoline + '.invoke'))],
                       unit, install, has_self=True)
     import callback_functions
     callback_functions.emit(g)
@@ -505,10 +517,11 @@ def emit(g):
                 factory = 'bqt_create_' + str(operation)
                 c['factories'].append((factory, lines))
                 g.cases.append(f'case {operation}: {{\n    return {native_class}::{factory}(r);\n}}')
-                g.emit_effect(bend_ident(name) + suffix, [(f'arg{i}', t) for i, t in enumerate(inputs)], return_type, operation)
+                params = public_parameters.inputs(f, inputs, constructor['parameters'], return_type['bend'])
+                g.emit_effect(bend_ident(name) + suffix, params, return_type, operation)
                 schema_name = constructor.get('schema_names', {}).get(bend_ident(name) + suffix)
                 if schema_name:
-                    c['schema_constructors'].append(dict(name=schema_name, operation=operation, inputs=inputs))
+                    c['schema_constructors'].append(dict(name=schema_name, operation=operation, inputs=params))
                 if not g.classes[name]['qobject']:
                     for carrier in g.selected:
                         if g.classes[carrier].get('shared_target') == name:
@@ -566,7 +579,7 @@ def _emit_shared_factory(g, c, carrier, suffix, function, inputs, expressions, a
     c['factories'].append((factory, lines))
     g.cases.append(f'case {operation}: {{\n    return {proxy}::{factory}(r);\n}}')
     g.emit_effect(carrier + suffix,
-                  [(f'arg{i}', t) for i, t in enumerate(inputs)],
+                  public_parameters.inputs(function, inputs, adapted['parameters'], carrier),
                   dict(kind='value', bend=carrier, raw='U32'), operation)
 
 
@@ -814,7 +827,7 @@ def cpp(g):
                           '        Reply result{this};',
                           '        auto decode = [](BqtRequest *r, const BqtValue &wire, void *destination) {',
                           '            if (!wire_shape(r, wire, 0)) return false;',
-                          f'            auto *source = bendqt::get<::{typ}>(r, wire.word, {g.ids[ret["name"]]}, true, false);',
+                          f'            auto *source = bendqt::get<::{typ}>(r, wire.word, {g.ids[ret["name"]]}, {str(not ret.get("nonnull_handle")).lower()}, false);',
                           '            if (r->error) return false;',
                           '            auto *target = static_cast<Reply *>(destination);',
                           '            if (!source) { target->value = nullptr; return true; }',

@@ -8,12 +8,16 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
 
 # Qt takes ownership of the editor the handler creates and passes it to the
 # caller of createEditor.
-def create_editor(state: Unit, parent: Qt.QWidget, option: Qt.QStyleOptionViewItem, index: Qt.QModelIndex) -> Qt.Action(Qt.QWidget):
-  Qt.QWidget.new()
+def create_editor(state: Unit, parent: Maybe<&2, Qt.QWidget>, option: Qt.QStyleOptionViewItem, index: Qt.QModelIndex) -> Qt.Action(Maybe<&2, Qt.QWidget>):
+  do Qt.Action<Maybe<&2, Qt.QWidget>>:
+    +editor: Qt.QWidget <- Qt.QWidget.new()
+    Qt.QWidget.setObjectName(editor, "Bend editor")
+    return Some{editor}
 
 def create(delegate: Qt.QStyledItemDelegate, option: Qt.QStyleOptionViewItem, index: Qt.QModelIndex) -> Qt.Action(Unit):
-  Qt.QWidget.with(Unit, Qt.QStyledItemDelegate.createEditor(delegate, Qt.QWidget{0}, option, index), editor =>
-    require(U32.is_ne(Qt.QWidget.word(editor), 0), "The editor handler returned null"))
+  Qt.QWidget.with(Unit, Qt.Action.requireSome(Qt.QWidget, Qt.QStyledItemDelegate.createEditor(delegate, None{}, option, index)), editor => do Qt.Action<Unit>:
+    name: String <- Qt.QWidget.objectName(editor)
+    require(String.eq(name, "Bend editor"), "The factory returned a different editor"))
 
 def delegate(+delegate: Qt.QStyledItemDelegate) -> Qt.Action(Unit):
   do Qt.Action<Unit>:

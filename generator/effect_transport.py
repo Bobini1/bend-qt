@@ -132,7 +132,9 @@ def reserve(g, public, params, ret, operation, *, has_self=False):
     except ValueError as error:
         raise ValueError(f'{error}: {public}')
     operation_key = int(operation)
-    contract = found['id'], bool(has_self)
+    pointer_modes = ''.join('?' if t.get('nullable_handle') else '!' if t.get('nonnull_handle') else '-'
+                            for _, t in native).rstrip('-')
+    contract = found['id'], bool(has_self), pointer_modes
     previous = g.raw_effect_operations.setdefault(operation_key, contract)
     if previous != contract:
         raise ValueError(f'Conflicting raw layouts for operation {operation_key}: {public}')
@@ -162,6 +164,8 @@ def arguments(name, t):
     # A constant is fixed by the generated def, not passed by its caller.
     if 'constant' in t: return [str(t['constant'])]
     if t['raw'] == 'Wire': return [f'{t["codec"]}.encode({name})']
+    if handle := t.get('nullable_handle'):
+        return [f'Internal.Pointer.word({handle}, {handle}.word, {name})']
     if t['raw'] == 'U32 & U32': return [f'{t["bend"]}.lo({name})', f'{t["bend"]}.hi({name})']
     if t['bend'] in ('U32', 'String'): return [name]
     if t['bend'] == 'Bool': return [f'bool_word({name})']
@@ -187,12 +191,21 @@ def emit(g, public, params, ret, operation, *, has_self=False, alias=None, doc=N
     if doc:
         g.bend.append(doc)
     g.bend += [f'def {public}({", ".join(public_params)}) -> Action({ret["bend"]}):']
-    if ret['bend'] in ('U32', 'String', 'Unit'):
+    if ret['bend'] == raw_ret and raw_ret in ('U32', 'String', 'Unit'):
         g.bend += ['  ' + call, '']
     else:
-        wrap = ret['codec'] + '.wrap' if raw_ret == 'Wire' else 'bool_wrap' if ret['bend'] == 'Bool' else ret['bend'] + '.wrap'
+        if ret.get('project'):
+            codec = ret['codec']
+            wrapped = f'Result.map(&1, &1, U32 & String, {codec}, {ret["bend"]}, {ret["project"]}, {codec}.wrap(result))'
+        elif raw_ret == 'U32' and (ret.get('nullable_handle') or ret.get('nonnull_handle')):
+            handle = ret.get('nullable_handle') or ret['bend']
+            wrapper = 'result' if ret.get('nullable_handle') else 'requiredResult'
+            wrapped = f'Internal.Pointer.{wrapper}({handle}, word => {handle}{{word}}, result)'
+        else:
+            wrap = ret['codec'] + '.wrap' if raw_ret == 'Wire' else 'bool_wrap' if ret['bend'] == 'Bool' else ret['bend'] + '.wrap'
+            wrapped = f'{wrap}(result)'
         g.bend += [f'  do Action.Raw<{result_type(ret["bend"])}>:',
-                   f'    result: {result_type(raw_ret)} <- {call}', f'    return {wrap}(result)', '']
+                   f'    result: {result_type(raw_ret)} <- {call}', f'    return {wrapped}', '']
 
 
 def effects(g):
@@ -201,10 +214,10 @@ def effects(g):
     if not layouts:
         return '\n'.join(g.effects)
     lines = ['// Includes the return packer, not only the argument count.',
-             'typedef struct { uint32_t operation, layout; bool self; } BqtOperationLayout;',
+             'typedef struct { uint32_t operation, layout; bool self; const char *pointers; } BqtOperationLayout;',
              'static const BqtOperationLayout bqt_operation_layouts[] = {']
-    lines += [f'    {{{operation}, {layout}, {str(self).lower()}}},'
-              for operation, (layout, self) in sorted(operations.items())]
+    lines += [f'    {{{operation}, {layout}, {str(self).lower()}, "{pointers}"}},'
+              for operation, (layout, self, pointers) in sorted(operations.items())]
     lines += ['};', 'static const char *const bqt_argument_layouts[] = { "",']
     lines += ['    "' + ''.join(KINDS[t] for t in row['args']) + '",' for row in layouts]
     lines += ['};', '''
@@ -229,6 +242,12 @@ static bool bqt_validate_layout(const BqtRequest *request, uint32_t layout) {
     if (low == sizeof bqt_operation_layouts / sizeof *bqt_operation_layouts) return false;
     const BqtOperationLayout *row = &bqt_operation_layouts[low];
     if (row->operation != request->operation || row->layout != layout || (!row->self && request->self)) return false;
+    // Every live handle has a nonzero low sixteen-bit registry slot. None
+    // is precisely zero; a nonzero slot-zero token is never a live handle.
+    for (size_t i = 0; row->pointers[i]; ++i) {
+        const uint32_t id = request->arguments[i].word;
+        if (row->pointers[i] != '-' && !(id & 65535u) && (id || row->pointers[i] == '!')) return false;
+    }
     const char *kinds = bqt_argument_layouts[layout];
     for (size_t i = 0; kinds[i]; ++i) {
         const BqtValue *value = &request->arguments[i];

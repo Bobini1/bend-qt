@@ -14,7 +14,7 @@ def copied(+state: Qt.QSGMaterialShader.RenderState) -> Qt.Action(Qt.CallbackRep
 
 # A copy of the renderer state still refers to the renderer: it ends with
 # the call that delivered it.
-def update_uniforms(unit: Unit, state: Qt.QSGMaterialShader.RenderState, material: Qt.QSGMaterial, previous: Qt.QSGMaterial) -> Qt.Action(Qt.CallbackReply_Bool_QSGMaterialShader_RenderState):
+def update_uniforms(unit: Unit, state: Qt.QSGMaterialShader.RenderState, material: Qt.QSGMaterial, previous: Maybe<&2, Qt.QSGMaterial>) -> Qt.Action(Qt.CallbackReply_Bool_QSGMaterialShader_RenderState):
   copied(state)
 
 def expired(result: Result<&1, &1, U32 & String, Qt.F64>) -> Qt.Action(Unit):

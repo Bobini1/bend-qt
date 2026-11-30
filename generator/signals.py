@@ -52,8 +52,10 @@ def normalized(cpp):
     return re.sub(r'\s*([*&,<>])\s*', r'\1', cpp.strip())
 
 
-def argument(g, a):
+def argument(g, f, index):
     """The runtime descriptor name and Bend conversion of one signal argument."""
+    from adapters import nonnull_handle, pointer_contract
+    a = f['arguments'][index]
     if a.get('removed') or a.get('array'):
         raise ValueError('Signal array or removed argument needs an explicit converter')
     source = a['type']
@@ -72,6 +74,7 @@ def argument(g, a):
             const = 'const ' if source['const'] else ''
             t = dict(kind='object', name=source['name'], bend=ident(source['name']), raw='U32',
                      cpp=const + source['name'] + ' *', pointer=True, native_const=bool(source['const']))
+        t = nonnull_handle(t) if source['reference'] else pointer_contract(f, index + 1, t)
         g.conversions.register(t)
         name = normalized(native_type(t))
         return (name.removesuffix('*') + '&' if source['reference'] else name), t
@@ -94,7 +97,7 @@ def describe(g, f):
     if f['declaring_class'] == 'QObject' and f['name'] == 'destroyed':
         g.types['ObjectIdentity'] = 'scalar'
         return dict(args=[(IDENTITY, dict(kind='identity', bend='ObjectIdentity', raw='U32'))])
-    return dict(args=[argument(g, a) for a in f['arguments']])
+    return dict(args=[argument(g, f, i) for i in range(len(f['arguments']))])
 
 
 def descriptor(g, m, doc):
@@ -153,19 +156,19 @@ def invoke(g, public, arguments, payload, result, scope=None):
         body = call
     else:
         scope = scope or result['codec']
-        body = f'{scope}.with(Unit, {call}, value => Handler.answer(call, {result["codec"]}.encode(value)))'
+        body = f'{scope}.with(Unit, {call}, value => Internal.Handler.answer(call, {result["codec"]}.encode(value)))'
     g.bend += [
         f'def {public}.apply(~S: Data, ~f: {function}, state: S, call: U32, arguments: Maybe<&2, {payload["bend"]}>) -> Action(Unit):',
         '  match arguments:',
-        '    case None{}: Handler.malformed(Unit)',
+        '    case None{}: Internal.Handler.malformed(Unit)',
         f'    case Some{{{payload["bend"]}{{{fields}}}}}: {body}', '',
-        f'def {public}.run(~S: Data, ~f: {function}, state: S, request: Maybe<&2, HandlerRequest>) -> Action(Unit):',
+        f'def {public}.run(~S: Data, ~f: {function}, state: S, request: Maybe<&2, Internal.HandlerRequest>) -> Action(Unit):',
         '  match request:',
-        '    case None{}: Handler.malformed(Unit)',
-        f'    case Some{{HandlerRequest{{call, arguments}}}}: {public}.apply(~S, ~f, state, call, {payload["codec"]}.decode(arguments))', '',
+        '    case None{}: Internal.Handler.malformed(Unit)',
+        f'    case Some{{Internal.HandlerRequest{{call, arguments}}}}: {public}.apply(~S, ~f, state, call, {payload["codec"]}.decode(arguments))', '',
         f'def {public}.invoke(~S: Data, ~f: {function}, pair: S & Wire) -> Action(Unit):',
         '  match pair:',
-        f'    case (state, wire): {public}.run(~S, ~f, state, HandlerRequest.decode(wire))', '']
+        f'    case (state, wire): {public}.run(~S, ~f, state, Internal.HandlerRequest.decode(wire))', '']
     return function
 
 
@@ -178,15 +181,15 @@ def invoke_value(g, public, value, decode):
     g.bend += [
         f'def {public}.apply(~S: Data, ~f: {function}, state: S, arguments: Maybe<&2, {value}>) -> Action(Unit):',
         '  match arguments:',
-        '    case None{}: Handler.malformed(Unit)',
+        '    case None{}: Internal.Handler.malformed(Unit)',
         '    case Some{value}: f(state, value)', '',
-        f'def {public}.run(~S: Data, ~f: {function}, state: S, request: Maybe<&2, HandlerRequest>) -> Action(Unit):',
+        f'def {public}.run(~S: Data, ~f: {function}, state: S, request: Maybe<&2, Internal.HandlerRequest>) -> Action(Unit):',
         '  match request:',
-        '    case None{}: Handler.malformed(Unit)',
-        f'    case Some{{HandlerRequest{{call, arguments}}}}: {public}.apply(~S, ~f, state, {decode}(arguments))', '',
+        '    case None{}: Internal.Handler.malformed(Unit)',
+        f'    case Some{{Internal.HandlerRequest{{call, arguments}}}}: {public}.apply(~S, ~f, state, {decode}(arguments))', '',
         f'def {public}.invoke(~S: Data, ~f: {function}, pair: S & Wire) -> Action(Unit):',
         '  match pair:',
-        f'    case (state, wire): {public}.run(~S, ~f, state, HandlerRequest.decode(wire))', '']
+        f'    case (state, wire): {public}.run(~S, ~f, state, Internal.HandlerRequest.decode(wire))', '']
     return function
 
 

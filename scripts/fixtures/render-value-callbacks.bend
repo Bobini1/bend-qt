@@ -7,14 +7,20 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
     case False{}: Qt.Action.fail(Unit, 1, message)
 
 # Qt keeps the pointer it gets from these handlers: each value is copied.
-def clip(state: Unit) -> Qt.Action(Qt.QRegion):
-  Qt.QRegion.new()
+def clip(state: Unit) -> Qt.Action(Maybe<&2, Qt.QRegion>):
+  do Qt.Action<Maybe<&2, Qt.QRegion>>:
+    value: Qt.QRegion <- Qt.QRegion.new()
+    return Some{value}
 
-def projection(state: Unit) -> Qt.Action(Qt.QMatrix4x4):
-  Qt.QMatrix4x4.new()
+def projection(state: Unit) -> Qt.Action(Maybe<&2, Qt.QMatrix4x4>):
+  do Qt.Action<Maybe<&2, Qt.QMatrix4x4>>:
+    value: Qt.QMatrix4x4 <- Qt.QMatrix4x4.new()
+    return Some{value}
 
-def material_type(state: Unit) -> Qt.Action(Qt.QSGMaterialType):
-  Qt.QSGMaterialType.identifier("bend.test.material")
+def material_type(state: Unit) -> Qt.Action(Maybe<&2, Qt.QSGMaterialType>):
+  do Qt.Action<Maybe<&2, Qt.QSGMaterialType>>:
+    value: Qt.QSGMaterialType <- Qt.QSGMaterialType.identifier("bend.test.material")
+    return Some{value}
 
 # A private pure virtual of QSGTextNode.
 def text_layout(marker: Qt.QObject, position: Qt.QPointF, layout: Qt.QTextLayout, start: Qt.Int32, length: Qt.Int32, selection_start: Qt.Int32, selection_count: Qt.Int32) -> Qt.Action(Unit):

@@ -73,7 +73,7 @@ def rejected() -> Qt.Action(Unit):
     null: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QThread.setEventDispatcher(thread, Qt.QAbstractEventDispatcher{0}))
     expected(Unit, null, 22)
     +parent: Qt.QObject <- Qt.QObject.new()
-    +child: Qt.QAbstractEventDispatcher <- Qt.QAbstractEventDispatcher.newOverride__QObject(parent)
+    +child: Qt.QAbstractEventDispatcher <- Qt.QAbstractEventDispatcher.newOverride__QObject(Some{parent})
     parented: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QThread.setEventDispatcher(thread, child))
     expected(Unit, parented, 22)
 

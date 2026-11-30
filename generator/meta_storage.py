@@ -57,7 +57,7 @@ def handle():
 
 def adapt(g, f):
     if handles(f) and f['return']['name'] == 'void' and f['return']['pointers']:
-        return handle()
+        return dict(handle(), nullable=True)
     return None
 
 
@@ -69,7 +69,7 @@ def parameters(g, f):
         t = a['type']
         out = t['name'] == 'int' and t['pointers'] == 1 and not t['const']
         if t['name'] == 'void' and t['pointers'] == 1:
-            converted = handle()
+            converted = dict(handle(), nullable=a['name'] == 'copy' or f['declaring_class'] == 'QJSPrimitiveValue')
         else:
             converted = g.type(dict(t, pointers=0, cpp='int') if out else t)
         item = dict(type=converted, source=i, input=None if out else len(args), output=out, mutable=False)
@@ -240,6 +240,8 @@ def emit(g):
         if result != 'Bool':
             lines += ['r->result.owned_handle = r->result.word;']
         if method in ('fromVariant', 'toVariant'):
+            if method == 'fromVariant':
+                lines += ['if (!r->error && !r->result.word) return fail(r, ENOTSUP, "The variant value cannot be copied into native storage");']
             lines += ['if (!preserve_variant_origin(r, r->result.word, r->arguments[0].word)) return true;']
         lines += ['return true;']
         g.cases.append(f'case {op}: {{\n' + '\n'.join('    ' + line for line in lines) + '\n}')

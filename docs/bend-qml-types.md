@@ -101,9 +101,14 @@ argument of the property's type. `withoutNotify(property)` omits the signal.
 QML's default property. The workspace's [property coverage table](../docs/property-system.md)
 maps every Qt property attribute to its API and native fixture.
 
-QObject property references are borrowed and guarded; parent or scope ownership
-must keep them alive. Destroyed pointer targets read as null. Containers with
-destroyed references fail with ESTALE. Qt value arguments remain owning copies.
+QObject property references are borrowed and guarded. Parent or scope ownership
+must keep them alive. For a property that can start empty or lose its target,
+use `QPushButton.nullableArg()` for a native class, or
+`ObjectType.nullableArg(~Card())` for a Bend-declared class. A forward declaration
+can use `ObjectType.nullableReference("Card")`. These descriptors read a null
+pointer as `None{}`. Required descriptors such as `ObjectType.arg(~Card())` fail
+on a null read. Containers with destroyed references fail with ESTALE. Qt value
+arguments remain owning copies.
 
 `list(~element)` declares a native `QList` property, as a C++ `QList`
 property would. QML reads it as a JavaScript array and can use it directly as

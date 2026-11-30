@@ -1289,6 +1289,12 @@ template<class T> static T *__attribute__((noinline)) get(BqtRequest *r, uint32_
 {
     if (!id && nullable)
         return nullptr;
+    // Slot zero is never allocated. Bend encodes a present zero handle
+    // with this slot so nullable wire payloads cannot turn it into absence.
+    if (id && !(id & UINT16_MAX)) {
+        fail(r, EINVAL, "A present Qt pointer requires a nonzero handle");
+        return nullptr;
+    }
     auto *e = entry(id);
     if (!e) {
         fail(r, ESTALE, "Invalid or destroyed Qt object handle");

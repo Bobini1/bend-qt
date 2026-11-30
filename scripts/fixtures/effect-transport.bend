@@ -25,6 +25,11 @@ def wide_ok(value: Qt.UInt64) -> Bool:
   match value:
     case Qt.UInt64{lo, hi}: U32.is_eq(lo, 4294967295) && U32.is_eq(hi, 123)
 
+def optional_word(value: Maybe<&2, Qt.ProbeHandle>) -> U32:
+  match value:
+    case None{}: 0
+    case Some{Qt.ProbeHandle{n}}: n
+
 def malformed() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     before: U32 <- Qt.Probe.calls()
@@ -40,6 +45,10 @@ def malformed() -> Qt.Action(Unit):
     invalid(Unit, unknown)
     excessive: Result<&1, &1, U32 & String, Qt.Wire> <- Qt.Action.attempt(Qt.Wire, Qt.Probe.wire(deep(130n)))
     invalid(Qt.Wire, excessive)
+    present_null: Result<&1, &1, U32 & String, Maybe<&2, Qt.ProbeHandle>> <- Qt.Action.attempt(Maybe<&2, Qt.ProbeHandle>, Qt.Probe.optional(Some{Qt.ProbeHandle{0}}))
+    invalid(Maybe<&2, Qt.ProbeHandle>, present_null)
+    required_null: Result<&1, &1, U32 & String, Qt.ProbeHandle> <- Qt.Action.attempt(Qt.ProbeHandle, Qt.Probe.required(Qt.ProbeHandle{0}))
+    invalid(Qt.ProbeHandle, required_null)
     after: U32 <- Qt.Probe.calls()
     require(U32.is_eq(before, after))
 
@@ -80,6 +89,9 @@ def demo() -> Qt.Action(Unit):
     receiver: U32 <- Qt.Probe.receiver(91)
     require(U32.is_eq(receiver, 91))
     Qt.Probe.unit()
+    absent: Maybe<&2, Qt.ProbeHandle> <- Qt.Probe.optional(None{})
+    present: Maybe<&2, Qt.ProbeHandle> <- Qt.Probe.optional(Some{Qt.ProbeHandle{42}})
+    require(U32.is_eq(optional_word(absent), 0) && U32.is_eq(optional_word(present), 42))
     handlers()
     malformed()
     Qt.Action.lift(Unit, IO.print("QT612_EFFECT_TRANSPORT_OK alias=1 shapes=1 handlers=1 rejected_before_native=1"))

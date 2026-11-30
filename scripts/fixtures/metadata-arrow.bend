@@ -14,12 +14,12 @@ def named(value: Maybe<&2, String>) -> Qt.Action(Unit):
 def objects() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +source: Qt.QPushButton <- Qt.QPushButton.new()
-    +meta: Qt.QMetaObject <- Qt.QPushButton.metaObject(source)
+    +meta: Qt.QMetaObject <- Qt.Action.requireSome(Qt.QMetaObject, Qt.QPushButton.metaObject(source))
     +data: Qt.QMetaObject.Data <- Qt.QMetaObject.Fields.d(meta)
     +super: Qt.QMetaObject.SuperData <- Qt.QMetaObject.Data.Fields.superdata(data)
-    +arrow: Qt.QMetaObject <- Qt.QMetaObject.SuperData.get(super)
-    +direct: Qt.QMetaObject <- Qt.QMetaObject.SuperData.Fields.direct(super)
-    +base: Qt.QMetaObject <- Qt.QMetaObject.superClass(meta)
+    +arrow: Qt.QMetaObject <- Qt.Action.requireSome(Qt.QMetaObject, Qt.QMetaObject.SuperData.get(super))
+    +direct: Qt.QMetaObject <- Qt.Action.requireSome(Qt.QMetaObject, Qt.QMetaObject.SuperData.Fields.direct(super))
+    +base: Qt.QMetaObject <- Qt.Action.requireSome(Qt.QMetaObject, Qt.QMetaObject.superClass(meta))
     name: Maybe<&2, String> <- Qt.QMetaObject.className(arrow)
     named(name)
     name: Maybe<&2, String> <- Qt.QMetaObject.className(direct)

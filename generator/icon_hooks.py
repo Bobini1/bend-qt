@@ -29,7 +29,7 @@ def prepare_methods(g, f):
         typed['return'] = source
         method_id = signature_id('QIconEngine', typed)
         methods.append(dict(function=typed, args=[arg], result=ret, native_result=ret, outputs=[],
-                            payload=_record(g, [arg], 'CallbackArgs_'), method_id=method_id,
+                            payload=_record(g, [arg], 'Internal.CallbackArgs_'), method_id=method_id,
                             public='QIconEngine.Virtual.virtual_hook' + suffix + '_' + str(method_id),
                             icon_hook=hook, icon_suffix=suffix, native_signature=f['minimal_signature'],
                             render_update=False, render_scope=False))

@@ -1,5 +1,6 @@
 """Caller-owned QFormLayout row items, including copied aggregate lifetimes."""
 from pathlib import Path
+import adapters
 
 TYPE = 'QFormLayout::TakeRowResult'
 
@@ -70,7 +71,8 @@ def emit(g):
 }}''')
         g.emit_effect('QFormLayout.TakeRowResult.take' + suffix,
             [('self', dict(bend='QFormLayout.TakeRowResult', raw='U32'))],
-            dict(kind='object', name='QLayoutItem', bend='QLayoutItem', raw='U32'), operation, has_self=True)
+            adapters.nullable_handle(dict(kind='object', name='QLayoutItem', bend='QLayoutItem', raw='U32')),
+            operation, has_self=True)
 
 
 def declarations(g):

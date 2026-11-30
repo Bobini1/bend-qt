@@ -54,10 +54,10 @@ def buffer(+root: Qt.QRhi, +value: Qt.QRhiBuffer) -> Qt.Action(Unit):
     ready: Bool <- Qt.QRhiBuffer.create(value)
     require(ready, "Null RHI buffer creation failed")
     Qt.QRhi.release(root)
-    Qt.QRhiResourceUpdateBatch.with(Unit, Qt.QRhi.nextResourceUpdateBatch(root), updates => batch(root, value, updates))
+    Qt.QRhiResourceUpdateBatch.with(Unit, Qt.Action.requireSome(Qt.QRhiResourceUpdateBatch, Qt.QRhi.nextResourceUpdateBatch(root)), updates => batch(root, value, updates))
 
 def root(+root: Qt.QRhi) -> Qt.Action(Unit):
-  Qt.QRhiBuffer.with(Unit, Qt.QRhi.newBuffer(root, Qt.QRhiBuffer.Type.Static(), Qt.QRhiBuffer.UsageFlag.UniformBuffer(), 4), value => buffer(root, value))
+  Qt.QRhiBuffer.with(Unit, Qt.Action.requireSome(Qt.QRhiBuffer, Qt.QRhi.newBuffer(root, Qt.QRhiBuffer.Type.Static(), Qt.QRhiBuffer.UsageFlag.UniformBuffer(), 4)), value => buffer(root, value))
 
 def native_delete(+root: Qt.QRhi, +buffer: Qt.QRhiBuffer) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -66,7 +66,7 @@ def native_delete(+root: Qt.QRhi, +buffer: Qt.QRhiBuffer) -> Qt.Action(Unit):
     rejected(U32, 116, stale)
 
 def externally_deleted(+root: Qt.QRhi) -> Qt.Action(Unit):
-  Qt.QRhiBuffer.with(Unit, Qt.QRhi.newBuffer(root, Qt.QRhiBuffer.Type.Static(), Qt.QRhiBuffer.UsageFlag.UniformBuffer(), 4), value => native_delete(root, value))
+  Qt.QRhiBuffer.with(Unit, Qt.Action.requireSome(Qt.QRhiBuffer, Qt.QRhi.newBuffer(root, Qt.QRhiBuffer.Type.Static(), Qt.QRhiBuffer.UsageFlag.UniformBuffer(), 4)), value => native_delete(root, value))
 
 def unread(probe: Qt.QObject, value: Qt.QRhiReadbackResult) -> Qt.Action(Unit):
   Qt.QObject.setObjectName(probe, "read")
@@ -80,10 +80,10 @@ def pending(buffer: Qt.QRhiBuffer, +batch: Qt.QRhiResourceUpdateBatch, +probe: Q
     require(String.eq(name, ""), "A released batch ran its readback handler")
 
 def cancel_buffer(root: Qt.QRhi, buffer: Qt.QRhiBuffer) -> Qt.Action(Unit):
-  Qt.QRhiResourceUpdateBatch.with(Unit, Qt.QRhi.nextResourceUpdateBatch(root), batch => Qt.QObject.with(Unit, Qt.QObject.new(), probe => pending(buffer, batch, probe)))
+  Qt.QRhiResourceUpdateBatch.with(Unit, Qt.Action.requireSome(Qt.QRhiResourceUpdateBatch, Qt.QRhi.nextResourceUpdateBatch(root)), batch => Qt.QObject.with(Unit, Qt.QObject.new(), probe => pending(buffer, batch, probe)))
 
 def cancel_root(+root: Qt.QRhi) -> Qt.Action(Unit):
-  Qt.QRhiBuffer.with(Unit, Qt.QRhi.newBuffer(root, Qt.QRhiBuffer.Type.Static(), Qt.QRhiBuffer.UsageFlag.UniformBuffer(), 4), value => cancel_buffer(root, value))
+  Qt.QRhiBuffer.with(Unit, Qt.Action.requireSome(Qt.QRhiBuffer, Qt.QRhi.newBuffer(root, Qt.QRhiBuffer.Type.Static(), Qt.QRhiBuffer.UsageFlag.UniformBuffer(), 4)), value => cancel_buffer(root, value))
 
 def fail_in_pass(command: Qt.QRhiCommandBuffer) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -111,7 +111,7 @@ def binding_buffer(+buffer: Qt.QRhiBuffer) -> Qt.Action(Unit):
   Qt.QRhiShaderResourceBinding.with(Unit, Qt.QRhiShaderResourceBinding.uniformBuffer__Int32_QRhiShaderResourceBinding_StageFlag_QRhiBuffer(Qt.Int32{0}, Qt.QRhiShaderResourceBinding.StageFlag.VertexStage(), buffer), binding => binding_copy(buffer, binding))
 
 def binding_root(root: Qt.QRhi) -> Qt.Action(Unit):
-  Qt.QRhiBuffer.with(Unit, Qt.QRhi.newBuffer(root, Qt.QRhiBuffer.Type.Static(), Qt.QRhiBuffer.UsageFlag.UniformBuffer(), 4), value => binding_buffer(value))
+  Qt.QRhiBuffer.with(Unit, Qt.Action.requireSome(Qt.QRhiBuffer, Qt.QRhi.newBuffer(root, Qt.QRhiBuffer.Type.Static(), Qt.QRhiBuffer.UsageFlag.UniformBuffer(), 4)), value => binding_buffer(value))
 
 def cross_bind(binding: Qt.QRhiShaderResourceBinding, bindings: Qt.QRhiShaderResourceBindings) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -119,7 +119,7 @@ def cross_bind(binding: Qt.QRhiShaderResourceBinding, bindings: Qt.QRhiShaderRes
     rejected(Unit, 18, failure)
 
 def cross_root(binding: Qt.QRhiShaderResourceBinding, root: Qt.QRhi) -> Qt.Action(Unit):
-  Qt.QRhiShaderResourceBindings.with(Unit, Qt.QRhi.newShaderResourceBindings(root), bindings => cross_bind(binding, bindings))
+  Qt.QRhiShaderResourceBindings.with(Unit, Qt.Action.requireSome(Qt.QRhiShaderResourceBindings, Qt.QRhi.newShaderResourceBindings(root)), bindings => cross_bind(binding, bindings))
 
 def cross_descriptor(binding: Qt.QRhiShaderResourceBinding) -> Qt.Action(Unit):
   Qt.QRhi.with(Unit, Qt.QRhi.newNull(), root => cross_root(binding, root))
@@ -128,7 +128,7 @@ def cross_buffer(buffer: Qt.QRhiBuffer) -> Qt.Action(Unit):
   Qt.QRhiShaderResourceBinding.with(Unit, Qt.QRhiShaderResourceBinding.uniformBuffer__Int32_QRhiShaderResourceBinding_StageFlag_QRhiBuffer(Qt.Int32{0}, Qt.QRhiShaderResourceBinding.StageFlag.VertexStage(), buffer), cross_descriptor)
 
 def cross_source(root: Qt.QRhi) -> Qt.Action(Unit):
-  Qt.QRhiBuffer.with(Unit, Qt.QRhi.newBuffer(root, Qt.QRhiBuffer.Type.Static(), Qt.QRhiBuffer.UsageFlag.UniformBuffer(), 4), cross_buffer)
+  Qt.QRhiBuffer.with(Unit, Qt.Action.requireSome(Qt.QRhiBuffer, Qt.QRhi.newBuffer(root, Qt.QRhiBuffer.Type.Static(), Qt.QRhiBuffer.UsageFlag.UniformBuffer(), 4)), cross_buffer)
 
 def expired_descriptor(root: Qt.QRhi, +descriptor: Qt.QRhiShaderResourceBinding) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -142,7 +142,7 @@ def expire_buffer(root: Qt.QRhi, buffer: Qt.QRhiBuffer) -> Qt.Action(Unit):
     Qt.QRhiShaderResourceBinding.uniformBuffer__Int32_QRhiShaderResourceBinding_StageFlag_QRhiBuffer(Qt.Int32{0}, Qt.QRhiShaderResourceBinding.StageFlag.VertexStage(), buffer), descriptor => expired_descriptor(root, descriptor))
 
 def expire_root(+root: Qt.QRhi) -> Qt.Action(Unit):
-  Qt.QRhiBuffer.with(Unit, Qt.QRhi.newBuffer(root, Qt.QRhiBuffer.Type.Static(), Qt.QRhiBuffer.UsageFlag.UniformBuffer(), 4), buffer => expire_buffer(root, buffer))
+  Qt.QRhiBuffer.with(Unit, Qt.Action.requireSome(Qt.QRhiBuffer, Qt.QRhi.newBuffer(root, Qt.QRhiBuffer.Type.Static(), Qt.QRhiBuffer.UsageFlag.UniformBuffer(), 4)), buffer => expire_buffer(root, buffer))
 
 def typed_null(+parameters: Qt.QRhiNullInitParams) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -179,7 +179,7 @@ def gles_live(+surface: Qt.QOffscreenSurface, +parameters: Qt.QRhiGles2InitParam
 
 def gles_params(+surface: Qt.QOffscreenSurface, +parameters: Qt.QRhiGles2InitParams) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QRhiGles2InitParams.Fields.set_fallbackSurface(parameters, Qt.QOffscreenSurface.as_QSurface(surface))
+    Qt.QRhiGles2InitParams.Fields.set_fallbackSurface(parameters, Some{Qt.QOffscreenSurface.as_QSurface(surface)})
     possible: Bool <- Qt.QRhi.probeWithGles2(parameters)
     require(possible, "Typed OpenGL initialization probe failed")
     Qt.QRhi.with(Unit, Qt.QRhi.createWithGles2(parameters, Qt.QRhi.Flag{0}), root => gles_live(surface, parameters, root))
@@ -221,7 +221,7 @@ def frame_first(+root: Qt.QRhi, +first: Qt.QRhiSwapChain) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     ready: Bool <- Qt.QRhiSwapChain.createOrResize(first)
     require(ready, "Null swapchain creation failed")
-    Qt.QRhiSwapChain.with(Unit, Qt.QRhi.newSwapChain(root), second => frame_second(root, first, second))
+    Qt.QRhiSwapChain.with(Unit, Qt.Action.requireSome(Qt.QRhiSwapChain, Qt.QRhi.newSwapChain(root)), second => frame_second(root, first, second))
 
 def frame_contract(+root: Qt.QRhi) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -233,12 +233,12 @@ def frame_contract(+root: Qt.QRhi) -> Qt.Action(Unit):
     rejected(Unit, 12, failed)
     active: Bool <- Qt.QRhi.isRecordingFrame(root)
     require(Bool.not(active), "Native exception left a native frame active")
-    Qt.QRhiSwapChain.with(Unit, Qt.QRhi.newSwapChain(root), first => frame_first(root, first))
+    Qt.QRhiSwapChain.with(Unit, Qt.Action.requireSome(Qt.QRhiSwapChain, Qt.QRhi.newSwapChain(root)), first => frame_first(root, first))
 
 def submit_parameters(+root: Qt.QRhi, +parameters: Qt.QRhiNativeHandles) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QRhi.setQueueSubmitParams(root, parameters)
-    Qt.QRhi.setQueueSubmitParams(root, Qt.QRhiNativeHandles{0})
+    Qt.QRhi.setQueueSubmitParams(root, Some{parameters})
+    Qt.QRhi.setQueueSubmitParams(root, None{})
     active: Bool <- Qt.QRhi.isRecordingFrame(root)
     require(Bool.not(active), "Native queue-submit parameters changed frame state")
 
@@ -259,7 +259,7 @@ def checks() -> Qt.Action(Unit):
     Qt.QRhiNullInitParams.with(Unit, Qt.QRhiNullInitParams.new(), parameters => typed_null(parameters))
     Qt.QRhi.with(Unit, Qt.QRhi.newNull(), root => cleanup_signal(root))
     texture_arrays()
-    Qt.QOffscreenSurface.with(Unit, Qt.QRhiGles2InitParams.newFallbackSurface(), gles_surface)
+    Qt.QOffscreenSurface.with(Unit, Qt.Action.requireSome(Qt.QOffscreenSurface, Qt.QRhiGles2InitParams.newFallbackSurface()), gles_surface)
     Qt.QRhi.with(Unit, Qt.QRhi.newNull(), root => frame_contract(root))
     Qt.QRhi.with(Unit, Qt.QRhi.newNull(), root => queue_submit_parameters(root))
     objects: U32 <- Qt.Runtime.liveObjects()

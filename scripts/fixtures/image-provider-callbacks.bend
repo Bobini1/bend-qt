@@ -6,19 +6,22 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
     case True{}: Qt.Action.pure(Unit, Unit{})
     case False{}: Qt.Action.fail(Unit, 1, message)
 
-def output_size(requested: Qt.QSize, present: Bool) -> Qt.Action(Qt.QSize):
+def output_size(requested: Qt.QSize, present: Bool) -> Qt.Action(Maybe<&2, Qt.QSize>):
   match present:
-    case True{}: Qt.QSize.new__QSize(requested)
-    case False{}: Qt.Action.pure(Qt.QSize, Qt.QSize{0})
+    case True{}:
+      do Qt.Action<Maybe<&2, Qt.QSize>>:
+        size: Qt.QSize <- Qt.QSize.new__QSize(requested)
+        return Some{size}
+    case False{}: Qt.Action.pure(Maybe<&2, Qt.QSize>, None{})
 
-def image_reply(id: String, size: Qt.QSize, +requested: Qt.QSize) -> Qt.Action(Qt.CallbackReply_QImage_QSize):
-  do Qt.Action<Qt.CallbackReply_QImage_QSize>:
+def image_reply(id: String, size: Maybe<&2, Qt.QSize>, +requested: Qt.QSize) -> Qt.Action(Qt.CallbackReply_QImage_Nullable_QSize):
+  do Qt.Action<Qt.CallbackReply_QImage_Nullable_QSize>:
     image: Qt.QImage <- Qt.QImage.new__QSize_QImage_Format(requested, Qt.QImage.Format.Format_ARGB32())
-    output: Qt.QSize <- output_size(requested, U32.is_ne(Qt.QSize.word(size), 0) || String.eq(id, "null-invalid"))
-    return Qt.CallbackReply_QImage_QSize{image, output}
+    output: Maybe<&2, Qt.QSize> <- output_size(requested, Maybe.is_some(&2, Qt.QSize, size) || String.eq(id, "null-invalid"))
+    return Qt.CallbackReply_QImage_Nullable_QSize{image, output}
 
 # A null size pointer needs a null size reply; "null-invalid" breaks that rule.
-def requested_image(state: Unit, id: String, size: Qt.QSize, requested: Qt.QSize) -> Qt.Action(Qt.CallbackReply_QImage_QSize):
+def requested_image(state: Unit, id: String, size: Maybe<&2, Qt.QSize>, requested: Qt.QSize) -> Qt.Action(Qt.CallbackReply_QImage_Nullable_QSize):
   image_reply(id, size, requested)
 
 def rejected(result: Result<&1, &1, U32 & String, U32>) -> Qt.Action(Unit):

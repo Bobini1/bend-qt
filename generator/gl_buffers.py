@@ -195,6 +195,8 @@ def policies(function):
             result[index]['pixel_buffer'] = 'pack'
     if name in ('glClearBufferData', 'glClearBufferSubData', 'glClearNamedBufferData', 'glClearNamedBufferSubData',
                 'glClearTexImage', 'glClearTexSubImage'):
+        # OpenGL 4.6 §§6.2.1 and 8.21 define a null clear value as a zero fill.
+        # PySide 6.12's void* converter accepts shiboken6.VoidPtr(None).
         index = len(arguments) - 1
         result[index] = {'bytes': True, 'pixel_layout': True, 'unit_pixel': True, 'nullable': True,
                          'format_source': index - 2, 'pixel_type_source': index - 1}
@@ -270,6 +272,8 @@ def policies(function):
         'glConvolutionFilter2D': (2, 3, None, 4, 5, 6),
     }
     if name in pixels:
+        # OpenGL 4.6 §8.5 permits null data for TexImage storage allocation.
+        # A bound unpack buffer uses the separate GLBufferOffset overload.
         width, height, depth, format, typ, data = pixels[name]
         policy = {'bytes': True, 'pixel_layout': True, 'pixel_buffer': 'pack' if name == 'glReadPixels' else 'unpack',
                   'width_source': width, 'format_source': format, 'pixel_type_source': typ,

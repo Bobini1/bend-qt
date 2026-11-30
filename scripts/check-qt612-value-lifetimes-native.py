@@ -62,6 +62,8 @@ def inject(generator):
          }}'''),
         ('failNextGuardAssignment', [], unit, 'test_fail_value_assignment = true;'),
         ('failNextOwnedFinalization', [], unit, 'test_fail_owned_finalization = true;'),
+        ('failNextRelease', [('value', handle('QCborValue'))], unit,
+         'test_failed_release = r->arguments[0].word;'),
         ('failQObjectRegistration', [('stage', dict(kind='u32', bend='U32', raw='U32')), ('derived', boolean)], handle('QObject'),
          f'''if (r->arguments[0].word < 1 || r->arguments[0].word > 3) return fail(r, EINVAL, "Unknown registration fault stage");
 test_registration_deleted = 0;
@@ -240,6 +242,14 @@ def main():
         aliases = ''.join(f'using {name} = {target};\n' for name, target in api['typedefs'].items() if name in generator.ids) + representations.aliases(generator)
         prefix, suffix = callbacks.qml_sources(generator, args.qt_root, args.work)
         runtime = (ROOT / 'generator/templates/runtime.cpp').read_text()
+        release = 'static bool release_object(BqtRequest *r)\n{'
+        if runtime.count(release) != 1:
+            raise RuntimeError('The native scoped release injection site changed')
+        runtime = runtime.replace(release, 'static uint32_t test_failed_release;\n' + release + '''
+    if (test_failed_release && r->self == test_failed_release) {
+        test_failed_release = 0;
+        return fail(r, EIO, "Injected Qt output release failure");
+    }''', 1)
         # Inject after registration, before the first ownership hook. The
         # outermost hook changes when another origin policy is composed.
         # Scope the injection to own() and its finalization rollback block.

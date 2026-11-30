@@ -7,8 +7,8 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
     case False{}: Qt.Action.fail(Unit, 1, message)
 
 # The window would retain the object that already retains the window.
-def focus(value: Qt.QObject) -> Qt.Action(Qt.QObject):
-  Qt.Action.pure(Qt.QObject, value)
+def focus(value: Qt.QObject) -> Qt.Action(Maybe<&2, Qt.QObject>):
+  Qt.Action.pure(Maybe<&2, Qt.QObject>, Some{value})
 
 def rejected(result: Result<&1, &1, U32 & String, Qt.QObject>) -> Qt.Action(Unit):
   match result:
@@ -19,7 +19,7 @@ def window_demo(+window: Qt.QWindow, +value: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QWindow.Virtual.focusObject.handle(~Qt.QObject, ~focus, window, value)
     Qt.CallbackProbe.prepareCycle(window, value)
-    result: Result<&1, &1, U32 & String, Qt.QObject> <- Qt.Action.attempt(Qt.QObject, Qt.QWindow.focusObject(window))
+    result: Result<&1, &1, U32 & String, Qt.QObject> <- Qt.Action.attempt(Qt.QObject, Qt.Action.requireSome(Qt.QObject, Qt.QWindow.focusObject(window)))
     rejected(result)
 
 def value_demo(+value: Qt.QObject) -> Qt.Action(Unit):

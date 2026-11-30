@@ -19,7 +19,7 @@ def register(+meta: Qt.QMetaObject) -> Qt.Action(Unit):
     require(Bool.not(U32.is_eq(Qt.Int32.word(identifier), 4294967295)), "Native metaobject registration failed")
 
 def dialog(value: Qt.QFileDialog) -> Qt.Action(Unit):
-  Qt.QMetaObject.with(Unit, Qt.QFileDialog.metaObject(value), meta => register(meta))
+  Qt.QMetaObject.with(Unit, Qt.Action.requireSome(Qt.QMetaObject, Qt.QFileDialog.metaObject(value)), meta => register(meta))
 
 def inspect(value: Qt.QVariant) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -34,7 +34,7 @@ def load(+component: Qt.QQmlComponent, data: Qt.QByteArray, url: Qt.QUrl) -> Qt.
     Qt.QQmlComponent.setData(component, data, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "Registered enum QML component was not ready")
-    Qt.QObject.with(Unit, Qt.QQmlComponent.create__QQmlContext(component, Qt.QQmlContext{0}), root)
+    Qt.QObject.with(Unit, Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{})), root)
 
 def component(+value: Qt.QQmlComponent) -> Qt.Action(Unit):
   Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8("import QtQml\nimport Bend.Enums 1.0\nQtObject { property int picked: NativeEnums.ExistingFiles }"), data =>
@@ -44,7 +44,7 @@ def engine(+value: Qt.QQmlEngine) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     busy: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.Global.qmlClearTypeRegistrations())
     rejected(Unit, busy, 16)
-    Qt.QQmlComponent.with(Unit, Qt.QQmlComponent.new__QQmlEngine_QObject(value, Qt.QObject{0}), item => component(item))
+    Qt.QQmlComponent.with(Unit, Qt.QQmlComponent.new__QQmlEngine_QObject(value, None{}), item => component(item))
 
 def dynamic(meta: Qt.QMetaObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -52,7 +52,7 @@ def dynamic(meta: Qt.QMetaObject) -> Qt.Action(Unit):
     rejected(Qt.Int32, unsupported, 95)
 
 def map(value: Qt.QQmlPropertyMap) -> Qt.Action(Unit):
-  Qt.QMetaObject.with(Unit, Qt.QQmlPropertyMap.metaObject(value), dynamic)
+  Qt.QMetaObject.with(Unit, Qt.Action.requireSome(Qt.QMetaObject, Qt.QQmlPropertyMap.metaObject(value)), dynamic)
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

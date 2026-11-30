@@ -8,8 +8,10 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
 
 # Each call returns a new object. The window keeps every result until it is
 # destroyed itself.
-def focus(state: Unit) -> Qt.Action(Qt.QObject):
-  Qt.QObject.new()
+def focus(state: Unit) -> Qt.Action(Maybe<&2, Qt.QObject>):
+  do Qt.Action<Maybe<&2, Qt.QObject>>:
+    object: Qt.QObject <- Qt.QObject.new()
+    return Some{object}
 
 def retained(result: Result<&1, &1, U32 & String, Unit>) -> Qt.Action(Unit):
   match result:
@@ -19,7 +21,7 @@ def retained(result: Result<&1, &1, U32 & String, Unit>) -> Qt.Action(Unit):
 def results(+window: Qt.QWindow, +first: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QObject.setObjectName(first, "still alive")
-    second: Qt.QObject <- Qt.QWindow.focusObject(window)
+    second: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QWindow.focusObject(window))
     require(U32.is_ne(Qt.QObject.word(first), Qt.QObject.word(second)), "Distinct handler results reused an identity")
     name: String <- Qt.QObject.objectName(first)
     require(String.eq(name, "still alive"), "An earlier handler result was released by a later result")
@@ -29,7 +31,7 @@ def results(+window: Qt.QWindow, +first: Qt.QObject) -> Qt.Action(Unit):
 def window_demo(+window: Qt.QWindow) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QWindow.Virtual.focusObject.handle(~Unit, ~focus, window, Unit{})
-    Qt.QObject.with(Unit, Qt.QWindow.focusObject(window), first => results(window, first))
+    Qt.QObject.with(Unit, Qt.Action.requireSome(Qt.QObject, Qt.QWindow.focusObject(window)), first => results(window, first))
 
 def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

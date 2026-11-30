@@ -26,11 +26,11 @@ def wrong(result: Result<&1, &1, U32 & String, Qt.QAccessibleTextInterface>) -> 
 def cast(+source: Qt.QAccessibleInterface, +action: Qt.QAccessibleActionInterface) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QAccessibleInterface.Virtual.interface_cast.handle(~Qt.QAccessibleActionInterface, ~facet, source, action)
-    acquired: Qt.QAccessibleActionInterface <- Qt.QAccessibleInterface.actionInterface(source)
+    acquired: Qt.QAccessibleActionInterface <- Qt.Action.requireSome(Qt.QAccessibleActionInterface, Qt.QAccessibleInterface.actionInterface(source))
     Qt.QAccessibleActionInterface.release(action)
     result: List<&2, String> <- Qt.QAccessibleActionInterface.actionNames(acquired)
     names(result)
-    failure: Result<&1, &1, U32 & String, Qt.QAccessibleTextInterface> <- Qt.Action.attempt(Qt.QAccessibleTextInterface, Qt.QAccessibleInterface.textInterface(source))
+    failure: Result<&1, &1, U32 & String, Qt.QAccessibleTextInterface> <- Qt.Action.attempt(Qt.QAccessibleTextInterface, Qt.Action.requireSome(Qt.QAccessibleTextInterface, Qt.QAccessibleInterface.textInterface(source)))
     wrong(failure)
 
 def widget(+action: Qt.QAccessibleActionInterface, widget: Qt.QWidget) -> Qt.Action(Unit):

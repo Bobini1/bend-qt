@@ -58,7 +58,7 @@ def emit(g):
             operation = g.next_id
             g.next_id += 1
             public = constructor['name']
-            inputs = [(f'arg{i}', t) for i, t in enumerate(constructor['inputs'])]
+            inputs = constructor['inputs']
             from callbacks import ident
             body = f'return RuntimeQtObjects::create_with(r, {constructor["operation"]}, {g.ids[c["name"]]}, &BqtProxy_{ident(c["name"])}::bqt_create_{constructor["operation"]});'
             g.cases.append(f'case {operation}: {{\n    ' + abi_cohorts.operation(g, operation, body) + '\n}')
@@ -111,7 +111,7 @@ def emit(g):
         schema = 'Method.schema(method)' if kind == 0 else 'Property.schema(property)'
         g.bend += [f'def {public}(~{descriptor}, ~S: Data, ~f: S -> {signature}, self: QObject, state: S) -> Action(Unit):',
             '  do Action<Unit>:', f'    schema: Wire <- {schema}',
-            f'    {raw["name"]}(S, {operation}, QObject.word(self), schema, {kind}, pair => run(Unit, Method.invoke(~{callback}, ~S, ~f, pair)), state)', '']
+            f'    {raw["name"]}(S, {operation}, QObject.word(self), schema, {kind}, pair => run(Unit, Internal.Method.invoke(~{callback}, ~S, ~f, pair)), state)', '']
     # Script singleton convenience APIs also use registration handles when
     # virtual QML callback support is disabled in a focused profile.
     g.bend += [(HERE / 'templates/qml_registrations.bend').read_text()]
@@ -132,7 +132,7 @@ def emit(g):
                 g.bend += [
                     'def Internal.Qml.registerSingletonFactoryRevision(~object: ObjectType, ~S: Data, ~f: S -> Method.Handler(~Qml.factoryMethod(object)), uri: String, major: U32, minor: U32, name: String, revisionMajor: U32, revisionMinor: U32, state: S) -> Action(Qml.Registration(object)):',
                     '  do Action<Qml.Registration(object)>:', '    schema: Wire <- ObjectType.qmlSchema(object)',
-                    f'    word: U32 <- {raw["name"]}(S, {operation}, 0, schema, uri, major, minor, name, WireScalar{{revisionMajor, revisionMinor}}, pair => run(Unit, Method.invoke(~Qml.factoryMethod(object), ~S, ~f, pair)), state)',
+                    f'    word: U32 <- {raw["name"]}(S, {operation}, 0, schema, uri, major, minor, name, WireScalar{{revisionMajor, revisionMinor}}, pair => run(Unit, Internal.Method.invoke(~Qml.factoryMethod(object), ~S, ~f, pair)), state)',
                     '    return QmlRegistration{word}', '',
                     'def Qml.registerSingletonFactoryVersionRevision(~object: ObjectType, ~S: Data, ~f: S -> Method.Handler(~Qml.factoryMethod(object)), uri: String, major: U32, minor: U32, name: String, revisionMajor: U32, revisionMinor: U32, state: S) -> Action(Qml.Registration(object)):',
                     '  Internal.Qml.registerSingletonFactoryRevision(~object, ~S, ~f, uri, major, minor, name, Internal.Revision.major(revisionMajor), revisionMinor, state)', '',
@@ -165,7 +165,7 @@ def emit(g):
         for public, descriptor, kind in [('handleCreate', 'creationMethod', 0), ('handleAttached', 'attachedMethod', 1), ('handleExtension', 'extensionMethod', 2), ('handleConstructor', 'constructorMethod', 3)]:
             g.bend += [f'def Qml.{public}(~object: ObjectType, ~S: Data, ~f: S -> Method.Handler(~Qml.{descriptor}(object)), registration: Qml.Registration(object), state: S) -> Action(Unit):',
                 '  do Action<Unit>:', '    schema: Wire <- ObjectType.qmlSchema(object)',
-                f'    {raw["name"]}(S, {operation}, Internal.Qml.registrationWord(ObjectType.name(object), registration), schema, {kind}, pair => run(Unit, Method.invoke(~Qml.{descriptor}(object), ~S, ~f, pair)), state)', '']
+                f'    {raw["name"]}(S, {operation}, Internal.Qml.registrationWord(ObjectType.name(object), registration), schema, {kind}, pair => run(Unit, Internal.Method.invoke(~Qml.{descriptor}(object), ~S, ~f, pair)), state)', '']
     g.bend += [(HERE / 'templates/object_type_access.bend').read_text()]
 
 

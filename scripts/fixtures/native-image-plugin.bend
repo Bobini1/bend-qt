@@ -27,7 +27,7 @@ def buffer(+value: Qt.QBuffer) -> Qt.Action(Unit):
     Qt.QImageReader.with(Unit, Qt.QImageReader.new__QIODevice_QByteArray(Qt.QBuffer.as_QIODevice(value), format), image => reader(image))
 
 def decode() -> Qt.Action(Unit):
-  Qt.QByteArray.with(Unit, Qt.QByteArray.fromBytes([66, 81, 84, 49]), bytes => Qt.QBuffer.with(Unit, Qt.QBuffer.new__QByteArray_QObject(bytes, Qt.QObject{0}), value => buffer(value)))
+  Qt.QByteArray.with(Unit, Qt.QByteArray.fromBytes([66, 81, 84, 49]), bytes => Qt.QBuffer.with(Unit, Qt.QBuffer.new__QByteArray_QObject(Some{bytes}, None{}), value => buffer(value)))
 
 def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

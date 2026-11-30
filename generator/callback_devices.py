@@ -23,7 +23,7 @@ def prepare_method(g, name, f):
     args = [count] if read else [data, count]
     result = _record(g, [count, data], 'CallbackReply_') if read else count
     method_id = signature_id(f['declaring_class'], f)
-    return dict(function=f, args=args, payload=_record(g, args, 'CallbackArgs_'), result=result,
+    return dict(function=f, args=args, payload=_record(g, args, 'Internal.CallbackArgs_'), result=result,
                 native_result=count, outputs=[], method_id=method_id,
                 public=bend_ident(f['declaring_class']) + '.Virtual.' + ident(f['name']) + '_' + str(method_id),
                 device_io=True, device_read=read, device_data=data)

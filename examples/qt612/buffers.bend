@@ -74,7 +74,7 @@ def stream_acquire() -> Qt.Action(Qt.QDataStream):
 
 def line_output(+buffer: Qt.QBuffer, +output: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    read: Bool <- Qt.QBuffer.readLineInto__QByteArray_Int64(buffer, output, Qt.Int64{0, 0})
+    read: Bool <- Qt.QBuffer.readLineInto__QByteArray_Int64(buffer, Some{output}, Qt.Int64{0, 0})
     require(read, "Byte-array output pointer did not read")
     check_bytes(65 <> 0 <> 255 <> 10 <> Nil{}, output)
 

@@ -206,6 +206,10 @@ class NameLock:
     def reserved(self, owner):
         return {row['name'] for row in self.removed.get(owner, {}).values()}
 
+    def removed_inventory(self):
+        """Match the name lock's persisted owner and signature order in coverage."""
+        return {owner: dict(sorted(rows.items())) for owner, rows in sorted(self.removed.items()) if rows}
+
     def unacknowledged(self):
         return sorted((owner, row['name']) for owner, rows in self.removed.items()
                       for row in rows.values() if not row['acknowledged'])

@@ -75,7 +75,7 @@ def signal_blocker(blocker: Qt.QSignalBlocker, +document: Qt.QTextDocument) -> Q
 def document(+value: Qt.QTextDocument) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QTextDocument.setPlainText(value, "alpha\nbeta")
-    Qt.QTextFrame.with(Unit, Qt.QTextDocument.rootFrame(value), root => frame(root))
+    Qt.QTextFrame.with(Unit, Qt.Action.requireSome(Qt.QTextFrame, Qt.QTextDocument.rootFrame(value)), root => frame(root))
     Qt.QTextBlock.with(Unit, Qt.QTextDocument.firstBlock(value), first => block(first, value))
     Qt.QTextBlock.with(Unit, Qt.QTextDocument.firstBlock(value), first => suppressed(first, value))
     Qt.QTextCursor.with(Unit, Qt.QTextCursor.new__QTextDocument(value), cursor => editing(cursor, value))
@@ -88,13 +88,13 @@ def default_iterator(value: Qt.QTextBlock.iterator) -> Qt.Action(Unit):
 
 def tree_iterator(+iterator: Qt.QTreeWidgetItemIterator, +tree: Qt.QTreeWidget, item: Qt.QTreeWidgetItem) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    current: Qt.QTreeWidgetItem <- Qt.QTreeWidgetItemIterator.op_multiply(iterator)
+    current: Qt.QTreeWidgetItem <- Qt.Action.requireSome(Qt.QTreeWidgetItem, Qt.QTreeWidgetItemIterator.op_multiply(iterator))
     require(U32.is_eq(Qt.QTreeWidgetItem.word(current), Qt.QTreeWidgetItem.word(item)), "Tree iterator lost item identity")
     retained: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QTreeWidget.destroy(tree))
     error(Unit, 16, retained)
     Qt.QTreeWidgetItemIterator.with(Unit, Qt.QTreeWidgetItemIterator.op_increment(iterator), copy => Qt.Action.pure(Unit, Unit{}))
-    end: Qt.QTreeWidgetItem <- Qt.QTreeWidgetItemIterator.op_multiply(iterator)
-    require(U32.is_eq(Qt.QTreeWidgetItem.word(end), 0), "Tree iterator did not reach end")
+    end: Maybe<&2, Qt.QTreeWidgetItem> <- Qt.QTreeWidgetItemIterator.op_multiply(iterator)
+    require(Maybe.is_none(&2, Qt.QTreeWidgetItem, end), "Tree iterator did not reach end")
     Qt.QTreeWidget.clear(tree)
 
 def tree_item(+item: Qt.QTreeWidgetItem, +tree: Qt.QTreeWidget) -> Qt.Action(Unit):

@@ -91,6 +91,7 @@ def prepare(g):
     if 'QObject' not in g.ids:
         return
     g.custom_signal_arguments = []
+    g.custom_pointer_descriptors = {}
     g.custom_signal_excluded = {}
     g.custom_signal_excluded_types = {}
     g.custom_signal_excluded_values = {}
@@ -119,6 +120,14 @@ def prepare(g):
                 return
         used_names.add(cpp)
         g.custom_signal_arguments.append((public, cpp, converted))
+        if public and converted['kind'] == 'object' and converted.get('pointer'):
+            from adapters import nonnull_handle, nullable_handle
+            # Both declarations refer to the same native T* metatype. Each
+            # declaration supplies its own Bend validation and type.
+            g.custom_pointer_descriptors[public] = [
+                (public, g.conversions.register(nonnull_handle(converted))),
+                (public.removesuffix('.arg') + '.nullableArg',
+                 g.conversions.register(nullable_handle(converted)))]
 
     def source(name, cpp=None, pointers=0, **extra):
         return dict(name=name, cpp=cpp or name, const=False, pointers=pointers, reference=0,
@@ -213,7 +222,15 @@ def prepare(g):
             if cpp not in known:
                 known.add(cpp)
                 used_names.add(cpp)
-                g.custom_signal_arguments.append((None, cpp, t))
+                # Positional constraints belong to the Bend descriptor. A
+                # single native T* metatype serves required and nullable uses.
+                neutral = t
+                if t.get('nullable_handle') or t.get('nonnull_handle'):
+                    neutral = dict(t, bend=t.get('nullable_handle', t['bend']))
+                    for key in ('codec', 'native_codec', 'nullable_handle', 'nonnull_handle'):
+                        neutral.pop(key, None)
+                    g.conversions.register(neutral)
+                g.custom_signal_arguments.append((None, cpp, neutral))
     if 'QVariant' in g.ids:
         variant = source('QVariant')
         text = source('QString')
@@ -268,8 +285,9 @@ def emit(g):
         exports = getattr(g, 'partition_export_packages', None)
         if exports and enum and enum.get('package') not in exports:
             continue
-        g.bend += [f'def {public}() -> TypeDescriptor:',
-            f'  TypeDescriptor{{{t["bend"]}, "{cpp}", value => {t["codec"]}.encode(value), wire => {t["codec"]}.decode(wire), {schema_dependency(g)}}}', '']
+        for name, descriptor in g.custom_pointer_descriptors.get(public, [(public, t)]):
+            g.bend += [f'def {name}() -> TypeDescriptor:',
+                f'  TypeDescriptor{{{descriptor["bend"]}, "{cpp}", value => {descriptor["codec"]}.encode(value), wire => {descriptor["codec"]}.decode(wire), {schema_dependency(g)}}}', '']
     if 'QObject' in g.ids:
         g.bend += ['def qobject() -> TypeDescriptor:', '  QObject.arg()', '']
     if 'QVariant' in g.ids:
@@ -312,7 +330,7 @@ def emit(g):
     g.bend += [
         f'def Internal.Signal.connect(~signal: Signal, ~S: Data, ~handler: {handler_type}, self: QObject, state: S) -> Action(Connection):',
         '  do Action<Connection>:', '    schema: Wire <- Signal.schema(signal)',
-        f'    word: U32 <- {raw["name"]}(S, {connect}, QObject.word(self), schema, pair => run(Unit, Signal.invoke(~signal, ~S, ~handler, pair)), state)',
+        f'    word: U32 <- {raw["name"]}(S, {connect}, QObject.word(self), schema, pair => run(Unit, Internal.Signal.invoke(~signal, ~S, ~handler, pair)), state)',
         '    return Connection{word}', '',
         f'def Signal.connect(~signal: Signal, ~S: Data, ~handler: {handler_type}, self: Signal.Sender(signal), state: S) -> Action(Connection):',
         '  Internal.Signal.connect(~signal, ~S, ~handler, QObject{Signal.word(signal, self)}, state)', '',
@@ -328,7 +346,7 @@ def emit(g):
     g.bend += [
         f'def Internal.Signal.connectWith(~signal: Signal, ~S: Data, ~handler: {handler_type}, self: QObject, connectionType: Qt.ConnectionType, state: S) -> Action(Connection):',
         '  do Action<Connection>:', '    schema: Wire <- Signal.schema(signal)',
-        f'    word: U32 <- {raw["name"]}(S, {connect_typed}, QObject.word(self), schema, Qt.ConnectionType.word(connectionType), pair => run(Unit, Signal.invoke(~signal, ~S, ~handler, pair)), state)',
+        f'    word: U32 <- {raw["name"]}(S, {connect_typed}, QObject.word(self), schema, Qt.ConnectionType.word(connectionType), pair => run(Unit, Internal.Signal.invoke(~signal, ~S, ~handler, pair)), state)',
         '    return Connection{word}', '',
         f'def Signal.connectWith(~signal: Signal, ~S: Data, ~handler: {handler_type}, self: Signal.Sender(signal), connectionType: Qt.ConnectionType, state: S) -> Action(Connection):',
         '  Internal.Signal.connectWith(~signal, ~S, ~handler, QObject{Signal.word(signal, self)}, connectionType, state)', '']
@@ -487,7 +505,8 @@ def inventory(g):
     if not hasattr(g, 'custom_signal_arguments'):
         return dict(available=False)
     return dict(available=True, minimum_qt='6.12.0',
-                argument_types={name: t['bend'] for name, _, t in g.custom_signal_arguments if name is not None},
+                argument_types={name: descriptor['bend'] for public, _, t in g.custom_signal_arguments if public is not None
+                                for name, descriptor in g.custom_pointer_descriptors.get(public, [(public, t)])},
                 container_types={cpp: t['bend'] for name, cpp, t in g.custom_signal_arguments if name is None},
                 container_policy='Native list/set/map/hash/pair/optional descriptors select compiled instantiations from supported selected signatures; unknown instantiations fail ENOTSUP without QVariant substitution',
                 excluded_class_descriptors=g.custom_signal_excluded,

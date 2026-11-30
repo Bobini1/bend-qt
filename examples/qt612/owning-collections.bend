@@ -34,7 +34,7 @@ def replace_sets(+series: Qt.QBarSeries, +item: Qt.QBarSet) -> Qt.Action(Unit):
 
 def bars(+series: Qt.QBarSeries) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +inserted: Qt.QBarSet <- Qt.QBarSet.with(Qt.QBarSet, Qt.QBarSet.new__String_QObject("inserted", Qt.QObject{0}), item => insert_set(series, item))
+    +inserted: Qt.QBarSet <- Qt.QBarSet.with(Qt.QBarSet, Qt.QBarSet.new__String_QObject("inserted", None{}), item => insert_set(series, item))
     label: String <- Qt.QBarSet.label(inserted)
     require(String.eq(label, "inserted"), "Non-parented series insertion lost scoped member")
     taken: Bool <- Qt.QBarSeries.take(series, inserted)
@@ -43,14 +43,14 @@ def bars(+series: Qt.QBarSeries) -> Qt.Action(Unit):
     Qt.QBarSet.destroy(inserted)
     stale: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QBarSet.label(inserted))
     error(String, stale, 116)
-    +appended: Qt.QBarSet <- Qt.QBarSet.with(Qt.QBarSet, Qt.QBarSet.new__String_QObject("appended", Qt.QObject{0}), item => append_set(series, item))
+    +appended: Qt.QBarSet <- Qt.QBarSet.with(Qt.QBarSet, Qt.QBarSet.new__String_QObject("appended", None{}), item => append_set(series, item))
     released: Bool <- Qt.QBarSeries.take(series, appended)
     require(released, "Taking appended set failed")
     Qt.QBarSet.destroy(appended)
     gone: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QBarSet.label(appended))
     error(String, gone, 116)
-    +old: Qt.QBarSet <- Qt.QBarSet.with(Qt.QBarSet, Qt.QBarSet.new__String_QObject("old", Qt.QObject{0}), item => append_set(series, item))
-    Qt.QBarSet.with(Unit, Qt.QBarSet.new__String_QObject("new", Qt.QObject{0}), item => replace_sets(series, item))
+    +old: Qt.QBarSet <- Qt.QBarSet.with(Qt.QBarSet, Qt.QBarSet.new__String_QObject("old", None{}), item => append_set(series, item))
+    Qt.QBarSet.with(Unit, Qt.QBarSet.new__String_QObject("new", None{}), item => replace_sets(series, item))
     replaced: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QBarSet.label(old))
     error(String, replaced, 116)
 
@@ -70,9 +70,9 @@ def undo_stack(+stack: Qt.QUndoStack) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QUndoCommand.with(Unit, Qt.QUndoCommand.new(), command => obsolete(stack, command))
     Qt.QUndoStack.beginMacro(stack, "native macro")
-    +command: Qt.QUndoCommand <- Qt.QUndoCommand.with(Qt.QUndoCommand, Qt.QUndoCommand.new__String_QUndoCommand("command", Qt.QUndoCommand{0}), value => push_command(stack, value))
+    +command: Qt.QUndoCommand <- Qt.QUndoCommand.with(Qt.QUndoCommand, Qt.QUndoCommand.new__String_QUndoCommand("command", None{}), value => push_command(stack, value))
     Qt.QUndoStack.endMacro(stack)
-    +macro: Qt.QUndoCommand <- Qt.QUndoStack.command(stack, Qt.Int32{0})
+    +macro: Qt.QUndoCommand <- Qt.Action.requireSome(Qt.QUndoCommand, Qt.QUndoStack.command(stack, Qt.Int32{0}))
     label: String <- Qt.QUndoCommand.text(macro)
     require(String.eq(label, "native macro"), "Native-created macro observation failed")
     Qt.QUndoStack.clear(stack)
@@ -84,7 +84,7 @@ def undo_stack(+stack: Qt.QUndoStack) -> Qt.Action(Unit):
 def target(+source: Qt.QState, +state: Qt.QState) -> Qt.Action(Qt.QState & Qt.QAbstractTransition):
   do Qt.Action<Qt.QState & Qt.QAbstractTransition>:
     Qt.QState.setObjectName(state, "retained target")
-    +transition: Qt.QAbstractTransition <- Qt.QState.addTransition__QAbstractState(source, Qt.QState.as_QAbstractState(state))
+    +transition: Qt.QAbstractTransition <- Qt.Action.requireSome(Qt.QAbstractTransition, Qt.QState.addTransition__QAbstractState(source, Qt.QState.as_QAbstractState(state)))
     Qt.QAbstractTransition.setTargetStates(transition, Qt.QState.as_QAbstractState(state) <> Nil{})
     return (state, transition)
 
@@ -93,7 +93,7 @@ def check_target(pair: Qt.QState & Qt.QAbstractTransition) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     label: String <- Qt.QState.objectName(state)
     require(String.eq(label, "retained target"), "Transition did not retain scoped target")
-    Qt.QAbstractTransition.setTargetState(transition, Qt.QAbstractState{0})
+    Qt.QAbstractTransition.setTargetState(transition, None{})
     stale: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QState.objectName(state))
     error(String, stale, 116)
 
@@ -111,7 +111,7 @@ def aspect(+engine: Qt.Qt3DCore.QAspectEngine, +value: Qt.Qt3DCore.QAbstractAspe
 
 def engine(+value: Qt.Qt3DCore.QAspectEngine) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +child: Qt.Qt3DCore.QAbstractAspect <- Qt.Qt3DCore.QAbstractAspect.with(Qt.Qt3DCore.QAbstractAspect, Qt.Qt3DCore.QAbstractAspect.new__QObject(Qt.QObject{0}), member => aspect(value, member))
+    +child: Qt.Qt3DCore.QAbstractAspect <- Qt.Qt3DCore.QAbstractAspect.with(Qt.Qt3DCore.QAbstractAspect, Qt.Qt3DCore.QAbstractAspect.new__QObject(None{}), member => aspect(value, member))
     Qt.Qt3DCore.QAbstractAspect.setObjectName(child, "owned aspect")
     Qt.Qt3DCore.QAspectEngine.destroy(value)
     stale: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.Qt3DCore.QAbstractAspect.objectName(child))
@@ -127,7 +127,7 @@ def component(+entity: Qt.Qt3DCore.QEntity, +holder: Qt.Qt3DCore.QEntity, +value
 
 def entities(+entity: Qt.Qt3DCore.QEntity) -> Qt.Action(Unit):
   Qt.Qt3DCore.QEntity.with(Unit, Qt.Qt3DCore.QEntity.new(), +holder =>
-    Qt.Qt3DCore.QTransform.with(Unit, Qt.Qt3DCore.QTransform.new__Qt3DCore_QNode(Qt.Qt3DCore.QEntity.as_Qt3DCore__QNode(holder)), value => component(entity, holder, value)))
+    Qt.Qt3DCore.QTransform.with(Unit, Qt.Qt3DCore.QTransform.new__Qt3DCore_QNode(Some{Qt.Qt3DCore.QEntity.as_Qt3DCore__QNode(holder)}), value => component(entity, holder, value)))
 
 def graphics_member(+layout: Qt.QGraphicsLinearLayout, +widget: Qt.QGraphicsWidget) -> Qt.Action(Qt.QGraphicsWidget):
   do Qt.Action<Qt.QGraphicsWidget>:
@@ -153,11 +153,11 @@ def nested_layout(+outer: Qt.QGraphicsLinearLayout, +inner: Qt.QGraphicsLinearLa
     Qt.QGraphicsLinearLayout.destroy(inner)
 
 def nested_layouts(+outer: Qt.QGraphicsLinearLayout) -> Qt.Action(Unit):
-  Qt.QGraphicsLinearLayout.with(Unit, Qt.QGraphicsLinearLayout.new__QGraphicsLayoutItem(Qt.QGraphicsLinearLayout.as_QGraphicsLayoutItem(outer)), inner => nested_layout(outer, inner))
+  Qt.QGraphicsLinearLayout.with(Unit, Qt.QGraphicsLinearLayout.new__QGraphicsLayoutItem(Some{Qt.QGraphicsLinearLayout.as_QGraphicsLayoutItem(outer)}), inner => nested_layout(outer, inner))
 
 def install_layout(+widget: Qt.QGraphicsWidget, +layout: Qt.QGraphicsLinearLayout) -> Qt.Action(Qt.QGraphicsLinearLayout):
   do Qt.Action<Qt.QGraphicsLinearLayout>:
-    Qt.QGraphicsWidget.setLayout(widget, Qt.QGraphicsLinearLayout.as_QGraphicsLayout(layout))
+    Qt.QGraphicsWidget.setLayout(widget, Some{Qt.QGraphicsLinearLayout.as_QGraphicsLayout(layout)})
     return layout
 
 def installed_layouts(+widget: Qt.QGraphicsWidget) -> Qt.Action(Unit):
@@ -166,7 +166,7 @@ def installed_layouts(+widget: Qt.QGraphicsWidget) -> Qt.Action(Unit):
     +second: Qt.QGraphicsLinearLayout <- Qt.QGraphicsLinearLayout.with(Qt.QGraphicsLinearLayout, Qt.QGraphicsLinearLayout.new(), value => install_layout(widget, value))
     stale: Result<&1, &1, U32 & String, Qt.Int32> <- Qt.Action.attempt(Qt.Int32, Qt.QGraphicsLinearLayout.count(first))
     error(Qt.Int32, stale, 116)
-    Qt.QGraphicsWidget.setLayout(widget, Qt.QGraphicsLayout{0})
+    Qt.QGraphicsWidget.setLayout(widget, None{})
     gone: Result<&1, &1, U32 & String, Qt.Int32> <- Qt.Action.attempt(Qt.Int32, Qt.QGraphicsLinearLayout.count(second))
     error(Qt.Int32, gone, 116)
 

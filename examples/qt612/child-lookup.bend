@@ -103,7 +103,7 @@ def inspect(form: Qt.QWidget) -> Qt.Action(Unit):
   search(Qt.QWidget.as_QObject(form))
 
 def load(loader: Qt.QUiLoader, buffer: Qt.QBuffer) -> Qt.Action(Unit):
-  Qt.QWidget.with(Unit, Qt.QUiLoader.load__QIODevice(loader, Qt.QBuffer.as_QIODevice(buffer)), inspect)
+  Qt.QWidget.with(Unit, Qt.Action.requireSome(Qt.QWidget, Qt.QUiLoader.load__QIODevice(loader, Qt.QBuffer.as_QIODevice(buffer))), inspect)
 
 def open_form(+buffer: Qt.QBuffer, xml: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:

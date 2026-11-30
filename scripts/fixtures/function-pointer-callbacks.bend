@@ -71,22 +71,22 @@ def many_functions(count: Nat) -> Qt.Action(Unit):
 type FactoryState is Data:
   FactoryState{widget: Qt.QWidget, label: String}
 
-def build_interface(+widget: Qt.QWidget, label: String) -> Qt.Action(Qt.QAccessibleInterface):
-  do Qt.Action<Qt.QAccessibleInterface>:
+def build_interface(+widget: Qt.QWidget, label: String) -> Qt.Action(Maybe<&2, Qt.QAccessibleInterface>):
+  do Qt.Action<Maybe<&2, Qt.QAccessibleInterface>>:
     value: Qt.QAccessibleWidget <- Qt.QAccessibleWidget.newOverride__QWidget_QAccessible_Role_String(widget, Qt.QAccessible.Role.Client(), label)
-    return Qt.QAccessibleWidget.as_QAccessibleInterface(value)
+    return Some{Qt.QAccessibleWidget.as_QAccessibleInterface(value)}
 
-def selected_factory(ok: Bool, widget: Qt.QWidget, label: String) -> Qt.Action(Qt.QAccessibleInterface):
+def selected_factory(ok: Bool, widget: Qt.QWidget, label: String) -> Qt.Action(Maybe<&2, Qt.QAccessibleInterface>):
   match ok:
     case True{}: build_interface(widget, label)
-    case False{}: Qt.Action.pure(Qt.QAccessibleInterface, Qt.QAccessibleInterface{0})
+    case False{}: Qt.Action.pure(Maybe<&2, Qt.QAccessibleInterface>, None{})
 
-def factory(state: FactoryState, key: String, object: Qt.QObject) -> Qt.Action(Qt.QAccessibleInterface):
+def factory(state: FactoryState, key: String, object: Qt.QObject) -> Qt.Action(Maybe<&2, Qt.QAccessibleInterface>):
   match state:
     case FactoryState{+widget, label}: selected_factory(U32.is_eq(Qt.QWidget.word(widget), Qt.QObject.word(object)), widget, label)
 
-def refused_factory(state: Unit, key: String, object: Qt.QObject) -> Qt.Action(Qt.QAccessibleInterface):
-  Qt.Action.fail(Qt.QAccessibleInterface, 83, "Expected accessibility factory failure")
+def refused_factory(state: Unit, key: String, object: Qt.QObject) -> Qt.Action(Maybe<&2, Qt.QAccessibleInterface>):
+  Qt.Action.fail(Maybe<&2, Qt.QAccessibleInterface>, 83, "Expected accessibility factory failure")
 
 def accessible_defaults() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -95,10 +95,10 @@ def accessible_defaults() -> Qt.Action(Unit):
     _: String <- Qt.QAccessibleInterface.text(constant, Qt.QAccessible.Text.Name())
     forbidden: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QAccessibleInterface.setText(constant, Qt.QAccessible.Text.Name(), "constant"))
     expected(~Unit, forbidden, 1)
-    +mutable: Qt.QAccessibleInterface <- Qt.QAccessible.queryAccessibleInterface(Qt.QWidget.as_QObject(constantWidget))
+    +mutable: Qt.QAccessibleInterface <- Qt.Action.requireSome(Qt.QAccessibleInterface, Qt.QAccessible.queryAccessibleInterface(Qt.QWidget.as_QObject(constantWidget)))
     Qt.QAccessibleInterface.setText(mutable, Qt.QAccessible.Text.Name(), "mutable")
     +widget: Qt.QWidget <- Qt.QWidget.new()
-    +value: Qt.QAccessibleInterface <- Qt.QAccessible.queryAccessibleInterface(Qt.QWidget.as_QObject(widget))
+    +value: Qt.QAccessibleInterface <- Qt.Action.requireSome(Qt.QAccessibleInterface, Qt.QAccessible.queryAccessibleInterface(Qt.QWidget.as_QObject(widget)))
     valid: Bool <- Qt.QAccessibleInterface.isValid(value)
     require(valid, "A default Qt accessibility interface could not be borrowed")
     id: U32 <- Qt.QAccessible.uniqueId(value)
@@ -107,13 +107,13 @@ def accessible_defaults() -> Qt.Action(Unit):
     expected(~Bool, stale, 116)
     +owned: Qt.QAccessibleWidget <- Qt.QAccessibleWidget.new__QWidget_QAccessible_Role_String(widget, Qt.QAccessible.Role.Client(), "registered")
     +id: U32 <- Qt.QAccessible.registerAccessibleInterface(Qt.QAccessibleWidget.as_QAccessibleInterface(owned))
-    +cached: Qt.QAccessibleInterface <- Qt.QAccessible.accessibleInterface(id)
+    +cached: Qt.QAccessibleInterface <- Qt.Action.requireSome(Qt.QAccessibleInterface, Qt.QAccessible.accessibleInterface(id))
     text: String <- Qt.QAccessibleInterface.text(cached, Qt.QAccessible.Text.Name())
     require(String.eq(text, "registered"), "Explicit interface registration lost its native object")
     Qt.QAccessible.deleteAccessibleInterface(id)
     +owned: Qt.QAccessibleWidget <- Qt.QAccessibleWidget.newOverride__QWidget_QAccessible_Role_String(widget, Qt.QAccessible.Role.Client(), "implicit")
     +id: U32 <- Qt.QAccessible.uniqueId(Qt.QAccessibleWidget.as_QAccessibleInterface(owned))
-    +cached: Qt.QAccessibleInterface <- Qt.QAccessible.accessibleInterface(id)
+    +cached: Qt.QAccessibleInterface <- Qt.Action.requireSome(Qt.QAccessibleInterface, Qt.QAccessible.accessibleInterface(id))
     text: String <- Qt.QAccessibleInterface.text(cached, Qt.QAccessible.Text.Name())
     require(String.eq(text, "implicit"), "uniqueId did not register and transfer its interface")
     Qt.QAccessible.deleteAccessibleInterface(id)
@@ -131,7 +131,7 @@ def accessible() -> Qt.Action(Unit):
     Qt.QAccessible.removeFactory(first)
     ok: Bool <- Qt.CallbackProbe.accessibleFactoryNamed(widget, "first", False{})
     require(ok, "Removing its factory destroyed a Qt-owned cached interface")
-    +cached: Qt.QAccessibleInterface <- Qt.QAccessible.queryAccessibleInterface(Qt.QWidget.as_QObject(widget))
+    +cached: Qt.QAccessibleInterface <- Qt.Action.requireSome(Qt.QAccessibleInterface, Qt.QAccessible.queryAccessibleInterface(Qt.QWidget.as_QObject(widget)))
     Qt.QWidget.destroy(widget)
     expired: Result<&1, &1, U32 & String, Bool> <- Qt.Action.attempt(Bool, Qt.QAccessibleInterface.isValid(cached))
     expected(~Bool, expired, 116)

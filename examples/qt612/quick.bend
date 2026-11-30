@@ -68,13 +68,13 @@ def load_data(+component: Qt.QQmlComponent, data: Qt.QByteArray, url: Qt.QUrl) -
     Qt.QQmlComponent.setData(component, data, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "QML component failed to load")
-    Qt.QObject.with(Unit, Qt.QQmlComponent.create__QQmlContext(component, Qt.QQmlContext{0}), root => root_demo(root))
+    Qt.QObject.with(Unit, Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{})), root => root_demo(root))
 
 def component_demo(+component: Qt.QQmlComponent) -> Qt.Action(Unit):
   Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8(qml()), data => Qt.QUrl.with(Unit, Qt.QUrl.new(), url => load_data(component, data, url)))
 
 def engine_demo(engine: Qt.QQmlEngine) -> Qt.Action(Unit):
-  Qt.QQmlComponent.with(Unit, Qt.QQmlComponent.new__QQmlEngine_QObject(engine, Qt.QObject{0}), component => component_demo(component))
+  Qt.QQmlComponent.with(Unit, Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{}), component => component_demo(component))
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

@@ -110,7 +110,7 @@ def data() -> Qt.Action(Unit):
 
 def metadata_value(map: Qt.QQmlPropertyMap) -> Qt.Action(Qt.QMetaProperty):
   do Qt.Action<Qt.QMetaProperty>:
-    +meta: Qt.QMetaObject <- Qt.QQmlPropertyMap.metaObject(map)
+    +meta: Qt.QMetaObject <- Qt.Action.requireSome(Qt.QMetaObject, Qt.QQmlPropertyMap.metaObject(map))
     index: Qt.Int32 <- Qt.QMetaObject.indexOfProperty(meta, "objectName")
     Qt.QMetaObject.property(meta, index)
 

@@ -20,7 +20,7 @@ def group_member(+first: Qt.QActionGroup, +second: Qt.QActionGroup, +action: Qt.
   do Qt.Action<Qt.QAction>:
     Qt.QAction.setText(action, "Collection member")
     Qt.QAction.setActionGroup(action, first)
-    same: Qt.QAction <- Qt.QActionGroup.addAction__QAction(first, action)
+    same: Qt.QAction <- Qt.Action.requireSome(Qt.QAction, Qt.QActionGroup.addAction__QAction(first, action))
     require(U32.is_eq(Qt.QAction.word(same), Qt.QAction.word(action)), "Idempotent add changed action identity")
     Qt.QAction.setActionGroup(action, second)
     old: List<&2, Qt.QAction> <- Qt.QActionGroup.actions(first)
@@ -38,13 +38,13 @@ def group_pair(first: Qt.QActionGroup, +second: Qt.QActionGroup) -> Qt.Action(Un
     stale(action)
 
 def group_case(first: Qt.QActionGroup) -> Qt.Action(Unit):
-  Qt.QActionGroup.with(Unit, Qt.QActionGroup.new(Qt.QObject{0}), second => group_pair(first, second))
+  Qt.QActionGroup.with(Unit, Qt.QActionGroup.new(None{}), second => group_pair(first, second))
 
 def bulk_member(+widget: Qt.QWidget, +action: Qt.QAction) -> Qt.Action(Qt.QAction):
   do Qt.Action<Qt.QAction>:
     Qt.QAction.setText(action, "Bulk member")
     Qt.QWidget.addActions(widget, action <> action <> Nil{})
-    Qt.QWidget.insertActions(widget, Qt.QAction{0}, action <> Nil{})
+    Qt.QWidget.insertActions(widget, None{}, action <> Nil{})
     return action
 
 def bulk_case(+widget: Qt.QWidget) -> Qt.Action(Unit):
@@ -59,7 +59,7 @@ def bulk_case(+widget: Qt.QWidget) -> Qt.Action(Unit):
 
 def style_member(+widget: Qt.QWidget, +style: Qt.QProxyStyle) -> Qt.Action(Qt.QProxyStyle):
   do Qt.Action<Qt.QProxyStyle>:
-    Qt.QWidget.setStyle(widget, Qt.QProxyStyle.as_QStyle(style))
+    Qt.QWidget.setStyle(widget, Some{Qt.QProxyStyle.as_QStyle(style)})
     Qt.QWidget.setStyleSheet(widget, "QWidget { color: red; }")
     strict: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QProxyStyle.destroy(style))
     error(Unit, strict, 16)
@@ -69,7 +69,7 @@ def style_case(+widget: Qt.QWidget) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +style: Qt.QProxyStyle <- Qt.QProxyStyle.with(Qt.QProxyStyle, Qt.QProxyStyle.new(), value => style_member(widget, value))
     Qt.QProxyStyle.setObjectName(style, "Pinned through stylesheet")
-    Qt.QWidget.setStyle(widget, Qt.QStyle{0})
+    Qt.QWidget.setStyle(widget, None{})
     gone: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QProxyStyle.objectName(style))
     error(String, gone, 116)
 
@@ -112,10 +112,10 @@ def calendar_case(+edit: Qt.QDateTimeEdit) -> Qt.Action(Unit):
 def visual_child(+parent: Qt.QQuickItem, +child: Qt.QQuickItem) -> Qt.Action(Qt.QQuickItem):
   do Qt.Action<Qt.QQuickItem>:
     Qt.QQuickItem.setObjectName(child, "Visual child")
-    Qt.QQuickItem.setParentItem(child, parent)
-    actual: Qt.QObject <- Qt.QQuickItem.parent(child)
-    require(U32.is_eq(Qt.QObject.word(actual), 0), "Visual parenting changed QObject ownership")
-    rejected: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QQuickItem.setParentItem(parent, child))
+    Qt.QQuickItem.setParentItem(child, Some{parent})
+    actual: Maybe<&2, Qt.QObject> <- Qt.QQuickItem.parent(child)
+    require(Maybe.is_none(&2, Qt.QObject, actual), "Visual parenting changed QObject ownership")
+    rejected: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QQuickItem.setParentItem(parent, Some{child}))
     error(Unit, rejected, 40)
     return child
 
@@ -124,13 +124,13 @@ def visual_case(+parent: Qt.QQuickItem) -> Qt.Action(Unit):
     +child: Qt.QQuickItem <- Qt.QQuickItem.with(Qt.QQuickItem, Qt.QQuickItem.new(), value => visual_child(parent, value))
     text: String <- Qt.QQuickItem.objectName(child)
     require(String.eq(text, "Visual child"), "Visual parent did not retain its child")
-    Qt.QQuickItem.setParentItem(child, Qt.QQuickItem{0})
+    Qt.QQuickItem.setParentItem(child, None{})
     gone: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QQuickItem.objectName(child))
     error(String, gone, 116)
 
 def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QActionGroup.with(Unit, Qt.QActionGroup.new(Qt.QObject{0}), group_case)
+    Qt.QActionGroup.with(Unit, Qt.QActionGroup.new(None{}), group_case)
     Qt.QWidget.with(Unit, Qt.QWidget.new(), value => bulk_case(value))
     Qt.QWidget.with(Unit, Qt.QWidget.new(), value => style_case(value))
     Qt.QCompleter.with(Unit, Qt.QCompleter.new(), value => popup_case(value))

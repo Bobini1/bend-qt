@@ -64,7 +64,7 @@ def from_meta(+meta: Qt.QMetaObject) -> Qt.Action(Qt.QMetaProperty):
     Qt.QMetaObject.property(meta, index)
 
 def descriptor(+map: Qt.QQmlPropertyMap) -> Qt.Action(Qt.QMetaProperty):
-  Qt.QMetaObject.with(Qt.QMetaProperty, Qt.QQmlPropertyMap.metaObject(map), meta => from_meta(meta))
+  Qt.QMetaObject.with(Qt.QMetaProperty, Qt.Action.requireSome(Qt.QMetaObject, Qt.QQmlPropertyMap.metaObject(map)), meta => from_meta(meta))
 
 def insert_value(+self: Qt.QObject, +value: Qt.QVariant) -> Qt.Action(Unit):
   do Qt.Action<Unit>:

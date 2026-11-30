@@ -12,10 +12,14 @@ from pathlib import Path
 import re
 import sys
 import tempfile
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'generator'))
 import overload_names as names
+import distribution_modules
+import module_partitions
+import public_parameters
 
 OUT = ROOT / 'build/qt612/check/overload-names'
 
@@ -102,6 +106,19 @@ STRING = [('const QString &', 'QString', 0, 'String', '')]
 
 
 def synthetic():
+    # A removed native output must not shift the names of later public
+    # arguments. The defaulted overload keeps the names of its retained prefix.
+    f = dict(arguments=[dict(name=n) for n in ('x', 'unused', 'where', 'self', 'rowSpan')])
+    plan = [dict(source=i, input=j) for i, j in enumerate((0, None, 1, 2, 3))]
+    word = dict(bend='U32')
+    params = public_parameters.inputs(f, [word] * 3, plan)
+    expect([name for name, _ in params] == ['x', 'where_', 'self_'], params)
+    inputs = ['', 'arg0', 'arg__3', 'a-b', 'a_b', 'a_b_2', 'state', 'result', 'QSize', 'qoutputrange', 'element']
+    types = [word] * 9 + [dict(bend='qoutputrange'), word]
+    safe = public_parameters.parameters(inputs, types, 'Maybe<&2, element>')
+    expect([n for n, _ in safe] ==
+           ['arg0_2', 'arg0', 'arg2', 'a_b', 'a_b_3', 'a_b_2', 'state_', 'result_', 'QSize_',
+            'qoutputrange_', 'element_'], safe)
     cases = []
     # Bare name, suffixed overloads, zero-argument entry and default variant.
     size = fn('QFoo', 'size', [])
@@ -259,6 +276,30 @@ def synthetic():
         reloaded.acknowledge()
         expect(not reloaded.unacknowledged(), 'acknowledgement did not apply')
         cases.append('removed names stay reserved and require acknowledgement')
+
+        retired = names.NameLock(path, names={
+            'QZulu': {'z()': ('QZulu.z', '() -> Unit'), 'a()': ('QZulu.a', '() -> Unit')},
+            'QAlpha': {'old()': ('QAlpha.old', '() -> Unit')}})
+        for owner, signature in [('QZulu', 'z()'), ('QZulu', 'a()'), ('QAlpha', 'old()')]:
+            retired.retire(owner, signature, 'removed native method')
+        retired.removed['QEmpty'] = {}
+        retired.names['QZulu']['moved()'] = ('QZulu.moved', '() -> Int32')
+        retired.acknowledge()
+        before = json.dumps(retired.removed_inventory())
+        retired.write()
+        persisted = names.NameLock.load(path)
+        after = json.dumps(persisted.removed_inventory())
+        expect(before == after and 'QEmpty' not in before, 'retirement coverage changed after writing the lock')
+        part = SimpleNamespace(lock_owners={'QZulu'}, generator=SimpleNamespace(name_lock=names.NameLock(),
+            excluded_identities={('QZulu', 'moved()'): 'implemented in another module'}))
+        local = distribution_modules.partition_removed_names(part, retired)
+        expect(list(local) == ['QZulu'] and list(local['QZulu']) == ['a()', 'moved()', 'z()'], local)
+        expect(local['QZulu']['a()']['acknowledged'] and local['QZulu']['moved()'] ==
+               dict(name='QZulu.moved', shape='() -> Int32', reason='implemented in another module',
+                    acknowledged=False), local)
+        expect(json.dumps(local) == json.dumps(distribution_modules.partition_removed_names(part, persisted)),
+               'partition removals changed after writing the lock')
+        cases.append('acknowledged removals and partition omissions survive a lock round trip byte-for-byte')
     corrupt = names.NameLock(names={'QFoo': {'size()': ('QFoo.size', 'self () -> Int32'),
                                              'find()': ('QFoo.size', 'self () -> Bool')}})
     raises(lambda: run([entry('QFoo', size, 'Int32'), entry('QFoo', find_none, 'Bool')], corrupt), ValueError, 'Duplicate public name')
@@ -307,6 +348,19 @@ def families():
     expect(got['virtual event(QEvent*,int)'] == 'QObject.Virtual.event__QEvent_Int32', got)
     expect(('QStyle', 'QStyle.Virtual.polish__QWidget') in lock2.unacknowledged(), lock2.unacknowledged())
     cases.append('callback family names are locked and removals are tombstoned')
+    # Modules can see different covariant returns on a shared virtual.
+    # The public registration and its internal wire decoder must agree.
+    public = 'QEvent.Virtual.clone'
+    key = 'virtual clone()const'
+    records = [names.NameLock(names={'QEvent': {key: (public, shape)}})
+               for shape in ('() -> QActionEvent', '() -> QChildEvent')]
+    parts = [SimpleNamespace(generator=SimpleNamespace(name_lock=record)) for record in records]
+    module_partitions.family_preferences(parts, records[1])
+    code = module_partitions.merge_bend([
+        f'def {public}.handle() -> U32:\n  {i}\n\ndef Internal.{public}.invoke() -> U32:\n  {i}\n'
+        for i in range(2)], parts[0].bend_preferences)
+    expect(code.count('  1\n') == 2 and '  0\n' not in code, code)
+    cases.append('virtual registrations and wire decoders share the locked partition')
     raises(lambda: run_family([family('QX', 'Handler.f', 'handler f:a', ['Int32']),
                                family('QX', 'Handler.f', 'handler f:b', ['Int32'])]), ValueError, 'native parameter types')
     cases.append('ambiguous function callbacks are a generation error, never a hash')

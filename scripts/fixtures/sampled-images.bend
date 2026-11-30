@@ -50,26 +50,26 @@ def configure(+shader: Qt.QSGMaterialShader) -> Qt.Action(Unit):
     Qt.QSGMaterialShader.configureShaderFileViews(shader, Qt.QSGMaterialShader.Stage.FragmentStage(), path, Qt.Int32{1})
     Qt.QShader.with(Unit, Qt.CallbackProbe.samplerShader(), value => configure_value(shader, value))
 
-def forward(state: Qt.QSGMaterialShader.RenderState, binding: Qt.Int32, +existing: Qt.QSGTexture, material: Qt.QSGMaterial, previous: Qt.QSGMaterial, +shader: Qt.QSGMaterialShader) -> Qt.Action(Unit):
+def forward(state: Qt.QSGMaterialShader.RenderState, binding: Qt.Int32, +existing: Qt.QSGTexture, material: Qt.QSGMaterial, previous: Maybe<&2, Qt.QSGMaterial>, +shader: Qt.QSGMaterialShader) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     rejected: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QSGMaterialShader.configureShaderFile(shader, Qt.QSGMaterialShader.Stage.FragmentStage(), "unused.qsb"))
     protected_rejected(rejected)
     result: List<&2, Qt.QSGTexture> <- Qt.QSGMaterialShader.updateSampledImage(shader, state, binding, existing <> existing <> Nil{}, material, previous)
     forward_result(result)
 
-def forward_args(state: Qt.QSGMaterialShader.RenderState, binding: Qt.Int32, textures: List<&2, Qt.QSGTexture>, material: Qt.QSGMaterial, previous: Qt.QSGMaterial) -> Qt.Action(Unit):
+def forward_args(state: Qt.QSGMaterialShader.RenderState, binding: Qt.Int32, textures: List<&2, Qt.QSGTexture>, material: Qt.QSGMaterial, previous: Maybe<&2, Qt.QSGMaterial>) -> Qt.Action(Unit):
   match textures:
     case old <> existing <> Nil{}:
       Qt.QSGMaterialShader.with(Unit, Qt.CallbackProbe.newSamplerBase(), shader => forward(state, binding, existing, material, previous, shader))
     case _: Qt.Action.fail(Unit, 22, "Forward sampled-image inputs have the wrong extent")
 
-def answered(mode: U32, +state: Qt.QSGMaterialShader.RenderState, +binding: Qt.Int32, +textures: List<&2, Qt.QSGTexture>, +material: Qt.QSGMaterial, +previous: Qt.QSGMaterial) -> Qt.Action(List<&2, Qt.QSGTexture>):
+def answered(mode: U32, +state: Qt.QSGMaterialShader.RenderState, +binding: Qt.Int32, +textures: List<&2, Qt.QSGTexture>, +material: Qt.QSGMaterial, +previous: Maybe<&2, Qt.QSGMaterial>) -> Qt.Action(List<&2, Qt.QSGTexture>):
   do Qt.Action<List<&2, Qt.QSGTexture>>:
     Qt.QSGMaterialShader.with(Unit, Qt.QSGMaterialShader.newOverride(), shader => configure(shader))
     forward_args(state, binding, textures, material, previous)
     reply(mode, textures)
 
-def sampled(mode: U32, state: Qt.QSGMaterialShader.RenderState, binding: Qt.Int32, textures: List<&2, Qt.QSGTexture>, material: Qt.QSGMaterial, previous: Qt.QSGMaterial) -> Qt.Action(List<&2, Qt.QSGTexture>):
+def sampled(mode: U32, state: Qt.QSGMaterialShader.RenderState, binding: Qt.Int32, textures: List<&2, Qt.QSGTexture>, material: Qt.QSGMaterial, previous: Maybe<&2, Qt.QSGMaterial>) -> Qt.Action(List<&2, Qt.QSGTexture>):
   answered(mode, state, binding, textures, material, previous)
 
 # The probe answers how many textures shader destruction released.

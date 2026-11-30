@@ -7,10 +7,10 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
     case False{}: Qt.Action.fail(Unit, 1, message)
 
 # Qt takes the new device; the error text is an output argument.
-def create_device(state: Unit, name: String, error: Maybe<&2, String>) -> Qt.Action(Qt.CallbackReply_Owned_QCanBusDevice_Optional_String):
-  do Qt.Action<Qt.CallbackReply_Owned_QCanBusDevice_Optional_String>:
+def create_device(state: Unit, name: String, error: Maybe<&2, String>) -> Qt.Action(Qt.CallbackReply_Owned_Nullable_QCanBusDevice_Optional_String):
+  do Qt.Action<Qt.CallbackReply_Owned_Nullable_QCanBusDevice_Optional_String>:
     device: Qt.QCanBusDevice <- Qt.QCanBusDevice.newOverride()
-    return Qt.CallbackReply_Owned_QCanBusDevice_Optional_String{device, Some{"created"}}
+    return Qt.CallbackReply_Owned_Nullable_QCanBusDevice_Optional_String{Some{device}, Some{"created"}}
 
 def available_devices(state: Unit, error: Maybe<&2, String>) -> Qt.Action(Qt.CallbackReply_List_QCanBusDeviceInfo_Optional_String):
   Qt.Action.pure(Qt.CallbackReply_List_QCanBusDeviceInfo_Optional_String, Qt.CallbackReply_List_QCanBusDeviceInfo_Optional_String{Nil{}, Some{"queried"}})

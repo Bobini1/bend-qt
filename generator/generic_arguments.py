@@ -15,7 +15,8 @@ def parameters(g, f):
     for a in f['arguments']:
         t = a['type']
         if t['name'] == 'void' and t['pointers']:
-            converted = dict(kind='value', name='MetaStorage', cpp='MetaStorage', bend='MetaStorage', raw='U32', pointer=False)
+            converted = dict(kind='value', name='MetaStorage', cpp='MetaStorage', bend='MetaStorage', raw='U32',
+                             pointer=False, nullable=constructor(f))
         elif t['name'] == 'char' and t['pointers']:
             converted = dict(kind='string', cpp='QString', bend='String', raw='String')
         else:
@@ -26,7 +27,8 @@ def parameters(g, f):
 
 def adapt(g, f):
     if f['declaring_class'] in TYPES and f['name'] == 'data':
-        return dict(kind='value', name='MetaStorage', cpp='MetaStorage', bend='MetaStorage', raw='U32', generic_data=True)
+        return dict(kind='value', name='MetaStorage', cpp='MetaStorage', bend='MetaStorage', raw='U32',
+                    generic_data=True, nullable=True)
     return None
 
 

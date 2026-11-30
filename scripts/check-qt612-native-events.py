@@ -32,14 +32,14 @@ def reply(out: Maybe<&2, Qt.Int64>) -> Qt.@REPLY@:
     case None{}: Qt.@REPLY@{True{}, None{}}
     case Some{value}: Qt.@REPLY@{True{}, Some{Qt.Int64{42, 0}}}
 
-def forwarded(value: Qt.Outputs_Bool_Int64) -> Qt.Action(Unit):
+def forwarded(value: Qt.QAbstractNativeEventFilter.nativeEventFilter.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_Bool_Int64{accepted, number}:
+    case Qt.QAbstractNativeEventFilter.nativeEventFilter.Result{accepted, number}:
       require(accepted && U32.is_eq(Qt.Int64.lo(number), 42), "Native event forwarding lost result output")
 
 def forward(+event: Qt.NativeEvent, event_type: Qt.QByteArray, oracle: Qt.QAbstractNativeEventFilter) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    result: Qt.Outputs_Bool_Int64 <- Qt.QAbstractNativeEventFilter.nativeEventFilter(oracle, event_type, event)
+    result: Qt.QAbstractNativeEventFilter.nativeEventFilter.Result <- Qt.QAbstractNativeEventFilter.nativeEventFilter(oracle, event_type, event)
     forwarded(result)
 
 def header(+value: Qt.QByteArray) -> Qt.Action(Unit):

@@ -56,7 +56,7 @@ def initialize_derived(state: Unit, value: Qt.ObjectType.Instance(Derived())) ->
 
 def meta_method(self: Qt.QObject, signature: String) -> Qt.Action(Qt.QMetaMethod):
   do Qt.Action<Qt.QMetaMethod>:
-    +meta: Qt.QMetaObject <- Qt.QObject.metaObject(self)
+    +meta: Qt.QMetaObject <- Qt.Action.requireSome(Qt.QMetaObject, Qt.QObject.metaObject(self))
     +index: Qt.Int32 <- Qt.QMetaObject.indexOfMethod(meta, signature)
     require(U32.is_ne(Qt.Int32.word(index), 4294967295), "Method metadata is missing")
     Qt.QMetaObject.method(meta, index)
@@ -104,13 +104,13 @@ def inspect(+self: Qt.QObject) -> Qt.Action(Unit):
 def qml(+version: U32, expected: String) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +engine: Qt.QQmlEngine <- Qt.QQmlEngine.new()
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, Qt.QObject{0})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
     source: Qt.QByteArray <- Qt.QByteArray.fromUtf8("import Bend.MethodMetadata 1." ++ U32.show(version) ++ "\nSubject { property string result: typeof compose === 'function' ? compose('qml', 4) : 'hidden'; property string directResult: direct() }")
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, source, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "Method metadata QML did not compile")
-    +root: Qt.QObject <- Qt.QQmlComponent.create__QQmlContext(component, Qt.QQmlContext{0})
+    +root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{}))
     result: Qt.QVariant <- Qt.QQmlProperty.read__QObject_String(root, "result")
     value: String <- Qt.QVariant.toString(result)
     require(String.eq(value, expected), "QML ignored method revision")
@@ -133,13 +133,13 @@ def qml_derived() -> Qt.Action(Unit):
     +registration: Qt.Qml.Registration(Derived()) <- Qt.Qml.registerTypeRevision(~Derived(), "Bend.DerivedMethodMetadata", 1, 0, "Derived", 2)
     Qt.Qml.handleCreate(~Derived(), ~Unit, ~initialize_derived, registration, Unit{})
     +engine: Qt.QQmlEngine <- Qt.QQmlEngine.new()
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, Qt.QObject{0})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
     source: Qt.QByteArray <- Qt.QByteArray.fromUtf8("import Bend.DerivedMethodMetadata 1.0\nDerived { property string result: compose('qml', 5) }")
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, source, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "Derived method QML did not compile")
-    root: Qt.QObject <- Qt.QQmlComponent.create__QQmlContext(component, Qt.QQmlContext{0})
+    root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{}))
     result: Qt.QVariant <- Qt.QQmlProperty.read__QObject_String(root, "result")
     value: String <- Qt.QVariant.toString(result)
     require(String.eq(value, "derived-qml5"), "QML did not route the overriding method")

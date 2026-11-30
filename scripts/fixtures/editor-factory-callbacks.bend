@@ -6,8 +6,11 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
     case True{}: Qt.Action.pure(Unit, Unit{})
     case False{}: Qt.Action.fail(Unit, 1, message)
 
-def create_widget(state: Unit, parent: Qt.QWidget) -> Qt.Action(Qt.QWidget):
-  Qt.QWidget.new()
+def create_widget(state: Unit, parent: Maybe<&2, Qt.QWidget>) -> Qt.Action(Maybe<&2, Qt.QWidget>):
+  do Qt.Action<Maybe<&2, Qt.QWidget>>:
+    require(Maybe.is_none(&2, Qt.QWidget, parent), "The native factory supplied an unexpected editor parent")
+    value: Qt.QWidget <- Qt.QWidget.new()
+    return Some{value}
 
 def property_name(state: Unit) -> Qt.Action(Qt.QByteArray):
   Qt.QByteArray.fromBytes(116 <> 101 <> 115 <> 116 <> Nil{})

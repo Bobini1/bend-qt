@@ -23,23 +23,23 @@ def write_color(+stream: Qt.QDataStream, color: Qt.QColor) -> Qt.Action(Unit):
 def write(stream: Qt.QDataStream) -> Qt.Action(Unit):
   Qt.QColor.with(Unit, Qt.QColor.new__Int32_Int32_Int32_Int32(Qt.Int32{17}, Qt.Int32{34}, Qt.Int32{51}, Qt.Int32{255}), color => write_color(stream, color))
 
-def read_header(stream: Qt.QDataStream, value: Qt.Outputs_QDataStream_Int32) -> Qt.Action(Unit):
+def read_header(stream: Qt.QDataStream, value: Qt.QDataStream.op_shift_right__Int32.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_QDataStream_Int32{alias, header}:
+    case Qt.QDataStream.op_shift_right__Int32.Result{alias, header}:
       do Qt.Action<Unit>:
         stream_identity(stream, alias)
         require(U32.is_eq(Qt.Int32.word(header), 16909060), "Binary integer roundtrip changed")
 
-def read_text(stream: Qt.QDataStream, value: Qt.Outputs_QDataStream_String) -> Qt.Action(Unit):
+def read_text(stream: Qt.QDataStream, value: Qt.QDataStream.op_shift_right__String.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_QDataStream_String{alias, text}:
+    case Qt.QDataStream.op_shift_right__String.Result{alias, text}:
       do Qt.Action<Unit>:
         stream_identity(stream, alias)
         require(String.eq(text, "Bend Qt"), "Binary QString roundtrip changed")
 
-def past_end(+stream: Qt.QDataStream, value: Qt.Outputs_QDataStream_Int32) -> Qt.Action(Unit):
+def past_end(+stream: Qt.QDataStream, value: Qt.QDataStream.op_shift_right__Int32.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_QDataStream_Int32{alias, ignored}:
+    case Qt.QDataStream.op_shift_right__Int32.Result{alias, ignored}:
       do Qt.Action<Unit>:
         stream_identity(stream, alias)
         status: Qt.QDataStream.Status <- Qt.QDataStream.status(stream)
@@ -53,12 +53,12 @@ def read_color(+stream: Qt.QDataStream, +color: Qt.QColor) -> Qt.Action(Unit):
     green: Qt.Int32 <- Qt.QColor.green(color)
     blue: Qt.Int32 <- Qt.QColor.blue(color)
     require(U32.is_eq(Qt.Int32.word(red), 17) && U32.is_eq(Qt.Int32.word(green), 34) && U32.is_eq(Qt.Int32.word(blue), 51), "Free extraction operator did not mutate its QColor reference")
-    Qt.Outputs_QDataStream_String.with(Unit, Qt.QDataStream.op_shift_right__String(stream, ""), value => read_text(stream, value))
-    Qt.Outputs_QDataStream_Int32.with(Unit, Qt.QDataStream.op_shift_right__Int32(stream, Qt.Int32{0}), value => past_end(stream, value))
+    Qt.QDataStream.op_shift_right__String.Result.with(Unit, Qt.QDataStream.op_shift_right__String(stream, ""), value => read_text(stream, value))
+    Qt.QDataStream.op_shift_right__Int32.Result.with(Unit, Qt.QDataStream.op_shift_right__Int32(stream, Qt.Int32{0}), value => past_end(stream, value))
 
 def read(+stream: Qt.QDataStream) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.Outputs_QDataStream_Int32.with(Unit, Qt.QDataStream.op_shift_right__Int32(stream, Qt.Int32{0}), value => read_header(stream, value))
+    Qt.QDataStream.op_shift_right__Int32.Result.with(Unit, Qt.QDataStream.op_shift_right__Int32(stream, Qt.Int32{0}), value => read_header(stream, value))
     Qt.QColor.with(Unit, Qt.QColor.new(), color => read_color(stream, color))
 
 def binary_prefix(bytes: List<&2, U32>) -> Qt.Action(Unit):
@@ -69,7 +69,7 @@ def binary_prefix(bytes: List<&2, U32>) -> Qt.Action(Unit):
 
 def binary(+bytes: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QDataStream.with(Unit, Qt.QDataStream.new__QByteArray_QIODeviceBase_OpenModeFlag(bytes, Qt.QIODeviceBase.OpenModeFlag.WriteOnly()), write)
+    Qt.QDataStream.with(Unit, Qt.QDataStream.new__QByteArray_QIODeviceBase_OpenModeFlag(Some{bytes}, Qt.QIODeviceBase.OpenModeFlag.WriteOnly()), write)
     data: List<&2, U32> <- Qt.QByteArray.toBytes(bytes)
     binary_prefix(data)
     Qt.QDataStream.with(Unit, Qt.QDataStream.new__QByteArray(bytes), stream => read(stream))

@@ -68,17 +68,17 @@ def optional_text(input: Maybe<&2, String>) -> Maybe<&2, String>:
     case Some{old}: Some{"Bend provider error"}
     case None{}: None{}
 
-def geocoding(state: Unit, parameters: List<&2, Qt.PairValue<String, Qt.QVariant>>, error: Maybe<&2, Qt.QGeoServiceProvider.Error>, message: Maybe<&2, String>) -> Qt.Action(Qt.CallbackReply_Owned_QGeoCodingManagerEngine_Optional_QGeoServiceProvider_Error_Optional_String):
-  Qt.Action.pure(Qt.CallbackReply_Owned_QGeoCodingManagerEngine_Optional_QGeoServiceProvider_Error_Optional_String,
-    Qt.CallbackReply_Owned_QGeoCodingManagerEngine_Optional_QGeoServiceProvider_Error_Optional_String{Qt.QGeoCodingManagerEngine{0}, optional_error(error), optional_text(message)})
+def geocoding(state: Unit, parameters: List<&2, Qt.PairValue<String, Qt.QVariant>>, error: Maybe<&2, Qt.QGeoServiceProvider.Error>, message: Maybe<&2, String>) -> Qt.Action(Qt.CallbackReply_Owned_Nullable_QGeoCodingManagerEngine_Optional_QGeoServiceProvider_Error_Optional_String):
+  Qt.Action.pure(Qt.CallbackReply_Owned_Nullable_QGeoCodingManagerEngine_Optional_QGeoServiceProvider_Error_Optional_String,
+    Qt.CallbackReply_Owned_Nullable_QGeoCodingManagerEngine_Optional_QGeoServiceProvider_Error_Optional_String{None{}, optional_error(error), optional_text(message)})
 
-def places(state: Unit, parameters: List<&2, Qt.PairValue<String, Qt.QVariant>>, error: Maybe<&2, Qt.QGeoServiceProvider.Error>, message: Maybe<&2, String>) -> Qt.Action(Qt.CallbackReply_Owned_QPlaceManagerEngine_Optional_QGeoServiceProvider_Error_Optional_String):
-  Qt.Action.pure(Qt.CallbackReply_Owned_QPlaceManagerEngine_Optional_QGeoServiceProvider_Error_Optional_String,
-    Qt.CallbackReply_Owned_QPlaceManagerEngine_Optional_QGeoServiceProvider_Error_Optional_String{Qt.QPlaceManagerEngine{0}, optional_error(error), optional_text(message)})
+def places(state: Unit, parameters: List<&2, Qt.PairValue<String, Qt.QVariant>>, error: Maybe<&2, Qt.QGeoServiceProvider.Error>, message: Maybe<&2, String>) -> Qt.Action(Qt.CallbackReply_Owned_Nullable_QPlaceManagerEngine_Optional_QGeoServiceProvider_Error_Optional_String):
+  Qt.Action.pure(Qt.CallbackReply_Owned_Nullable_QPlaceManagerEngine_Optional_QGeoServiceProvider_Error_Optional_String,
+    Qt.CallbackReply_Owned_Nullable_QPlaceManagerEngine_Optional_QGeoServiceProvider_Error_Optional_String{None{}, optional_error(error), optional_text(message)})
 
-def routing(state: Unit, parameters: List<&2, Qt.PairValue<String, Qt.QVariant>>, error: Maybe<&2, Qt.QGeoServiceProvider.Error>, message: Maybe<&2, String>) -> Qt.Action(Qt.CallbackReply_Owned_QGeoRoutingManagerEngine_Optional_QGeoServiceProvider_Error_Optional_String):
-  Qt.Action.pure(Qt.CallbackReply_Owned_QGeoRoutingManagerEngine_Optional_QGeoServiceProvider_Error_Optional_String,
-    Qt.CallbackReply_Owned_QGeoRoutingManagerEngine_Optional_QGeoServiceProvider_Error_Optional_String{Qt.QGeoRoutingManagerEngine{0}, optional_error(error), optional_text(message)})
+def routing(state: Unit, parameters: List<&2, Qt.PairValue<String, Qt.QVariant>>, error: Maybe<&2, Qt.QGeoServiceProvider.Error>, message: Maybe<&2, String>) -> Qt.Action(Qt.CallbackReply_Owned_Nullable_QGeoRoutingManagerEngine_Optional_QGeoServiceProvider_Error_Optional_String):
+  Qt.Action.pure(Qt.CallbackReply_Owned_Nullable_QGeoRoutingManagerEngine_Optional_QGeoServiceProvider_Error_Optional_String,
+    Qt.CallbackReply_Owned_Nullable_QGeoRoutingManagerEngine_Optional_QGeoServiceProvider_Error_Optional_String{None{}, optional_error(error), optional_text(message)})
 
 def prompt(state: Unit, origin: Qt.QUrl, message: String, default: String, result: Maybe<&2, String>) -> Qt.Action(Qt.CallbackReply_Bool_Optional_String):
   Qt.Action.pure(Qt.CallbackReply_Bool_Optional_String, Qt.CallbackReply_Bool_Optional_String{True{}, Some{"Bend answer"}})

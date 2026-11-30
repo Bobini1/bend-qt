@@ -13,7 +13,6 @@ def permission(result: Result<&1, &1, U32 & String, Unit>) -> Qt.Action(Unit):
 
 def check(+device: Qt.QInputDevice) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    require(Bool.not(U32.is_eq(Qt.QInputDevice.word(device), 0)), "Qt has no primary keyboard")
     first: String <- Qt.QInputDevice.objectName(device)
     mutation: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QInputDevice.setObjectName(device, "forbidden const mutation"))
     permission(mutation)
@@ -23,14 +22,14 @@ def check(+device: Qt.QInputDevice) -> Qt.Action(Unit):
     permission(deletion)
     second: String <- Qt.QInputDevice.objectName(device)
     require(String.eq(first, second), "Const-view rejection changed native state")
-    +again: Qt.QInputDevice <- Qt.QInputDevice.primaryKeyboard__String("")
+    +again: Qt.QInputDevice <- Qt.Action.requireSome(Qt.QInputDevice, Qt.QInputDevice.primaryKeyboard__String(""))
     require(U32.is_eq(Qt.QInputDevice.word(device), Qt.QInputDevice.word(again)), "Const getter changed native identity")
     name: String <- Qt.QInputDevice.name(again)
     return Unit{}
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    device: Qt.QInputDevice <- Qt.QInputDevice.primaryKeyboard__String("")
+    device: Qt.QInputDevice <- Qt.Action.requireSome(Qt.QInputDevice, Qt.QInputDevice.primaryKeyboard__String(""))
     before: U32 <- Qt.Runtime.liveObjects()
     check(device)
     after: U32 <- Qt.Runtime.liveObjects()

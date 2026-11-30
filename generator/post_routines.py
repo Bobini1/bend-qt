@@ -15,14 +15,14 @@ def emit(g):
         'def Internal.PostRoutine.apply(~S: Data, ~f: S -> Action(Unit), state: S, call: U32) -> Action(Unit):',
         '  do Action<Unit>:',
         '    f(state)',
-        '    Handler.answer(call, WireScalar{0, 0})', '',
-        'def Internal.PostRoutine.run(~S: Data, ~f: S -> Action(Unit), state: S, request: Maybe<&2, HandlerRequest>) -> Action(Unit):',
+        '    Internal.Handler.answer(call, WireScalar{0, 0})', '',
+        'def Internal.PostRoutine.run(~S: Data, ~f: S -> Action(Unit), state: S, request: Maybe<&2, Internal.HandlerRequest>) -> Action(Unit):',
         '  match request:',
-        '    case None{}: Handler.malformed(Unit)',
-        '    case Some{HandlerRequest{call, arguments}}: Internal.PostRoutine.apply(~S, ~f, state, call)', '',
+        '    case None{}: Internal.Handler.malformed(Unit)',
+        '    case Some{Internal.HandlerRequest{call, arguments}}: Internal.PostRoutine.apply(~S, ~f, state, call)', '',
         'def Internal.PostRoutine.invoke(~S: Data, ~f: S -> Action(Unit), pair: S & Wire) -> Action(Unit):',
         '  match pair:',
-        '    case (state, wire): Internal.PostRoutine.run(~S, ~f, state, HandlerRequest.decode(wire))', '']
+        '    case (state, wire): Internal.PostRoutine.run(~S, ~f, state, Internal.HandlerRequest.decode(wire))', '']
     operations = {}
     for public, params, result, function, has_self in [
         ('PostRoutine.add', [('state', effect_transport.handler('S -> Action(Unit)', 'Internal.PostRoutine.invoke'))], handle, 'add', False),

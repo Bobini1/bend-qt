@@ -4,16 +4,16 @@ import Base
 # arguments. A handler runs on Qt's own stack and Qt waits for it, as it does
 # for a C++ slot or override. Its arguments are valid during the call: copy a
 # Qt value to keep it longer.
-type HandlerRequest is Data:
-  HandlerRequest{call: U32, arguments: Wire}
+type Internal.HandlerRequest is Data:
+  Internal.HandlerRequest{call: U32, arguments: Wire}
 
-def HandlerRequest.decode(value: Wire) -> Maybe<&2, HandlerRequest>:
+def Internal.HandlerRequest.decode(value: Wire) -> Maybe<&2, Internal.HandlerRequest>:
   match value:
     case WireSequence{WireScalar{call, 0} <> arguments <> Nil{}}:
-      Some{HandlerRequest{call, arguments}}
+      Some{Internal.HandlerRequest{call, arguments}}
     case _: None{}
 
-def Handler.malformed(-A: Type) -> Action(A):
+def Internal.Handler.malformed(-A: Type) -> Action(A):
   Action.fail(A, 22, "Malformed Qt handler request")
 
 # A virtual method handler that fails with this result asks Qt to run the C++

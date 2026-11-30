@@ -38,12 +38,12 @@ def changed_controller(+engine: Qt.QQmlEngine, +controller: Qt.QQmlIncubationCon
     Qt.IncubationFlag.store(flag, True{})
     waiting: Chan(Result<&1, &1, U32 & String, Unit>) <- Qt.Action.lift(Chan(Result<&1, &1, U32 & String, Unit>), IO.fork(Result<&1, &1, U32 & String, Unit>, Qt.run(Unit, Qt.QQmlIncubationController.incubateWhile__IncubationFlag(controller, flag))))
     Qt.Action.lift(Unit, IO.sleep(2))
-    Qt.QQmlEngine.setIncubationController(engine, Qt.QQmlIncubationController{0})
-    detached: Qt.QQmlEngine <- Qt.QQmlIncubationController.engine(controller)
-    require(U32.is_eq(Qt.QQmlEngine.word(detached), 0), "Detached controller returned an engine")
+    Qt.QQmlEngine.setIncubationController(engine, None{})
+    detached: Maybe<&2, Qt.QQmlEngine> <- Qt.QQmlIncubationController.engine(controller)
+    require(Maybe.is_none(&2, Qt.QQmlEngine, detached), "Detached controller returned an engine")
     result: Result<&1, &1, U32 & String, Unit> <- Qt.Action.lift(Result<&1, &1, U32 & String, Unit>, IO.join(Result<&1, &1, U32 & String, Unit>, waiting))
     expected(116, result)
-    Qt.QQmlEngine.setIncubationController(engine, controller)
+    Qt.QQmlEngine.setIncubationController(engine, Some{controller})
 
 def canceled(+engine: Qt.QQmlEngine, +controller: Qt.QQmlIncubationController, +incubator: Qt.QQmlIncubator, +flag: Qt.IncubationFlag) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -62,8 +62,8 @@ def canceled(+engine: Qt.QQmlEngine, +controller: Qt.QQmlIncubationController, +
     Qt.QQmlIncubationController.incubateWhile__IncubationFlag(controller, flag)
     ready: Bool <- Qt.QQmlIncubator.isReady(incubator)
     require(ready, "Incubation did not resume to Ready")
-    Qt.QObject.with(Unit, Qt.QQmlIncubator.object(incubator), root)
-    Qt.QQmlEngine.setIncubationController(engine, Qt.QQmlIncubationController{0})
+    Qt.QObject.with(Unit, Qt.Action.requireSome(Qt.QObject, Qt.QQmlIncubator.object(incubator)), root)
+    Qt.QQmlEngine.setIncubationController(engine, None{})
 
 def flag(+engine: Qt.QQmlEngine, +controller: Qt.QQmlIncubationController, +incubator: Qt.QQmlIncubator, +flag: Qt.IncubationFlag) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -75,7 +75,7 @@ def flag(+engine: Qt.QQmlEngine, +controller: Qt.QQmlIncubationController, +incu
 
 def incubator(engine: Qt.QQmlEngine, controller: Qt.QQmlIncubationController, component: Qt.QQmlComponent, +incubator: Qt.QQmlIncubator) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QQmlComponent.create__QQmlIncubator_QQmlContext_QQmlContext(component, incubator, Qt.QQmlContext{0}, Qt.QQmlContext{0})
+    Qt.QQmlComponent.create__QQmlIncubator_QQmlContext_QQmlContext(component, incubator, None{}, None{})
     loading: Bool <- Qt.QQmlIncubator.isLoading(incubator)
     require(loading, "QML creation unexpectedly ran synchronously")
     Qt.IncubationFlag.with(Unit, Qt.IncubationFlag.new(True{}), value => flag(engine, controller, incubator, value))
@@ -93,10 +93,10 @@ def component(engine: Qt.QQmlEngine, controller: Qt.QQmlIncubationController, +c
 
 def controller(+engine: Qt.QQmlEngine, +controller: Qt.QQmlIncubationController) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QQmlEngine.setIncubationController(engine, controller)
-    attached: Qt.QQmlEngine <- Qt.QQmlIncubationController.engine(controller)
+    Qt.QQmlEngine.setIncubationController(engine, Some{controller})
+    attached: Qt.QQmlEngine <- Qt.Action.requireSome(Qt.QQmlEngine, Qt.QQmlIncubationController.engine(controller))
     require(U32.is_eq(Qt.QQmlEngine.word(attached), Qt.QQmlEngine.word(engine)), "Idle controller lost its engine association")
-    Qt.QQmlComponent.with(Unit, Qt.QQmlComponent.new__QQmlEngine_QObject(engine, Qt.QObject{0}), value => component(engine, controller, value))
+    Qt.QQmlComponent.with(Unit, Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{}), value => component(engine, controller, value))
 
 def engine(+engine: Qt.QQmlEngine) -> Qt.Action(Unit):
   Qt.QQmlIncubationController.with(Unit, Qt.QQmlIncubationController.new(), value => controller(engine, value))

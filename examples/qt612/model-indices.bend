@@ -216,13 +216,13 @@ def unobserved_source(+holder: Qt.QStandardItemModel, +position: Qt.QModelIndex,
   Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index__Int32_Int32(source, Qt.Int32{0}, Qt.Int32{0}), index => unobserved_index(source, holder, position, index))
 
 def unobserved_position(+holder: Qt.QStandardItemModel, +position: Qt.QModelIndex) -> Qt.Action(Unit):
-  Qt.QStandardItemModel.with(Unit, Qt.QStandardItemModel.new__Int32_Int32_QObject(Qt.Int32{1}, Qt.Int32{1}, Qt.QObject{0}), source => unobserved_source(holder, position, source))
+  Qt.QStandardItemModel.with(Unit, Qt.QStandardItemModel.new__Int32_Int32_QObject(Qt.Int32{1}, Qt.Int32{1}, None{}), source => unobserved_source(holder, position, source))
 
 def unobserved_model(+holder: Qt.QStandardItemModel) -> Qt.Action(Unit):
   Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index__Int32_Int32(holder, Qt.Int32{0}, Qt.Int32{0}), position => unobserved_position(holder, position))
 
 def model(body: Qt.QStandardItemModel -> Qt.Action(Unit)) -> Qt.Action(Unit):
-  Qt.QStandardItemModel.with(Unit, Qt.QStandardItemModel.new__Int32_Int32_QObject(Qt.Int32{1}, Qt.Int32{1}, Qt.QObject{0}), body)
+  Qt.QStandardItemModel.with(Unit, Qt.QStandardItemModel.new__Int32_Int32_QObject(Qt.Int32{1}, Qt.Int32{1}, None{}), body)
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

@@ -20,7 +20,7 @@ def copied(object: Qt.QObject, original: Qt.Qt3DCore.QNodeIdTypePair, copy: Qt.Q
   do Qt.Action<Unit>:
     Qt.Qt3DCore.QNodeIdTypePair.destroy(original)
     Qt.QObject.destroy(object)
-    Qt.QMetaObject.with(Unit, Qt.Qt3DCore.QNodeIdTypePair.Fields.type(copy), meta => metadata(meta, "QObject"))
+    Qt.QMetaObject.with(Unit, Qt.Action.requireSome(Qt.QMetaObject, Qt.Qt3DCore.QNodeIdTypePair.Fields.type(copy)), meta => metadata(meta, "QObject"))
 
 def pair(+object: Qt.QObject, +original: Qt.Qt3DCore.QNodeIdTypePair) -> Qt.Action(Unit):
   Qt.Qt3DCore.QNodeIdTypePair.with(Unit, Qt.Qt3DCore.QNodeIdTypePair.new__Qt3DCore_QNodeIdTypePair(original), copy => copied(object, original, copy))
@@ -32,12 +32,12 @@ def original_metadata(+object: Qt.QObject, +meta: Qt.QMetaObject) -> Qt.Action(U
   Qt.Qt3DCore.QNodeId.with(Unit, Qt.Qt3DCore.QNodeId.new(), id => node_id(object, meta, id))
 
 def object(+value: Qt.QObject) -> Qt.Action(Unit):
-  Qt.QMetaObject.with(Unit, Qt.QObject.metaObject(value), meta => original_metadata(value, meta))
+  Qt.QMetaObject.with(Unit, Qt.Action.requireSome(Qt.QMetaObject, Qt.QObject.metaObject(value)), meta => original_metadata(value, meta))
 
 def empty(value: Qt.Qt3DCore.QNodeIdTypePair) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    meta: Qt.QMetaObject <- Qt.Qt3DCore.QNodeIdTypePair.Fields.type(value)
-    require(U32.is_eq(Qt.QMetaObject.word(meta), 0), "Default metadata field was not null")
+    meta: Maybe<&2, Qt.QMetaObject> <- Qt.Qt3DCore.QNodeIdTypePair.Fields.type(value)
+    require(Maybe.is_none(&2, Qt.QMetaObject, meta), "Default metadata field was not null")
 
 def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

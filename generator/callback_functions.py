@@ -5,8 +5,10 @@ vendored. The handler stays registered while the Qt object stores the function.
 """
 import copy
 import re
+import public_parameters
 import effect_transport
 from callbacks import _conversion, _record, _decode, native, signature_id, bend_ident, ident
+from adapters import nonnull_handle, pointer_contract
 
 
 FUNCTION = re.compile(r'std::function\s*<\s*([^()<>]+)\(([^()]*)\)\s*>')
@@ -94,7 +96,8 @@ def prepare(g):
                 if len(positions) > 1:
                     raise ValueError('Multiple callable arguments need one handler each')
                 position = positions[0] if positions else len(original['arguments'])
-                forward = [g.type(a['type']) for i, a in enumerate(original['arguments']) if i != position]
+                forward = [pointer_contract(original, i + 1, g.type(a['type']))
+                           for i, a in enumerate(original['arguments']) if i != position]
                 if not surface and any(t['kind'] == 'object' or t.get('children') for t in forward):
                     raise ValueError('Stored function arguments require an explicit ownership policy')
                 callback_return, callback_args = signature
@@ -130,6 +133,10 @@ def prepare(g):
                         t['function_string_view'] = True
                     else:
                         t = _conversion(g, source)
+                        # A nested std::function parameter has its own C++ type.
+                        # The outer PySide parameter describes the callable.
+                        if source['pointers'] == 1 and t['kind'] == 'object':
+                            t = g.conversions.register(nonnull_handle(t))
                     if surface and original['declaring_class'] in ('QCanvasPainterWidget', 'QCanvasRhiPaintDriver') and source['name'] == 'QImage':
                         # Qt's image can point into a readback buffer that is
                         # removed immediately after the native callback.
@@ -155,12 +162,13 @@ def prepare(g):
                     method = g.callback_methods[method_id]
                 else:
                     method = dict(function=f, args=args, result=result, native_result=result,
-                                  outputs=[], payload=_record(g, args, 'CallbackArgs_'), method_id=method_id,
+                                  outputs=[], payload=_record(g, args, 'Internal.CallbackArgs_'), method_id=method_id,
                                   public=bend_ident(owner) + '.Handler.' + ident(f['name']) + '_' + str(method_id))
                     g.callback_methods[method_id] = method
                 handlers[handler_key] = method
+                returned = g.type(_type('int') if surface and surface.get('lookup') else original['return'], result=True)
                 item = dict(method=method, function=original, owner=owner, callback_position=position,
-                            forward=forward, return_=g.type(_type('int') if surface and surface.get('lookup') else original['return'], result=True),
+                            forward=forward, return_=pointer_contract(original, 0, returned),
                             native_return=callback_return, native_arguments=callback_args,
                             public=bend_ident(owner) + '.' + ident(original['name']) + 'WithHandler_' + str(signature_id(owner, original)),
                             surface=surface)
@@ -211,9 +219,10 @@ def emit(g):
             lines += ['if (!retention_batch.finish(r, r->result.word, true)) return true;']
         lines += ['return true;']
         g.cases.append(f'case {operation}: {{\n' + '\n'.join('    ' + line for line in lines) + '\n}')
+        names = [name for i, name in enumerate(public_parameters.source_names(f)) if i != item['callback_position']]
         g.emit_effect(item['public'], ([] if f['static'] else [('self', dict(bend=bend_ident(owner), raw='U32'))]) +
-                      [(f'arg{i}', t) for i, t in enumerate(args)] +
-                      [('state', effect_transport.handler(method['handler'], method['public'] + '.invoke'))],
+                      public_parameters.parameters(names, args, bend_ident(owner), item['return_']['bend'], method['handler']) +
+                      [('state', effect_transport.handler(method['handler'], 'Internal.' + method['public'] + '.invoke'))],
                       item['return_'], operation, has_self=not f['static'])
         if 'output_map' in (item.get('surface') or {}) and owner not in cleared:
             cleared.add(owner)

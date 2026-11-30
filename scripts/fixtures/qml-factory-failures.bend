@@ -33,7 +33,7 @@ def FactoryExtended() -> Qt.ObjectType:
 def make_related(label: String, target: Qt.QObject) -> Qt.Action(Qt.ObjectType.Instance(NonDefaultRelated())):
   do Qt.Action<Qt.ObjectType.Instance(NonDefaultRelated())>:
     +instance: Qt.ObjectType.Instance(NonDefaultRelated()) <- Qt.ObjectType.attachUsing(~NonDefaultRelated(),
-      Qt.QSocketNotifier.newOverride__QSocketNotifier_Type_QObject(Qt.QSocketNotifier.Type.Read(), Qt.QObject{0}))
+      Qt.QSocketNotifier.newOverride__QSocketNotifier_Type_QObject(Qt.QSocketNotifier.Type.Read(), None{}))
     Qt.ObjectType.set(~NonDefaultRelated(), ~value(), instance, label)
     return instance
 
@@ -54,25 +54,25 @@ def expect_error(-A: Type, result: Result<&1, &1, U32 & String, A>, expected: U3
 def create(source: String, expected: U32) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +engine: Qt.QQmlEngine <- Qt.QQmlEngine.new()
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, Qt.QObject{0})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
     data: Qt.QByteArray <- Qt.QByteArray.fromUtf8(source)
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, data, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "QML failure fixture did not compile")
-    result: Result<&1, &1, U32 & String, Qt.QObject> <- Qt.Action.attempt(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, Qt.QQmlContext{0}))
+    result: Result<&1, &1, U32 & String, Qt.QObject> <- Qt.Action.attempt(Qt.QObject, Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{})))
     expect_error(Qt.QObject, result, expected)
 
 def create_valid(source: String, expected: String) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +engine: Qt.QQmlEngine <- Qt.QQmlEngine.new()
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, Qt.QObject{0})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
     data: Qt.QByteArray <- Qt.QByteArray.fromUtf8(source)
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, data, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "Factory-constructed related QML did not compile")
-    root: Qt.QObject <- Qt.QQmlComponent.create__QQmlContext(component, Qt.QQmlContext{0})
+    root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{}))
     value: Qt.QVariant <- Qt.QQmlProperty.read__QObject_String(root, "result")
     text: String <- Qt.QVariant.toString(value)
     require(String.eq(text, expected), "Factory-constructed native related type did not reach QML")

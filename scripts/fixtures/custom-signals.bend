@@ -47,7 +47,7 @@ def metadata(meta: Qt.QMetaObject) -> Qt.Action(Unit):
 
 def emit_once(+object: Qt.QObject, +probe: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QMetaObject.with(Unit, Qt.QObject.metaObject(object), metadata)
+    Qt.QMetaObject.with(Unit, Qt.Action.requireSome(Qt.QMetaObject, Qt.QObject.metaObject(object)), metadata)
     Qt.Signal.emit(~progressChanged(), object, Qt.Int32{42}, "Loading")
     name: String <- Qt.QObject.objectName(probe)
     require(String.eq(name, "finished"), "Signal emission returned before its Bend handlers ran")

@@ -64,21 +64,21 @@ def audio(+format: Qt.QAudioFormat) -> Qt.Action(Unit):
     Qt.QAudioFormat.setSampleFormat(format, Qt.QAudioFormat.SampleFormat.Int16())
     Qt.QByteArray.with(Unit, Qt.QByteArray.fromBytes(255 <> 127 <> Nil{}), bytes => audio_bytes(format, bytes))
 
-def exception(value: Qt.Outputs_QJSValue_List_String) -> Qt.Action(Unit):
+def exception(value: Qt.QJSEngine.evaluate.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_QJSValue_List_String{result, trace}:
+    case Qt.QJSEngine.evaluate.Result{result, trace}:
       require(Bool.not(List.is_empty(&2, String, trace)), "JavaScript exception output pointer lost its stack")
 
 def engine(value: Qt.QJSEngine) -> Qt.Action(Unit):
-  Qt.Outputs_QJSValue_List_String.with(Unit, Qt.QJSEngine.evaluate(value, "throw 42", "bounded-inputs.js", Qt.Int32{1}), exception)
+  Qt.QJSEngine.evaluate.Result.with(Unit, Qt.QJSEngine.evaluate(value, "throw 42", "bounded-inputs.js", Qt.Int32{1}), exception)
 
-def bit_number(value: Qt.Outputs_U32_Bool) -> Qt.Action(Unit):
+def bit_number(value: Qt.QBitArray.toUInt32.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_U32_Bool{number, ok}:
+    case Qt.QBitArray.toUInt32.Result{number, ok}:
       require(ok && U32.is_eq(number, 7), "Scalar success output was not returned")
 
 def bits(value: Qt.QBitArray) -> Qt.Action(Unit):
-  Qt.Outputs_U32_Bool.with(Unit, Qt.QBitArray.toUInt32(value, Qt.QSysInfo.Endian.LittleEndian()), bit_number)
+  Qt.QBitArray.toUInt32.Result.with(Unit, Qt.QBitArray.toUInt32(value, Qt.QSysInfo.Endian.LittleEndian()), bit_number)
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

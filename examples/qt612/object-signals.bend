@@ -137,20 +137,17 @@ def load_source(engine: Qt.QQmlApplicationEngine, source: String, path: String) 
   Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8(source), data =>
     Qt.QUrl.with(Unit, Qt.QUrl.new__String(path), url => Qt.QQmlApplicationEngine.loadData__QByteArray_QUrl(engine, data, url)))
 
-def object_text(+object: Qt.QObject, null: Bool) -> Qt.Action(String):
-  match null:
-    case True{}: Qt.Action.pure(String, "0|null")
-    case False{}:
+def describe_object(value: Maybe<&2, Qt.QObject>) -> Qt.Action(String):
+  match value:
+    case None{}: Qt.Action.pure(String, "0|null")
+    case Some{+object}:
       do Qt.Action<String>:
         name: String <- Qt.QObject.objectName(object)
         return U32.show(Qt.QObject.word(object)) ++ "|" ++ name
 
-def describe_object(+object: Qt.QObject) -> Qt.Action(String):
-  object_text(object, U32.is_eq(Qt.QObject.word(object), 0))
-
 # objectCreated passes a borrowed object, possibly null, and a QUrl copy owned
 # by the call.
-def created(probe: Qt.QObject, object: Qt.QObject, url: Qt.QUrl) -> Qt.Action(Unit):
+def created(probe: Qt.QObject, object: Maybe<&2, Qt.QObject>, url: Qt.QUrl) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     described: String <- describe_object(object)
     text: String <- Qt.QUrl.toString(url)
@@ -198,7 +195,7 @@ def stale_qml_events(+engine: Qt.QQmlApplicationEngine, +probe: Qt.QObject, conn
   do Qt.Action<Unit>:
     load_source(engine, good_qml(), "file:///bend-expired-object-signal.qml")
     +root: Qt.QObject <- created_root(engine, probe, "file:///bend-expired-object-signal.qml")
-    Qt.QObject.with(Unit, Qt.QObject.new(), parent => Qt.QObject.setParent(root, parent))
+    Qt.QObject.with(Unit, Qt.QObject.new(), parent => Qt.QObject.setParent(root, Some{parent}))
     stale: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QObject.objectName(root))
     expect_error(String, stale, 116)
     load_source(engine, good_qml(), "file:///bend-object-signal.qml")
@@ -214,7 +211,7 @@ def stale_qml_case(+engine: Qt.QQmlApplicationEngine) -> Qt.Action(Unit):
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QActionGroup.with(Unit, Qt.QActionGroup.new(Qt.QObject{0}), group => action_group_case(group))
+    Qt.QActionGroup.with(Unit, Qt.QActionGroup.new(None{}), group => action_group_case(group))
     empty()
     Qt.QQmlApplicationEngine.with(Unit, Qt.QQmlApplicationEngine.new(), engine => qml_case(engine))
     empty()

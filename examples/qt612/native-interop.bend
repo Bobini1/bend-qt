@@ -42,7 +42,7 @@ def key_owner(+value: Qt.QSslKey) -> Qt.Action(Unit):
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QLibrary.with(Unit, Qt.QLibrary.new__String_QObject("libc.so.6", Qt.QObject{0}), value => library(value))
+    Qt.QLibrary.with(Unit, Qt.QLibrary.new__String_QObject("libc.so.6", None{}), value => library(value))
     Qt.QSslKey.with(Unit, Qt.QSslKey.new(), value => key_owner(value))
     count: U32 <- Qt.Runtime.liveObjects()
     require(U32.is_eq(count, 0), "Native interoperability scopes leaked handles")

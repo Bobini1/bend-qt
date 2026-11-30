@@ -17,12 +17,18 @@ def event_test(state: Unit, event: Qt.QEvent) -> Qt.Action(Bool):
 def on_transition(state: Qt.QObject, event: Qt.QEvent) -> Qt.Action(Unit):
   Qt.QObject.setObjectName(state, "called")
 
-def verify(+transition: Qt.QAbstractTransition, +source: Qt.QState) -> Qt.Action(Unit):
+def hierarchy(expected: Maybe<&2, Qt.QState>, actual: Maybe<&2, Qt.QState>, parent: Maybe<&2, Qt.QObject>) -> Qt.Action(Unit):
+  match expected actual parent:
+    case None{} None{} None{}: Qt.Action.pure(Unit, Unit{})
+    case Some{+source} Some{state} Some{owner}:
+      require(U32.is_eq(Qt.QState.word(state), Qt.QState.word(source)) && U32.is_eq(Qt.QObject.word(owner), Qt.QState.word(source)), "Transition lost its source-state identity")
+    case _ _ _: Qt.Action.fail(Unit, 1, "Transition source-state or parent presence changed")
+
+def verify(+transition: Qt.QAbstractTransition, +source: Maybe<&2, Qt.QState>) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    actual: Qt.QState <- Qt.QAbstractTransition.sourceState(transition)
-    require(U32.is_eq(Qt.QState.word(actual), Qt.QState.word(source)), "Transition lost its constructor source state")
-    parent: Qt.QObject <- Qt.QObject.parent(Qt.QAbstractTransition.as_QObject(transition))
-    require(U32.is_eq(Qt.QObject.word(parent), Qt.QState.word(source)), "Native source-state parenting was not preserved")
+    actual: Maybe<&2, Qt.QState> <- Qt.QAbstractTransition.sourceState(transition)
+    parent: Maybe<&2, Qt.QObject> <- Qt.QObject.parent(Qt.QAbstractTransition.as_QObject(transition))
+    hierarchy(source, actual, parent)
     +probe: Qt.QObject <- Qt.QObject.new()
     Qt.QAbstractTransition.Virtual.eventTest.handle(~Unit, ~event_test, transition, Unit{})
     Qt.QAbstractTransition.Virtual.onTransition.handle(~Qt.QObject, ~on_transition, transition, probe)
@@ -34,20 +40,20 @@ def verify(+transition: Qt.QAbstractTransition, +source: Qt.QState) -> Qt.Action
 def objects() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +source: Qt.QState <- Qt.QState.new()
-    +transition: Qt.QAbstractTransition <- Qt.QAbstractTransition.newOverride__QState(source)
-    verify(transition, source)
+    +transition: Qt.QAbstractTransition <- Qt.QAbstractTransition.newOverride__QState(Some{source})
+    verify(transition, Some{source})
     borrowed: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QAbstractTransition.destroy(transition))
     expected(Unit, borrowed, 1)
-    +event: Qt.QEventTransition <- Qt.QEventTransition.newOverride__QState(source)
-    verify(Qt.QEventTransition.as_QAbstractTransition(event), source)
+    +event: Qt.QEventTransition <- Qt.QEventTransition.newOverride__QState(Some{source})
+    verify(Qt.QEventTransition.as_QAbstractTransition(event), Some{source})
     +empty: Qt.QAbstractTransition <- Qt.QAbstractTransition.newOverride()
-    verify(empty, Qt.QState{0})
+    verify(empty, None{})
     +empty_event: Qt.QEventTransition <- Qt.QEventTransition.newOverride__NoArgs()
-    verify(Qt.QEventTransition.as_QAbstractTransition(empty_event), Qt.QState{0})
+    verify(Qt.QEventTransition.as_QAbstractTransition(empty_event), None{})
     Qt.QState.destroy(source)
-    stale: Result<&1, &1, U32 & String, Qt.QState> <- Qt.Action.attempt(Qt.QState, Qt.QAbstractTransition.sourceState(transition))
+    stale: Result<&1, &1, U32 & String, Qt.QState> <- Qt.Action.attempt(Qt.QState, Qt.Action.requireSome(Qt.QState, Qt.QAbstractTransition.sourceState(transition)))
     expected(Qt.QState, stale, 116)
-    stale: Result<&1, &1, U32 & String, Qt.QState> <- Qt.Action.attempt(Qt.QState, Qt.QAbstractTransition.sourceState(Qt.QEventTransition.as_QAbstractTransition(event)))
+    stale: Result<&1, &1, U32 & String, Qt.QState> <- Qt.Action.attempt(Qt.QState, Qt.Action.requireSome(Qt.QState, Qt.QAbstractTransition.sourceState(Qt.QEventTransition.as_QAbstractTransition(event))))
     expected(Qt.QState, stale, 116)
 
 def checks() -> Qt.Action(Unit):

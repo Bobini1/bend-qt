@@ -45,14 +45,14 @@ def opened(+probe: Qt.QObject, +pipe: Qt.QtCoreHelper.QIOPipe) -> Qt.Action(Unit
   do Qt.Action<Unit>:
     ok: Bool <- Qt.QtCoreHelper.QIOPipe.open(pipe, Qt.QIODeviceBase.OpenModeFlag.ReadWrite())
     require(ok, "QIOPipe did not open")
-    Qt.QIODevice.with(Unit, Qt.QtCoreHelper.QIOPipe.end1(pipe), first =>
-      Qt.QIODevice.with(Unit, Qt.QtCoreHelper.QIOPipe.end2(pipe), second => signals(probe, first, second)))
+    Qt.QIODevice.with(Unit, Qt.Action.requireSome(Qt.QIODevice, Qt.QtCoreHelper.QIOPipe.end1(pipe)), first =>
+      Qt.QIODevice.with(Unit, Qt.Action.requireSome(Qt.QIODevice, Qt.QtCoreHelper.QIOPipe.end2(pipe)), second => signals(probe, first, second)))
 
 def retained_view(+pipe: Qt.QtCoreHelper.QIOPipe) -> Qt.Action(Qt.QIODevice):
   do Qt.Action<Qt.QIODevice>:
     ok: Bool <- Qt.QtCoreHelper.QIOPipe.open(pipe, Qt.QIODeviceBase.OpenModeFlag.ReadWrite())
     require(ok, "QIOPipe lifetime test did not open")
-    Qt.QtCoreHelper.QIOPipe.end1(pipe)
+    Qt.Action.requireSome(Qt.QIODevice, Qt.QtCoreHelper.QIOPipe.end1(pipe))
 
 def retained(pipe: Qt.QtCoreHelper.QIOPipe) -> Qt.Action(Qt.QIODevice):
   retained_view(pipe)

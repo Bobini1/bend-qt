@@ -15,7 +15,8 @@ BOOL = dict(kind='bool', bend='Bool', raw='U32')
 
 
 def prepare(g):
-    from callbacks import _conversion, _record
+    from adapters import nonnull_handle, nullable_handle
+    from callbacks import _conversion, _record, _retained_cleanup
     def source(name, pointers=0):
         return dict(name=name, cpp=name + '*' * pointers, pointers=pointers,
                     reference=0, const=False, container=False, enum=False,
@@ -24,13 +25,13 @@ def prepare(g):
     if 'QEasingCurve' in g.ids:
         real = _conversion(g, source('double'))
         g.native_function_callbacks['easing'] = dict(
-            real=real, payload=_record(g, [real], 'EasingArguments_'))
+            real=real, payload=_record(g, [real], 'Internal.EasingArguments_'))
     if {'QAccessible', 'QAccessibleInterface', 'QObject'}.issubset(g.ids):
         text = _conversion(g, source('QString'))
-        obj = _conversion(g, source('QObject', 1))
-        result = _conversion(g, source('QAccessibleInterface', 1), result=True, transfer=True)
+        obj = g.conversions.register(nonnull_handle(_conversion(g, source('QObject', 1))))
+        result = g.conversions.register(nullable_handle(_conversion(g, source('QAccessibleInterface', 1), result=True, transfer=True)))
         g.native_function_callbacks['accessible'] = dict(
-            result=result, payload=_record(g, [text, obj], 'AccessibilityFactoryArguments_'))
+            result=_retained_cleanup(g, result), payload=_record(g, [text, obj], 'Internal.AccessibilityFactoryArguments_'))
 
 
 def emit(g):
@@ -75,7 +76,7 @@ def emit(g):
         g.types[name] = 'handle'
         handle = dict(kind='object', bend=name, raw='U32')
         function = signals.invoke(g, 'Internal.AccessibleFactory', ['String', 'QObject'],
-                                  item['payload'], item['result'], scope='QAccessibleInterface')
+                                  item['payload'], item['result'])
         operation('QAccessible.installFactory', [('state', effect_transport.handler(function, 'Internal.AccessibleFactory.invoke'))], handle, 'accessible_install')
         operation('QAccessible.removeFactory', [('self', handle)], UNIT, 'accessible_remove', True)
         operation(name + '.release', [('self', handle)], UNIT, 'accessible_remove', True)

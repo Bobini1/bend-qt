@@ -33,8 +33,8 @@ def scoped(+browser: Qt.QTextBrowser) -> Qt.Action(Unit):
 
 def replaced(+first: Qt.QTextBrowser, +second: Qt.QTextBrowser) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QDesktopServices.setUrlHandler("bend-test", Qt.QTextBrowser.as_QObject(first), "setSource")
-    Qt.QDesktopServices.setUrlHandler("BEND-TEST", Qt.QTextBrowser.as_QObject(second), "setSource")
+    Qt.QDesktopServices.setUrlHandler("bend-test", Some{Qt.QTextBrowser.as_QObject(first)}, "setSource")
+    Qt.QDesktopServices.setUrlHandler("BEND-TEST", Some{Qt.QTextBrowser.as_QObject(second)}, "setSource")
     Qt.QTextBrowser.destroy(first)
     active(second)
     Qt.QDesktopServices.unsetUrlHandler("bend-test")
@@ -44,9 +44,9 @@ def replacing(+first: Qt.QTextBrowser) -> Qt.Action(Unit):
 
 def invalid(+browser: Qt.QTextBrowser) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    unknown: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QDesktopServices.setUrlHandler("bend-test", Qt.QTextBrowser.as_QObject(browser), "missing"))
+    unknown: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QDesktopServices.setUrlHandler("bend-test", Some{Qt.QTextBrowser.as_QObject(browser)}, "missing"))
     denied(unknown, 22)
-    nul: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QDesktopServices.setUrlHandler("bend-test", Qt.QTextBrowser.as_QObject(browser), "setSource\0ignored"))
+    nul: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QDesktopServices.setUrlHandler("bend-test", Some{Qt.QTextBrowser.as_QObject(browser)}, "setSource\0ignored"))
     denied(nul, 22)
 
 def parent_destroyed(code: U32, identity: Qt.ObjectIdentity) -> Qt.Action(Unit):
@@ -65,13 +65,13 @@ def close_parent(+parent: Qt.QWidget, connection: Qt.Connection) -> Qt.Action(Un
 
 def parented(+parent: Qt.QWidget, child: Qt.QTextBrowser) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QDesktopServices.setUrlHandler("bend-parent", Qt.QTextBrowser.as_QObject(child), "setSource")
+    Qt.QDesktopServices.setUrlHandler("bend-parent", Some{Qt.QTextBrowser.as_QObject(child)}, "setSource")
     busy: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QWidget.destroy(parent))
     denied(busy, 16)
     Qt.Connection.with(Unit, Qt.Signal.connect(~Qt.QWidget.destroyed(), ~U32, ~parent_destroyed, parent, 4), connection => close_parent(parent, connection))
 
 def parent(+owner: Qt.QWidget) -> Qt.Action(Unit):
-  Qt.QTextBrowser.with(Unit, Qt.QTextBrowser.new__QWidget(owner), child => parented(owner, child))
+  Qt.QTextBrowser.with(Unit, Qt.QTextBrowser.new__QWidget(Some{owner}), child => parented(owner, child))
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

@@ -92,16 +92,16 @@ def qml(+holder: Qt.QObject, +root: Qt.QObject) -> Qt.Action(Unit):
 
 def engine(+holder: Qt.QObject, +engine: Qt.QQmlEngine) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    context: Qt.QQmlContext <- Qt.QQmlEngine.rootContext(engine)
-    Qt.QQmlContext.setContextProperty__String_QObject(context, "holder", holder)
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, Qt.QObject{0})
+    context: Qt.QQmlContext <- Qt.Action.requireSome(Qt.QQmlContext, Qt.QQmlEngine.rootContext(engine))
+    Qt.QQmlContext.setContextProperty__String_QObject(context, "holder", Some{holder})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
     url: Qt.QUrl <- Qt.QUrl.new()
     source: Qt.QByteArray <- Qt.QByteArray.fromUtf8(
       "import QtQml\nQtObject { property var saved; property var answer; property var mapped: holder.map.data; Component.onCompleted: { holder.delivered.connect(function(value) { saved=value; answer=holder.echo(value); }); } }")
     Qt.QQmlComponent.setData(component, source, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "Opaque payload QML component did not compile")
-    root: Qt.QObject <- Qt.QQmlComponent.create__QQmlContext(component, Qt.QQmlContext{0})
+    root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{}))
     qml(holder, root)
 
 def objects() -> Qt.Action(Unit):

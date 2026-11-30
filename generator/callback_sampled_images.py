@@ -3,7 +3,7 @@
 The public combinedImageSamplerCount(binding) defines the exact array extent.
 Replies validate every element and reserve retention before native writeback.
 """
-from callbacks import _conversion, _record, _retained_cleanup, signature_id, bend_ident, thread_branch
+from callbacks import _conversion, _pointer_conversion, _record, _retained_cleanup, signature_id, bend_ident, thread_branch
 
 
 def matches(f):
@@ -20,8 +20,9 @@ def prepare_method(g, name, f):
                   container=True, instantiations=[element])
     textures = g.conversions.container(source, False)
     args = [_conversion(g, a['type']) if i != 2 else textures for i, a in enumerate(f['arguments'])]
+    args = [_pointer_conversion(g, f, i, t) for i, t in enumerate(args, 1)]
     method_id = signature_id(f['declaring_class'], f)
-    return dict(function=f, args=args, payload=_record(g, args, 'CallbackArgs_'),
+    return dict(function=f, args=args, payload=_record(g, args, 'Internal.CallbackArgs_'),
                 result=_retained_cleanup(g, textures), native_result=dict(kind='void'), outputs=[],
                 method_id=method_id, public=bend_ident(f['declaring_class']) + '.Virtual.updateSampledImage_' + str(method_id),
                 sampled_images=True, render_scope=True)

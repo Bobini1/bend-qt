@@ -17,7 +17,7 @@ def matrix(+stream: Qt.QDataStream, +values: Qt.ArrayView_float, indices: List<&
 
 def uniforms(+state: Qt.QSGMaterialShader.RenderState, +bytes: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +stream: Qt.QDataStream <- Qt.QDataStream.new__QByteArray_QIODeviceBase_OpenModeFlag(bytes, Qt.QIODeviceBase.OpenModeFlag.WriteOnly())
+    +stream: Qt.QDataStream <- Qt.QDataStream.new__QByteArray_QIODeviceBase_OpenModeFlag(Some{bytes}, Qt.QIODeviceBase.OpenModeFlag.WriteOnly())
     Qt.QDataStream.setByteOrder(stream, Qt.QDataStream.ByteOrder.LittleEndian())
     Qt.QDataStream.setFloatingPointPrecision(stream, Qt.QDataStream.FloatingPointPrecision.SinglePrecision())
     +transform: Qt.QMatrix4x4 <- Qt.QSGMaterialShader.RenderState.combinedMatrix(state)
@@ -49,22 +49,22 @@ def uniform_state(+state: Qt.QSGMaterialShader.RenderState) -> Qt.Action(Qt.Call
     Qt.QByteArray.with(Unit, Qt.QByteArray.new(), bytes => uniforms(state, bytes))
     return Qt.CallbackReply_Bool_QSGMaterialShader_RenderState{True{}, state}
 
-def update_uniforms(unit: Unit, state: Qt.QSGMaterialShader.RenderState, material: Qt.QSGMaterial, previous: Qt.QSGMaterial) -> Qt.Action(Qt.CallbackReply_Bool_QSGMaterialShader_RenderState):
+def update_uniforms(unit: Unit, state: Qt.QSGMaterialShader.RenderState, material: Qt.QSGMaterial, previous: Maybe<&2, Qt.QSGMaterial>) -> Qt.Action(Qt.CallbackReply_Bool_QSGMaterialShader_RenderState):
   uniform_state(state)
 
-def pipeline_state(state: Qt.QSGMaterialShader.RenderState, +value: Qt.QSGMaterialShader.GraphicsPipelineState) -> Qt.Action(Qt.CallbackReply_Bool_QSGMaterialShader_RenderState_QSGMaterialShader_GraphicsPipelineState):
-  do Qt.Action<Qt.CallbackReply_Bool_QSGMaterialShader_RenderState_QSGMaterialShader_GraphicsPipelineState>:
+def pipeline_state(state: Qt.QSGMaterialShader.RenderState, +value: Qt.QSGMaterialShader.GraphicsPipelineState) -> Qt.Action(Qt.CallbackReply_Bool_QSGMaterialShader_RenderState_NonNull_QSGMaterialShader_GraphicsPipelineState):
+  do Qt.Action<Qt.CallbackReply_Bool_QSGMaterialShader_RenderState_NonNull_QSGMaterialShader_GraphicsPipelineState>:
     Qt.QSGMaterialShader.GraphicsPipelineState.Fields.set_blendEnable(value, True{})
     Qt.QSGMaterialShader.GraphicsPipelineState.Fields.set_srcColor(value, Qt.QSGMaterialShader.GraphicsPipelineState.BlendFactor.One())
     Qt.QSGMaterialShader.GraphicsPipelineState.Fields.set_dstColor(value, Qt.QSGMaterialShader.GraphicsPipelineState.BlendFactor.One())
     Qt.QSGMaterialShader.GraphicsPipelineState.Fields.set_opColor(value, Qt.QSGMaterialShader.GraphicsPipelineState.BlendOp.Add())
-    return Qt.CallbackReply_Bool_QSGMaterialShader_RenderState_QSGMaterialShader_GraphicsPipelineState{True{}, state, value}
+    return Qt.CallbackReply_Bool_QSGMaterialShader_RenderState_NonNull_QSGMaterialShader_GraphicsPipelineState{True{}, state, value}
 
-def pipeline(unit: Unit, state: Qt.QSGMaterialShader.RenderState, value: Qt.QSGMaterialShader.GraphicsPipelineState, material: Qt.QSGMaterial, previous: Qt.QSGMaterial) -> Qt.Action(Qt.CallbackReply_Bool_QSGMaterialShader_RenderState_QSGMaterialShader_GraphicsPipelineState):
+def pipeline(unit: Unit, state: Qt.QSGMaterialShader.RenderState, value: Qt.QSGMaterialShader.GraphicsPipelineState, material: Qt.QSGMaterial, previous: Maybe<&2, Qt.QSGMaterial>) -> Qt.Action(Qt.CallbackReply_Bool_QSGMaterialShader_RenderState_NonNull_QSGMaterialShader_GraphicsPipelineState):
   pipeline_state(state, value)
 
-def shader(unit: Unit, mode: Qt.QSGRendererInterface.RenderMode) -> Qt.Action(Qt.QSGMaterialShader):
-  do Qt.Action<Qt.QSGMaterialShader>:
+def shader(unit: Unit, mode: Qt.QSGRendererInterface.RenderMode) -> Qt.Action(Maybe<&2, Qt.QSGMaterialShader>):
+  do Qt.Action<Maybe<&2, Qt.QSGMaterialShader>>:
     +value: Qt.QSGMaterialShader <- Qt.QSGMaterialShader.newOverride()
     +prefix: String <- Qt.CallbackProbe.materialShaderPrefix()
     Qt.QSGMaterialShader.configureShaderFile(value, Qt.QSGMaterialShader.Stage.VertexStage(), prefix ++ ".vert.qsb")
@@ -72,10 +72,12 @@ def shader(unit: Unit, mode: Qt.QSGRendererInterface.RenderMode) -> Qt.Action(Qt
     Qt.QSGMaterialShader.setFlag__QSGMaterialShader_Flag(value, Qt.QSGMaterialShader.Flag.UpdatesGraphicsPipelineState())
     Qt.QSGMaterialShader.Virtual.updateUniformData.handle(~Unit, ~update_uniforms, value, Unit{})
     Qt.QSGMaterialShader.Virtual.updateGraphicsPipelineState.handle(~Unit, ~pipeline, value, Unit{})
-    return value
+    return Some{value}
 
-def identity(unit: Unit) -> Qt.Action(Qt.QSGMaterialType):
-  Qt.QSGMaterialType.identifier("bend.scenegraph.material-render")
+def identity(unit: Unit) -> Qt.Action(Maybe<&2, Qt.QSGMaterialType>):
+  do Qt.Action<Maybe<&2, Qt.QSGMaterialType>>:
+    value: Qt.QSGMaterialType <- Qt.QSGMaterialType.identifier("bend.scenegraph.material-render")
+    return Some{value}
 
 def node(+rectangle: Qt.QRectF, +attributes: Qt.QSGGeometry.AttributeSet) -> Qt.Action(Qt.QSGNode):
   do Qt.Action<Qt.QSGNode>:
@@ -92,21 +94,19 @@ def node(+rectangle: Qt.QRectF, +attributes: Qt.QSGGeometry.AttributeSet) -> Qt.
     Qt.QSGGeometryNode.setFlag(value, Qt.QSGNode.Flag.OwnsMaterial(), True{})
     return Qt.QSGGeometryNode.as_QSGNode(value)
 
-def painted_node(old: Qt.QSGNode, exists: Bool) -> Qt.Action(Qt.QSGNode):
-  match exists:
-    case True{}: Qt.Action.pure(Qt.QSGNode, old)
-    case False{}:
-      do Qt.Action<Qt.QSGNode>:
+def painted_node(old: Maybe<&2, Qt.QSGNode>) -> Qt.Action(Maybe<&2, Qt.QSGNode>):
+  match old:
+    case Some{existing}: Qt.Action.pure(Maybe<&2, Qt.QSGNode>, Some{existing})
+    case None{}:
+      do Qt.Action<Maybe<&2, Qt.QSGNode>>:
         +width: Qt.F64 <- Qt.F64.fromString("32")
         +rectangle: Qt.QRectF <- Qt.QRectF.new__F64_F64_F64_F64(Qt.F64{0, 0}, Qt.F64{0, 0}, width, width)
         +attributes: Qt.QSGGeometry.AttributeSet <- Qt.QSGGeometry.defaultAttributes_Point2D()
-        node(rectangle, attributes)
+        created: Qt.QSGNode <- node(rectangle, attributes)
+        return Some{created}
 
-def painted_old(+old: Qt.QSGNode) -> Qt.Action(Qt.QSGNode):
-  painted_node(old, U32.is_ne(Qt.QSGNode.word(old), 0))
-
-def painted(unit: Unit, old: Qt.QSGNode, data: Qt.QQuickItem.UpdatePaintNodeData) -> Qt.Action(Qt.QSGNode):
-  painted_old(old)
+def painted(unit: Unit, old: Maybe<&2, Qt.QSGNode>, data: Qt.QQuickItem.UpdatePaintNodeData) -> Qt.Action(Maybe<&2, Qt.QSGNode>):
+  painted_node(old)
 
 def pixel(+color: Qt.QColor) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -135,8 +135,8 @@ def window(+value: Qt.QQuickWindow) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QQuickWindow.resize__Int32_Int32(value, Qt.Int32{32}, Qt.Int32{32})
     Qt.QColor.with(Unit, Qt.QColor.fromString("#000040"), color => Qt.QQuickWindow.setColor(value, color))
-    content: Qt.QQuickItem <- Qt.QQuickWindow.contentItem(value)
-    Qt.QQuickItem.with(Unit, Qt.QQuickItem.newOverride__QQuickItem(content), child => item(value, child))
+    content: Qt.QQuickItem <- Qt.Action.requireSome(Qt.QQuickItem, Qt.QQuickWindow.contentItem(value))
+    Qt.QQuickItem.with(Unit, Qt.QQuickItem.newOverride__QQuickItem(Some{content}), child => item(value, child))
 
 def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

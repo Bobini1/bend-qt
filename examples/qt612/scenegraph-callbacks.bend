@@ -68,10 +68,10 @@ def rectangle() -> Qt.Action(Qt.QRectF):
     height: Qt.F64 <- Qt.F64.fromString("48")
     Qt.QRectF.new__F64_F64_F64_F64(Qt.F64{0, 0}, Qt.F64{0, 0}, width, height)
 
-def node(old: Qt.QSGNode, exists: Bool) -> Qt.Action(Qt.QSGNode):
-  match exists:
-    case True{}: Qt.Action.pure(Qt.QSGNode, old)
-    case False{}:
+def node(old: Maybe<&2, Qt.QSGNode>) -> Qt.Action(Qt.QSGNode):
+  match old:
+    case Some{existing}: Qt.Action.pure(Qt.QSGNode, existing)
+    case None{}:
       Qt.QRectF.with(Qt.QSGNode, rectangle(), rectangle => Qt.QColor.with(Qt.QSGNode, Qt.QColor.fromString("red"), color => create_node(rectangle, color)))
 
 # The handler records what it saw on a probe object.
@@ -88,10 +88,10 @@ def old_mark(empty: Bool) -> String:
     case True{}: "N"
     case False{}: "R"
 
-def trace(+probe: Qt.QObject, old: Qt.QSGNode) -> Qt.Action(Unit):
+def trace(+probe: Qt.QObject, old: Maybe<&2, Qt.QSGNode>) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     previous: String <- Qt.QObject.objectName(probe)
-    Qt.QObject.setObjectName(probe, previous ++ old_mark(U32.is_eq(Qt.QSGNode.word(old), 0)))
+    Qt.QObject.setObjectName(probe, previous ++ old_mark(Maybe.is_none(&2, Qt.QSGNode, old)))
 
 def render_resource(+probe: Qt.QObject, window: Qt.QQuickWindow, interface: Qt.QSGRendererInterface) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -102,32 +102,32 @@ def render_resource(+probe: Qt.QObject, window: Qt.QQuickWindow, interface: Qt.Q
     remember(probe, "resource", Qt.NativeRenderResource.word(resource))
 
 def inspect_resources(+probe: Qt.QObject, +window: Qt.QQuickWindow) -> Qt.Action(Unit):
-  Qt.QSGRendererInterface.with(Unit, Qt.QQuickWindow.rendererInterface(window), interface => render_resource(probe, window, interface))
+  Qt.QSGRendererInterface.with(Unit, Qt.Action.requireSome(Qt.QSGRendererInterface, Qt.QQuickWindow.rendererInterface(window)), interface => render_resource(probe, window, interface))
 
 def inspect_transform(+probe: Qt.QObject, +data: Qt.QQuickItem.UpdatePaintNodeData) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +transform: Qt.QSGTransformNode <- Qt.QQuickItem.UpdatePaintNodeData.Fields.transformNode(data)
-    require(U32.is_ne(Qt.QSGTransformNode.word(transform), 0), "Native item transform was null")
+    +transform: Qt.QSGTransformNode <- Qt.Action.requireSome(Qt.QSGTransformNode, Qt.QQuickItem.UpdatePaintNodeData.Fields.transformNode(data))
     copied: Qt.QQuickItem.UpdatePaintNodeData <- Qt.QQuickItem.UpdatePaintNodeData.new(data)
     # Keep the handle for the expiry check below, past this callback's pool.
     # This does not extend the native transform's call-scoped lifetime.
     +copy: Qt.QQuickItem.UpdatePaintNodeData <- Qt.QQuickItem.UpdatePaintNodeData.detachFromScope(copied)
-    Qt.QQuickItem.UpdatePaintNodeData.Fields.set_transformNode(copy, transform)
+    Qt.QQuickItem.UpdatePaintNodeData.Fields.set_transformNode(copy, Some{transform})
     remember(probe, "transform", Qt.QSGTransformNode.word(transform))
     remember(probe, "copy", Qt.QQuickItem.UpdatePaintNodeData.word(copy))
 
 type Scene is Data:
   Scene{item: Qt.QQuickItem, probe: Qt.QObject}
 
-def painted(+item: Qt.QQuickItem, +probe: Qt.QObject, +old: Qt.QSGNode, data: Qt.QQuickItem.UpdatePaintNodeData) -> Qt.Action(Qt.QSGNode):
-  do Qt.Action<Qt.QSGNode>:
+def painted(+item: Qt.QQuickItem, +probe: Qt.QObject, +old: Maybe<&2, Qt.QSGNode>, data: Qt.QQuickItem.UpdatePaintNodeData) -> Qt.Action(Maybe<&2, Qt.QSGNode>):
+  do Qt.Action<Maybe<&2, Qt.QSGNode>>:
     trace(probe, old)
     inspect_transform(probe, data)
-    window: Qt.QQuickWindow <- Qt.QQuickItem.window(item)
+    window: Qt.QQuickWindow <- Qt.Action.requireSome(Qt.QQuickWindow, Qt.QQuickItem.window(item))
     inspect_resources(probe, window)
-    node(old, U32.is_ne(Qt.QSGNode.word(old), 0))
+    result: Qt.QSGNode <- node(old)
+    return Some{result}
 
-def update_paint_node(scene: Scene, old: Qt.QSGNode, data: Qt.QQuickItem.UpdatePaintNodeData) -> Qt.Action(Qt.QSGNode):
+def update_paint_node(scene: Scene, old: Maybe<&2, Qt.QSGNode>, data: Qt.QQuickItem.UpdatePaintNodeData) -> Qt.Action(Maybe<&2, Qt.QSGNode>):
   match scene:
     case Scene{item, probe}: painted(item, probe, old, data)
 
@@ -157,7 +157,7 @@ def check_transform(node: U32, +copy: U32) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     stale_node: Result<&1, &1, U32 & String, Qt.Int32> <- Qt.Action.attempt(Qt.Int32, Qt.QSGNode.childCount(Qt.QSGNode{node}))
     native_rejected(Qt.Int32, 116, stale_node)
-    stale_copy: Result<&1, &1, U32 & String, Qt.QSGTransformNode> <- Qt.Action.attempt(Qt.QSGTransformNode, Qt.QQuickItem.UpdatePaintNodeData.Fields.transformNode(Qt.QQuickItem.UpdatePaintNodeData{copy}))
+    stale_copy: Result<&1, &1, U32 & String, Qt.QSGTransformNode> <- Qt.Action.attempt(Qt.QSGTransformNode, Qt.Action.requireSome(Qt.QSGTransformNode, Qt.QQuickItem.UpdatePaintNodeData.Fields.transformNode(Qt.QQuickItem.UpdatePaintNodeData{copy})))
     native_rejected(Qt.QSGTransformNode, 116, stale_copy)
     Qt.QQuickItem.UpdatePaintNodeData.release(Qt.QQuickItem.UpdatePaintNodeData{copy})
 
@@ -195,8 +195,8 @@ def configured(+window: Qt.QQuickWindow, +item: Qt.QQuickItem, +probe: Qt.QObjec
 def window_demo(+window: Qt.QQuickWindow, +probe: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QQuickWindow.resize__Int32_Int32(window, Qt.Int32{64}, Qt.Int32{48})
-    content: Qt.QQuickItem <- Qt.QQuickWindow.contentItem(window)
-    Qt.QQuickItem.with(Unit, Qt.QQuickItem.newOverride__QQuickItem(content), item => configured(window, item, probe))
+    content: Qt.QQuickItem <- Qt.Action.requireSome(Qt.QQuickItem, Qt.QQuickWindow.contentItem(window))
+    Qt.QQuickItem.with(Unit, Qt.QQuickItem.newOverride__QQuickItem(Some{content}), item => configured(window, item, probe))
 
 def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

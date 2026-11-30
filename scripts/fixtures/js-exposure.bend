@@ -82,7 +82,7 @@ def context_bad_variant(+thread: Qt.QThread, +object: Qt.QObject, context: Qt.QQ
     after_engine(thread, object)
 
 def failed_context(+thread: Qt.QThread, +object: Qt.QObject, engine: Qt.QQmlEngine) -> Qt.Action(Unit):
-  Qt.QQmlContext.with(Unit, Qt.QQmlContext.new__QQmlEngine_QObject(engine, Qt.QObject{0}), context =>
+  Qt.QQmlContext.with(Unit, Qt.QQmlContext.new__QQmlEngine_QObject(engine, None{}), context =>
     Qt.QVariant.with(Unit, Qt.Fixture.badExposedVariant(object), variant => context_bad_variant(thread, object, context, variant)))
 
 def failed_object(thread: Qt.QThread, +object: Qt.QObject) -> Qt.Action(Unit):
@@ -96,18 +96,18 @@ def context_variant(+context: Qt.QQmlContext, variant: Qt.QVariant) -> Qt.Action
 
 def context(+thread: Qt.QThread, +object: Qt.QObject, +engine: Qt.QQmlEngine, +value: Qt.QQmlContext) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QQmlContext.setContextObject(value, object)
-    Qt.QQmlContext.setContextProperty__String_QObject(value, "target", object)
+    Qt.QQmlContext.setContextObject(value, Some{object})
+    Qt.QQmlContext.setContextProperty__String_QObject(value, "target", Some{object})
     Qt.QVariant.with(Unit, Qt.Fixture.exposedVariant(object), variant => context_variant(value, variant))
-    Qt.QQmlContext.setContextObject(value, Qt.QObject{0})
-    Qt.QQmlContext.setContextProperty__String_QObject(value, "target", Qt.QObject{0})
+    Qt.QQmlContext.setContextObject(value, None{})
+    Qt.QQmlContext.setContextProperty__String_QObject(value, "target", None{})
     Qt.QQmlContext.destroy(value)
     held(thread, object)
     Qt.QQmlEngine.destroy(engine)
     after_engine(thread, object)
 
 def context_engine(+thread: Qt.QThread, +object: Qt.QObject, +engine: Qt.QQmlEngine) -> Qt.Action(Unit):
-  Qt.QQmlContext.with(Unit, Qt.QQmlContext.new__QQmlEngine_QObject(engine, Qt.QObject{0}), value => context(thread, object, engine, value))
+  Qt.QQmlContext.with(Unit, Qt.QQmlContext.new__QQmlEngine_QObject(engine, None{}), value => context(thread, object, engine, value))
 
 def context_object(thread: Qt.QThread, +object: Qt.QObject) -> Qt.Action(Unit):
   Qt.QQmlEngine.with(Unit, Qt.QQmlEngine.new(), engine => context_engine(thread, object, engine))

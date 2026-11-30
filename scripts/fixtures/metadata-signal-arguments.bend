@@ -35,7 +35,7 @@ def property(+map: Qt.QQmlPropertyMap) -> Qt.Action(Qt.QMetaProperty):
   do Qt.Action<Qt.QMetaProperty>:
     +value: Qt.QVariant <- Qt.QVariant.fromString("Bend")
     Qt.QQmlPropertyMap.insert__String_QVariant(map, "payload", value)
-    +meta: Qt.QMetaObject <- Qt.QQmlPropertyMap.metaObject(map)
+    +meta: Qt.QMetaObject <- Qt.Action.requireSome(Qt.QMetaObject, Qt.QQmlPropertyMap.metaObject(map))
     index: Qt.Int32 <- Qt.QMetaObject.indexOfProperty(meta, "payload")
     Qt.QMetaObject.property(meta, index)
 

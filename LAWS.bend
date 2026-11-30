@@ -12,6 +12,52 @@ law add_zero:
 def Outcome(-A: Type) -> Type:
   Result<&1, &1, U32 & String, A>
 
+law qt_require_present:
+  for -A: Data
+  for value: A
+  {Qt.Action.requireSome(A, Qt.Action.pure(Maybe<&2, A>, Some{value})) == Qt.Action.pure(A, value) : Qt.Action(A)}
+
+law qt_require_absent:
+  for -A: Data
+  {Qt.Action.requireSome(A, Qt.Action.pure(Maybe<&2, A>, None{})) == Qt.Action.fail(A, 61, "Expected a value from Qt") : Qt.Action(A)}
+
+law qt_require_preserves_failure:
+  for -A: Data
+  for code: U32
+  for message: String
+  {Qt.Action.requireSome(A, Qt.Action.fail(Maybe<&2, A>, code, message)) == Qt.Action.fail(A, code, message) : Qt.Action(A)}
+
+law qt_absent_pointer_word:
+  for -A: Data
+  for get: A -> U32
+  {Transport.Internal.Pointer.word(A, get, None{}) == 0 : U32}
+
+law qt_present_zero_pointer_is_invalid:
+  {Transport.Internal.Pointer.word(U32, x => x, Some{0}) == 65536 : U32}
+
+law qt_wire_pointer_zero_uses_descriptor_absence:
+  for -A: Data
+  for make: U32 -> A
+  for absent: Maybe<&2, A>
+  {Transport.Internal.Pointer.decode(A, make, absent, Transport.WireScalar{0, 0}) == absent : Maybe<&2, A>}
+
+law qt_wire_pointer_rejects_forged_zero:
+  for -A: Data
+  for make: U32 -> A
+  for absent: Maybe<&2, A>
+  {Transport.Internal.Pointer.decode(A, make, absent, Transport.WireScalar{65536, 0}) == None{} : Maybe<&2, A>}
+
+law qt_nullable_pointer_zero_return:
+  for -A: Data
+  for make: U32 -> A
+  {Transport.Internal.Pointer.result(A, make, Done{0}) == Done{None{}} : Outcome(Maybe<&2, A>)}
+
+law qt_nullable_pointer_preserves_failure:
+  for -A: Data
+  for make: U32 -> A
+  for error: U32 & String
+  {Transport.Internal.Pointer.result(A, make, Fail{error}) == Fail{error} : Outcome(Maybe<&2, A>)}
+
 # Returned Result precedence preserves the whole error, including its message.
 law qt_body_error_wins:
   for -A: Type

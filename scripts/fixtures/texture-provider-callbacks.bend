@@ -6,17 +6,17 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
     case True{}: Qt.Action.pure(Unit, Unit{})
     case False{}: Qt.Action.fail(Unit, 1, message)
 
-def factory_image(image: Qt.QImage, requested: Qt.QSize) -> Qt.Action(Qt.CallbackReply_Owned_QQuickTextureFactory_QSize):
-  do Qt.Action<Qt.CallbackReply_Owned_QQuickTextureFactory_QSize>:
-    factory: Qt.QQuickTextureFactory <- Qt.QQuickTextureFactory.textureFactoryForImage(image)
+def factory_image(image: Qt.QImage, requested: Qt.QSize) -> Qt.Action(Qt.CallbackReply_Owned_Nullable_QQuickTextureFactory_Nullable_QSize):
+  do Qt.Action<Qt.CallbackReply_Owned_Nullable_QQuickTextureFactory_Nullable_QSize>:
+    factory: Qt.QQuickTextureFactory <- Qt.Action.requireSome(Qt.QQuickTextureFactory, Qt.QQuickTextureFactory.textureFactoryForImage(image))
     size: Qt.QSize <- Qt.QSize.new__QSize(requested)
-    return Qt.CallbackReply_Owned_QQuickTextureFactory_QSize{factory, size}
+    return Qt.CallbackReply_Owned_Nullable_QQuickTextureFactory_Nullable_QSize{Some{factory}, Some{size}}
 
-def factory_reply(+requested: Qt.QSize) -> Qt.Action(Qt.CallbackReply_Owned_QQuickTextureFactory_QSize):
-  Qt.QImage.with(Qt.CallbackReply_Owned_QQuickTextureFactory_QSize, Qt.QImage.new__QSize_QImage_Format(requested, Qt.QImage.Format.Format_ARGB32()), image => factory_image(image, requested))
+def factory_reply(+requested: Qt.QSize) -> Qt.Action(Qt.CallbackReply_Owned_Nullable_QQuickTextureFactory_Nullable_QSize):
+  Qt.QImage.with(Qt.CallbackReply_Owned_Nullable_QQuickTextureFactory_Nullable_QSize, Qt.QImage.new__QSize_QImage_Format(requested, Qt.QImage.Format.Format_ARGB32()), image => factory_image(image, requested))
 
 # Qt takes the factory together with its size output.
-def requested_texture(state: Unit, id: String, size: Qt.QSize, requested: Qt.QSize) -> Qt.Action(Qt.CallbackReply_Owned_QQuickTextureFactory_QSize):
+def requested_texture(state: Unit, id: String, size: Maybe<&2, Qt.QSize>, requested: Qt.QSize) -> Qt.Action(Qt.CallbackReply_Owned_Nullable_QQuickTextureFactory_Nullable_QSize):
   factory_reply(requested)
 
 def provider_demo(+provider: Qt.QQuickImageProvider) -> Qt.Action(Unit):

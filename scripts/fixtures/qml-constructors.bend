@@ -18,7 +18,7 @@ def Other() -> Qt.ObjectType:
 def construct(label: String) -> Qt.Action(Qt.ObjectType.Instance(Notifier())):
   do Qt.Action<Qt.ObjectType.Instance(Notifier())>:
     helper: Qt.ObjectType.Instance(Other()) <- Qt.QObject.newAs(~Other())
-    +value: Qt.ObjectType.Instance(Notifier()) <- Qt.QSocketNotifier.newAs__QSocketNotifier_Type_QObject(~Notifier(), Qt.QSocketNotifier.Type.Read(), Qt.QObject{0})
+    +value: Qt.ObjectType.Instance(Notifier()) <- Qt.QSocketNotifier.newAs__QSocketNotifier_Type_QObject(~Notifier(), Qt.QSocketNotifier.Type.Read(), None{})
     Qt.ObjectType.set(~Notifier(), ~title(), value, label)
     return value
 
@@ -27,13 +27,13 @@ def create_shared(state: Unit, engine: Qt.QQmlEngine) -> Qt.Action(Qt.ObjectType
 
 def construct_with_singleton(engine: Qt.QQmlEngine) -> Qt.Action(Qt.ObjectType.Instance(Notifier())):
   do Qt.Action<Qt.ObjectType.Instance(Notifier())>:
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, Qt.QObject{0})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
     source: Qt.QByteArray <- Qt.QByteArray.fromUtf8("import QtQml\nimport Bend.NativeConstructors 1.0\nQtObject { property string text: Shared.title }")
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, source, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "Nested singleton QML did not compile")
-    root: Qt.QObject <- Qt.QQmlComponent.create__QQmlContext(component, Qt.QQmlContext{0})
+    root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{}))
     value: Qt.QVariant <- Qt.QQmlProperty.read__QObject_String(root, "text")
     text: String <- Qt.QVariant.toString(value)
     require(String.eq(text, "singleton"), "A singleton factory consumed another type's pending root placement")
@@ -55,7 +55,7 @@ def failed_after(state: Unit) -> Qt.Action(Qt.ObjectType.Instance(Notifier())):
     Qt.Action.fail(Qt.ObjectType.Instance(Notifier()), 72, "Expected failure after placement")
 
 def wrong_heap(state: Unit) -> Qt.Action(Qt.ObjectType.Instance(Notifier())):
-  Qt.ObjectType.attachUsing(~Notifier(), Qt.QSocketNotifier.newOverride__QSocketNotifier_Type_QObject(Qt.QSocketNotifier.Type.Read(), Qt.QObject{0}))
+  Qt.ObjectType.attachUsing(~Notifier(), Qt.QSocketNotifier.newOverride__QSocketNotifier_Type_QObject(Qt.QSocketNotifier.Type.Read(), None{}))
 
 def selected(which: Bool, first: Qt.ObjectType.Instance(Notifier()), second: Qt.ObjectType.Instance(Notifier())) -> Qt.ObjectType.Instance(Notifier()):
   match which:
@@ -75,7 +75,7 @@ def expected(-A: Type, result: Result<&1, &1, U32 & String, A>, expected: U32) -
 
 def component(+engine: Qt.QQmlEngine, name: String) -> Qt.Action(Qt.QQmlComponent):
   do Qt.Action<Qt.QQmlComponent>:
-    +value: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, Qt.QObject{0})
+    +value: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
     source: Qt.QByteArray <- Qt.QByteArray.fromUtf8("import Bend.NativeConstructors 1.0\n" ++ name ++ " {}")
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(value, source, url)
@@ -86,14 +86,14 @@ def component(+engine: Qt.QQmlEngine, name: String) -> Qt.Action(Qt.QQmlComponen
 def accepted(+engine: Qt.QQmlEngine, name: String, expected: String) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     value: Qt.QQmlComponent <- component(engine, name)
-    root: Qt.QObject <- Qt.QQmlComponent.create__QQmlContext(value, Qt.QQmlContext{0})
+    root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(value, None{}))
     text: String <- Qt.Property.get(~title(), root)
     require(String.eq(text, expected), "QML did not use constructor state before its initializer")
 
 def rejected(+engine: Qt.QQmlEngine, name: String, code: U32) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     value: Qt.QQmlComponent <- component(engine, name)
-    result: Result<&1, &1, U32 & String, Qt.QObject> <- Qt.Action.attempt(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(value, Qt.QQmlContext{0}))
+    result: Result<&1, &1, U32 & String, Qt.QObject> <- Qt.Action.attempt(Qt.QObject, Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(value, None{})))
     expected(Qt.QObject, result, code)
 
 def objects() -> Qt.Action(Unit):

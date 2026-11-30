@@ -34,8 +34,8 @@ def wrong_metadata(+metadata: Qt.QMetaObject, +argument: Qt.QGenericArgument) ->
 
 def start(+timer: Qt.QTimer, +argument: Qt.QGenericArgument) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.MetaStorage.with(Unit, Qt.QGenericArgument.data(argument), storage => readonly_storage(storage))
-    Qt.QMetaObject.with(Unit, Qt.QTimer.metaObject(timer), metadata => wrong_metadata(metadata, argument))
+    Qt.MetaStorage.with(Unit, Qt.Action.requireSome(Qt.MetaStorage, Qt.QGenericArgument.data(argument)), storage => readonly_storage(storage))
+    Qt.QMetaObject.with(Unit, Qt.Action.requireSome(Qt.QMetaObject, Qt.QTimer.metaObject(timer)), metadata => wrong_metadata(metadata, argument))
     called: Bool <- Qt.QMetaObject.invokeMethod__QObject_String_QGenericArgument(Qt.QTimer.as_QObject(timer), "start", argument)
     require(called, "QObject typed invocation failed")
     active: Bool <- Qt.QTimer.isActive(timer)
@@ -54,7 +54,7 @@ def delete_later(+timer: Qt.QTimer, empty: Qt.QGenericArgument) -> Qt.Action(Uni
     called: Bool <- Qt.QMetaObject.invokeMethod__QObject_String_QGenericArgument(Qt.QTimer.as_QObject(timer), "deleteLater", empty)
     require(called, "Checked dynamic deletion did not run")
     # deleteLater takes effect when Qt delivers its deferred deletions.
-    Qt.QCoreApplication.sendPostedEvents__QObject_Int32(Qt.QObject{0}, Qt.Int32{52})
+    Qt.QCoreApplication.sendPostedEvents__QObject_Int32(None{}, Qt.Int32{52})
     stale: Result<&1, &1, U32 & String, Bool> <- Qt.Action.attempt(Bool, Qt.QTimer.isActive(timer))
     error(Bool, 116, stale)
 

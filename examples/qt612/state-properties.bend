@@ -51,15 +51,15 @@ def configured(+machine: Qt.QStateMachine, +first: Qt.QState, +second: Qt.QState
   do Qt.Action<Unit>:
     Qt.QVariant.with(Unit, Qt.QVariant.fromString("entered"), value => assign(first, target, value))
     Qt.QStateMachine.setInitialState(machine, Qt.QState.as_QAbstractState(first))
-    Qt.QSignalTransition.with(Unit, Qt.QState.addTransition__QObject_String_QAbstractState(first, trigger, "2objectNameChanged(QString)", Qt.QState.as_QAbstractState(second)), transition => connected(machine, second, target, trigger, transition))
+    Qt.QSignalTransition.with(Unit, Qt.Action.requireSome(Qt.QSignalTransition, Qt.QState.addTransition__QObject_String_QAbstractState(first, trigger, "2objectNameChanged(QString)", Qt.QState.as_QAbstractState(second))), transition => connected(machine, second, target, trigger, transition))
 
 def objects(+machine: Qt.QStateMachine, +first: Qt.QState, +second: Qt.QState) -> Qt.Action(Unit):
   Qt.QObject.with(Unit, Qt.QObject.new(), target =>
     Qt.QObject.with(Unit, Qt.QObject.new(), trigger => configured(machine, first, second, target, trigger)))
 
 def states(+machine: Qt.QStateMachine) -> Qt.Action(Unit):
-  Qt.QState.with(Unit, Qt.QState.new__QState(Qt.QStateMachine.as_QState(machine)), first =>
-    Qt.QState.with(Unit, Qt.QState.new__QState(Qt.QStateMachine.as_QState(machine)), second => objects(machine, first, second)))
+  Qt.QState.with(Unit, Qt.QState.new__QState(Some{Qt.QStateMachine.as_QState(machine)}), first =>
+    Qt.QState.with(Unit, Qt.QState.new__QState(Some{Qt.QStateMachine.as_QState(machine)}), second => objects(machine, first, second)))
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

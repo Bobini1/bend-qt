@@ -12,7 +12,7 @@ def bounds(state: Unit) -> Qt.Action(Qt.QRectF):
     height: Qt.F64 <- Qt.F64.fromString("48")
     Qt.QRectF.new__F64_F64_F64_F64(Qt.F64{0, 0}, Qt.F64{0, 0}, width, height)
 
-def paint(state: Unit, painter: Qt.QPainter, option: Qt.QStyleOptionGraphicsItem, widget: Qt.QWidget) -> Qt.Action(Unit):
+def paint(state: Unit, painter: Qt.QPainter, option: Qt.QStyleOptionGraphicsItem, widget: Maybe<&2, Qt.QWidget>) -> Qt.Action(Unit):
   Qt.Action.pure(Unit, Unit{})
 
 def inspect(rectangle: Qt.QRectF) -> Qt.Action(Unit):

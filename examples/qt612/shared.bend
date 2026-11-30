@@ -39,13 +39,13 @@ def ready(+result: Qt.QQuickItemGrabResult, connection: Qt.Connection) -> Qt.Act
 
 def clone_lifetime(+source: Qt.Shared_QQuickItemGrabResult, +clone: Qt.Shared_QQuickItemGrabResult) -> Qt.Action(Qt.QQuickItemGrabResult):
   do Qt.Action<Qt.QQuickItemGrabResult>:
-    first: Qt.QQuickItemGrabResult <- Qt.Shared_QQuickItemGrabResult.data(source)
-    +second: Qt.QQuickItemGrabResult <- Qt.Shared_QQuickItemGrabResult.data(clone)
+    first: Qt.QQuickItemGrabResult <- Qt.Action.requireSome(Qt.QQuickItemGrabResult, Qt.Shared_QQuickItemGrabResult.data(source))
+    +second: Qt.QQuickItemGrabResult <- Qt.Action.requireSome(Qt.QQuickItemGrabResult, Qt.Shared_QQuickItemGrabResult.data(clone))
     require(U32.is_eq(Qt.QQuickItemGrabResult.word(first), Qt.QQuickItemGrabResult.word(second)), "Shared holder copies changed pointee identity")
     Qt.Shared_QQuickItemGrabResult.destroy(source)
     forbidden: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QQuickItemGrabResult.destroy(second))
     expect_error(Unit, forbidden, 1)
-    adoption: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QQuickItemGrabResult.setParent(second, Qt.QObject{0}))
+    adoption: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QQuickItemGrabResult.setParent(second, None{}))
     expect_error(Unit, adoption, 1)
     Qt.Connection.with(Unit, Qt.Signal.connect(~Qt.QQuickItemGrabResult.ready(), ~U32, ~finished, second, 5), connection => ready(second, connection))
     return second
@@ -66,7 +66,7 @@ def window(+value: Qt.QQuickWindow) -> Qt.Action(Unit):
     Qt.QQuickWindow.resize__Int32_Int32(value, Qt.Int32{32}, Qt.Int32{24})
     Qt.QQuickWindow.show(value)
     Qt.QCoreApplication.processEvents()
-    item: Qt.QQuickItem <- Qt.QQuickWindow.contentItem(value)
+    item: Qt.QQuickItem <- Qt.Action.requireSome(Qt.QQuickItem, Qt.QQuickWindow.contentItem(value))
     Qt.QSize.with(Unit, Qt.QSize.new__Int32_Int32(Qt.Int32{32}, Qt.Int32{24}), dimensions => size(item, dimensions))
     Qt.QQuickWindow.hide(value)
 

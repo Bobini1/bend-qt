@@ -32,9 +32,9 @@ def prepare(g):
 def emit(g):
     unit = dict(bend='Unit', raw='Unit')
     import signals
-    signals.invoke_value(g, 'MessageHandler', 'LogMessage', 'LogMessage.decode')
+    signals.invoke_value(g, 'Internal.MessageHandler', 'LogMessage', 'LogMessage.decode')
     for public, params, result, function in [
-        ('MessageHandler.install', [('state', effect_transport.handler(FUNCTION, 'MessageHandler.invoke'))], unit, 'message_handler_install'),
+        ('MessageHandler.install', [('state', effect_transport.handler(FUNCTION, 'Internal.MessageHandler.invoke'))], unit, 'message_handler_install'),
         ('MessageHandler.restore', [], unit, 'message_handler_restore'),
         ('MessageHandler.lastError', [], dict(bend='U32', raw='U32'), 'message_handler_status'),
         ('MessageHandler.format', [('message', dict(bend='LogMessage', raw='Wire', codec='LogMessage'))], dict(bend='String', raw='String'), 'message_handler_format')]:

@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / 'generator'))
 from generate import Generator
 from backend import compile_backend
 import effect_transport
+from adapters import nullable_handle, nonnull_handle
 import signals
 
 
@@ -56,7 +57,7 @@ def main():
     g = Generator.__new__(Generator)
     g.api = dict(qt_headers=json.loads((args.package / 'coverage.json').read_text())['minimum_qt'])
     g.bend, g.effects = [], []
-    g.types, g.selected, g.enums = {'Int32': 'scalar', 'UInt64': 'wide'}, [], {}
+    g.types, g.selected, g.enums = {'Int32': 'scalar', 'UInt64': 'wide', 'ProbeHandle': 'handle'}, [], {}
     g.flag_types = set()
     g.argument_capacity = 8
     # This synthetic payload has no object registry. Resource lifetimes are
@@ -68,6 +69,7 @@ def main():
     text = dict(kind='string', bend='String', raw='String')
     wide = dict(kind='u64', bend='UInt64', raw='U32 & U32')
     wire = dict(kind='wire', bend='Wire', raw='Wire', codec='TransportWire')
+    handle = dict(kind='object', bend='ProbeHandle', raw='U32')
     g.bend += ['def TransportWire.encode(value: Wire) -> Wire:', '  value', '',
                'def TransportWire.wrap(value: Result<&1, &1, U32 & String, Wire>) -> Result<&1, &1, U32 & String, Wire>:', '  value', '']
     for public, params, result, operation, options in [
@@ -83,6 +85,8 @@ def main():
         ('Probe.textLength', [('value', text)], word, 18, {}),
         ('Probe.store', [('value', word)], unit, 21, {}),
         ('Probe.stored', [], word, 22, {}),
+        ('Probe.optional', [('item', nullable_handle(handle))], nullable_handle(handle), 23, {}),
+        ('Probe.required', [('item', nonnull_handle(handle))], nonnull_handle(handle), 24, {}),
     ]:
         g.emit_effect(public, params, result, operation, **options)
     try:
@@ -147,6 +151,7 @@ extern "C" __attribute__((visibility("default"))) void bqt_abi_call(BqtRequest *
     case 20: handled(r); break;
     case 21: stored = r->arguments[0].word; break;
     case 22: r->result.word = stored; break;
+    case 23: case 24: r->result.word = r->arguments[0].word; break;
     default: r->error = 38; r->message = "Unknown fixture operation";
     }
 }
@@ -170,7 +175,7 @@ extern "C" __attribute__((visibility("default"))) int bqt_abi_stop(void) { retur
         os.environ.copy(), [args.qt_root], work / 'consumer', jobs=1)
     receipt['transport'] = effect_transport.inventory(g)
     receipt['rejected_before_native'] = ['argument_kind', 'argument_count', 'return_packer',
-        'unexpected_receiver', 'unknown_operation', 'excessive_wire_depth']
+        'unexpected_receiver', 'unknown_operation', 'excessive_wire_depth', 'required_null', 'present_null']
     receipt['handlers'] = ['state', 'nested_qt_call', 'failure_code_and_message']
     receipt['conflicting_alias_rejected_by_generator'] = True
     receipt['native_payload'] = metadata['payload']

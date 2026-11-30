@@ -15,13 +15,13 @@ def device() -> Qt.Property:
   Qt.Property.define("device", Qt.QPaintDevice.arg())
 
 def painter() -> Qt.Property:
-  Qt.Property.define("painter", Qt.QPainter.arg())
+  Qt.Property.define("painter", Qt.QPainter.nullableArg())
 
 def event() -> Qt.Property:
   Qt.Property.define("event", Qt.QEvent.arg())
 
 def nativePointers() -> Qt.Signal:
-  Qt.Signal.define("nativePointers", [Qt.QPainter.arg(), Qt.QPaintDevice.arg(), Qt.QSGNode.arg()])
+  Qt.Signal.define("nativePointers", [Qt.QPainter.arg(), Qt.QPaintDevice.arg(), Qt.QSGNode.nullableArg()])
 
 def eventReady() -> Qt.Signal:
   Qt.Signal.define("eventReady", [Qt.QEvent.arg()])
@@ -37,7 +37,7 @@ def identity(actual: U32, expected: U32) -> Qt.Action(Unit):
     case 0: Qt.Action.pure(Unit, Unit{})
     case expected: require(U32.is_eq(actual, expected), "Native pointer alias changed identity")
 
-def received(state: Observer, painter: Qt.QPainter, device: Qt.QPaintDevice, node: Qt.QSGNode) -> Qt.Action(Unit):
+def received(state: Observer, painter: Qt.QPainter, device: Qt.QPaintDevice, node: Maybe<&2, Qt.QSGNode>) -> Qt.Action(Unit):
   match state:
     case Observer{probe, expected_painter, expected_device}:
       do Qt.Action<Unit>:
@@ -45,20 +45,20 @@ def received(state: Observer, painter: Qt.QPainter, device: Qt.QPaintDevice, nod
         +target: Qt.QPaintDevice = device
         identity(Qt.QPainter.word(paint), expected_painter)
         identity(Qt.QPaintDevice.word(target), expected_device)
-        require(U32.is_eq(Qt.QSGNode.word(node), 0), "Nullable native pointer changed")
+        require(Maybe.is_none(&2, Qt.QSGNode, node), "Nullable native pointer changed")
         active: Bool <- Qt.QPainter.isActive(paint)
         drawing: Bool <- Qt.QPaintDevice.paintingActive(target)
         require(Bool.not(active || drawing), "Inactive native pointer arguments changed")
         Qt.QObject.setObjectName(probe, "pointers")
 
-def forbidden(state: Unit, painter: Qt.QPainter, device: Qt.QPaintDevice, node: Qt.QSGNode) -> Qt.Action(Unit):
+def forbidden(state: Unit, painter: Qt.QPainter, device: Qt.QPaintDevice, node: Maybe<&2, Qt.QSGNode>) -> Qt.Action(Unit):
   Qt.Action.fail(Unit, 99, "A stale queued native pointer reached Bend")
 
 def immediate(+self: Qt.QObject, +paint: Qt.QPainter, +target: Qt.QPaintDevice, +probe: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     connection: Qt.Connection <- Qt.Signal.connect(~nativePointers(), ~Observer, ~received, self,
       Observer{probe, Qt.QPainter.word(paint), Qt.QPaintDevice.word(target)})
-    Qt.Signal.emit(~nativePointers(), self, paint, target, Qt.QSGNode{0})
+    Qt.Signal.emit(~nativePointers(), self, paint, target, None{})
     name: String <- Qt.QObject.objectName(probe)
     require(String.eq(name, "pointers"), "Native pointer signal handler did not execute")
 
@@ -95,20 +95,20 @@ def unknown_queued(+self: Qt.QObject) -> Qt.Action(Unit):
 
 def property_cases(+self: Qt.QObject, +paint: Qt.QPainter, +target: Qt.QPaintDevice) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.Property.set(~painter(), self, paint)
+    Qt.Property.set(~painter(), self, Some{paint})
     Qt.Property.set(~device(), self, target)
-    actual_painter: Qt.QPainter <- Qt.Property.get(~painter(), self)
+    actual_painter: Qt.QPainter <- Qt.Action.requireSome(Qt.QPainter, Qt.Property.get(~painter(), self))
     actual_device: Qt.QPaintDevice <- Qt.Property.get(~device(), self)
     require(U32.is_eq(Qt.QPainter.word(actual_painter), Qt.QPainter.word(paint)) &&
       U32.is_eq(Qt.QPaintDevice.word(actual_device), Qt.QPaintDevice.word(target)), "Native pointer property lost identity")
-    Qt.Property.set(~painter(), self, Qt.QPainter{0})
-    actual_painter: Qt.QPainter <- Qt.Property.get(~painter(), self)
-    require(U32.is_eq(Qt.QPainter.word(actual_painter), 0), "Null native pointer property changed")
+    Qt.Property.set(~painter(), self, None{})
+    actual_painter: Maybe<&2, Qt.QPainter> <- Qt.Property.get(~painter(), self)
+    require(Maybe.is_none(&2, Qt.QPainter, actual_painter), "Null native pointer property changed")
     +temporary: Qt.QPainter <- Qt.QPainter.new()
-    Qt.Property.set(~painter(), self, temporary)
+    Qt.Property.set(~painter(), self, Some{temporary})
     Qt.QPainter.destroy(temporary)
-    stale: Result<&1, &1, U32 & String, Qt.QPainter> <- Qt.Action.attempt(Qt.QPainter, Qt.Property.get(~painter(), self))
-    expected(Qt.QPainter, stale, 116)
+    stale: Result<&1, &1, U32 & String, Maybe<&2, Qt.QPainter>> <- Qt.Action.attempt(Maybe<&2, Qt.QPainter>, Qt.Property.get(~painter(), self))
+    expected(Maybe<&2, Qt.QPainter>, stale, 116)
     +event_value: Qt.QEvent <- Qt.QEvent.new(Qt.QEvent.Type.User())
     Qt.Property.set(~event(), self, event_value)
     Qt.CallbackProbe.nativePointerDeleteEvent(event_value)

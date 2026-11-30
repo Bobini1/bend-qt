@@ -71,6 +71,13 @@ def store(object: Qt.QObject) -> Qt.Action(Unit):
   Qt.Property.set(~peer(), object, value)
 ''', False),
     }
+    nullable_peer = '''def store_peer(object: Qt.QObject, value: Maybe<&2, Qt.ObjectType.Instance(Person())>) -> Qt.Action(Unit):
+  Qt.Property.set(~peer(), object, value)
+'''
+    optional_prefix = prefix.replace('Qt.ObjectType.arg(~Person())', 'Qt.ObjectType.nullableArg(~Person())')
+    cases['valid_nullable_concrete_object'] = (optional_prefix + nullable_peer, True)
+    cases['nullable_for_required_object'] = (prefix + nullable_peer, False)
+    cases['bare_for_nullable_object'] = (optional_prefix + nullable_peer.replace('Maybe<&2, Qt.ObjectType.Instance(Person())>', 'Qt.ObjectType.Instance(Person())'), False)
     qml = prefix + '''def Provider() -> Qt.ObjectType:
   Qt.ObjectType.withAttached(Person(), Other())
 

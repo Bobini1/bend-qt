@@ -1,5 +1,33 @@
 import Base
 
+# Index zero is reserved by the native registry. The invalid nonzero token
+# keeps a forged Some{T{0}} distinguishable from absence during transport.
+def Internal.Pointer.presentWord(word: U32) -> U32:
+  match word:
+    case 0: 65536
+    case n: n
+
+def Internal.Pointer.word(-A: Data, get: A -> U32, value: Maybe<&2, A>) -> U32:
+  match value:
+    case None{}: 0
+    case Some{item}: Internal.Pointer.presentWord(get(item))
+
+def Internal.Pointer.value(-A: Data, make: U32 -> A, word: U32) -> Maybe<&2, A>:
+  match word:
+    case 0: None{}
+    case n: Some{make(n)}
+
+def Internal.Pointer.result(-A: Data, make: U32 -> A, result: Result<&1, &1, U32 & String, U32>) -> Result<&1, &1, U32 & String, Maybe<&2, A>>:
+  match result:
+    case Fail{error}: Fail{error}
+    case Done{word}: Done{Internal.Pointer.value(A, make, word)}
+
+def Internal.Pointer.requiredResult(-A: Data, make: U32 -> A, result: Result<&1, &1, U32 & String, U32>) -> Result<&1, &1, U32 & String, A>:
+  match result:
+    case Fail{error}: Fail{error}
+    case Done{0}: Fail{(22, "Qt returned null for a required pointer")}
+    case Done{word}: Done{make(word)}
+
 def Codec.optional_valid(~A: Data, value: Maybe<&2, A>) -> Bool:
   match value:
     case Some{value}: True{}
@@ -15,6 +43,23 @@ type Wire is Data:
 
 type PairValue<-A: Data, -B: Data> is Data:
   PairValue{first: A, second: B}
+
+def Internal.Pointer.inSlot(-A: Data, slot: U32, value: A) -> Maybe<&2, A>:
+  match slot:
+    case 0: None{}
+    case n: Some{value}
+
+def Internal.Pointer.decodeWord(-A: Data, make: U32 -> A, absent: Maybe<&2, A>, +word: U32) -> Maybe<&2, A>:
+  match word:
+    case 0: absent
+    case n: Internal.Pointer.inSlot(A, U32.and(word, 65535), make(n))
+
+# All pointer descriptors share the registry slot check. Repeating numeric
+# patterns in each descriptor expands a large match tree in Bend's parser.
+def Internal.Pointer.decode(-A: Data, make: U32 -> A, absent: Maybe<&2, A>, wire: Wire) -> Maybe<&2, A>:
+  match wire:
+    case WireScalar{word, 0}: Internal.Pointer.decodeWord(A, make, absent, word)
+    case _: None{}
 
 def Codec.word(value: U32) -> Wire:
   WireScalar{value, 0}

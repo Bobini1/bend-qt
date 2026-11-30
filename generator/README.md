@@ -256,6 +256,26 @@ QObject classes receive checked downcasts and all handle classes receive scopes.
 Value-class upcasts allocate a checked owning copy of the base value. Integer
 arguments narrower than U32 are range-checked before calling Qt.
 
+To measure nullability across the selected public bindings, run
+`python3 generator/generate.py --nullability-only` after maintainer setup.
+The report is `pointer-nullability.json` in the work directory, also available
+as `pointer_nullability` in package coverage. It counts a native handle
+pointer position once across inherited bindings and overloads produced by
+omitting default arguments. Index 0 identifies a return and arguments start
+at 1. The report records evidence from PySide's type system, its signature
+corrections, null defaults and explicit Bend adapter policies. The `public`
+entry records the generated argument or return representation.
+
+A nullable handle pointer uses `Maybe<&2, T>`. If upstream and adapter
+metadata leave a handle pointer unclassified, an argument requires a concrete
+`T` and a return uses `Maybe<&2, T>`. Pass `None{}` to clear a nullable
+argument and `Some{value}` to supply an object. A null return yields
+`None{}` on successful completion. Native failures propagate through
+`Action`. `Action.requireSome(T, action)` is convenient when a caller needs
+a present result, including as the acquisition passed to `T.with`; a missing
+result fails with ENODATA. Ownership and Qt value predicates such as
+`QImage.isNull` follow their existing contracts.
+
 Constructors, static and instance methods, overloads and inherited methods are
 generated. Inherited Bend names share native wrappers.
 
@@ -472,9 +492,11 @@ Python/C API glue is never compiled or executed. Audited `fix_bool*` and
 templates. Bounded buffer adapters validate explicit sizes; unknown allocation
 and length contracts remain exclusions.
 
-Mutable scalar, string and container references use native temporaries and
-return updated values in `Outputs_*` records. The ordinary result precedes
-outputs in source argument order; void results are omitted. Mutable checked
+Mutable scalar, string and container references use native temporaries. A
+single result becomes the public action's value. Multiple results share an
+internal wire codec and project into a method-specific `.Result` record.
+Its `result` field holds the ordinary non-void return, followed by the
+named output fields in source argument order. Mutable checked
 value/QObject handles preserve aliasing and update in place. Native reference
 returns become copied values or checked QObject aliases. Generated scopes own
 only new value copies, never mutable input handles. Output conversion can fail
@@ -786,8 +808,9 @@ the resulting destruction.
 
 ## Handlers
 
-`callbacks.py` discovers overridable virtuals and generates typed argument
-records (`CallbackArgs_*`) and reply codecs. `X.newOverride(args...)` creates an
+`callbacks.py` discovers overridable virtuals and generates internal wire
+argument records and dispatch functions under `Internal`.
+`X.newOverride(args...)` creates an
 override object. `D.Virtual.method.handle(~S, ~f, obj, state)` installs the
 handler for one virtual method on it, where `D` declares the method; installing
 again replaces it. A virtual without a handler runs the C++ base

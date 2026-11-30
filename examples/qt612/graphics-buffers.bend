@@ -49,18 +49,19 @@ def generated_name(+functions: Qt.QOpenGLFunctions, +name: U32) -> Qt.Action(Uni
     gone: U32 <- Qt.QOpenGLFunctions.glIsBuffer(functions, name)
     require(U32.is_eq(gone, 0), "OpenGL array deletion failed")
 
-def generated(functions: Qt.QOpenGLFunctions, value: Qt.Outputs_List_U32) -> Qt.Action(Unit):
+def generated(functions: Qt.QOpenGLFunctions, value: List<&2, U32>) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_List_U32{name <> Nil{}}: generated_name(functions, name)
+    case name <> Nil{}: generated_name(functions, name)
     case _: Qt.Action.fail(Unit, 1, "OpenGL output array changed its shape")
 
 def arrays(+functions: Qt.QOpenGLFunctions) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    bad: Result<&1, &1, U32 & String, Qt.Outputs_List_U32> <- Qt.Action.attempt(Qt.Outputs_List_U32, Qt.QOpenGLFunctions.glGenBuffers(functions, Qt.Int32{2}, 0 <> Nil{}))
-    error(Qt.Outputs_List_U32, bad)
+    bad: Result<&1, &1, U32 & String, List<&2, U32>> <- Qt.Action.attempt(List<&2, U32>, Qt.QOpenGLFunctions.glGenBuffers(functions, Qt.Int32{2}, 0 <> Nil{}))
+    error(List<&2, U32>, bad)
     uniform: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QOpenGLFunctions.glUniform4fv(functions, Qt.Int32.neg(1), Qt.Int32{1}, Nil{}))
     error(Unit, uniform)
-    Qt.Outputs_List_U32.with(Unit, Qt.QOpenGLFunctions.glGenBuffers(functions, Qt.Int32{1}, 0 <> Nil{}), value => generated(functions, value))
+    values: List<&2, U32> <- Qt.QOpenGLFunctions.glGenBuffers(functions, Qt.Int32{1}, 0 <> Nil{})
+    generated(functions, values)
 
 def context(+value: Qt.QOpenGLContext, surface: Qt.QSurface) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -69,7 +70,7 @@ def context(+value: Qt.QOpenGLContext, surface: Qt.QSurface) -> Qt.Action(Unit):
     current: Bool <- Qt.QOpenGLContext.makeCurrent(value, surface)
     require(current, "OpenGL context could not become current")
     Qt.QOpenGLBuffer.with(Unit, Qt.QOpenGLBuffer.new(), native => buffer(native))
-    functions: Qt.QOpenGLFunctions <- Qt.QOpenGLContext.functions(value)
+    functions: Qt.QOpenGLFunctions <- Qt.Action.requireSome(Qt.QOpenGLFunctions, Qt.QOpenGLContext.functions(value))
     arrays(functions)
     Qt.QOpenGLContext.doneCurrent(value)
 

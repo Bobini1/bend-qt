@@ -35,8 +35,8 @@ def prepare(+model: Qt.QStringListModel) -> Qt.Action(Unit):
 def share(first: Qt.QListView, second: Qt.QListView, +model: Qt.QStringListModel) -> Qt.Action(Qt.QStringListModel):
   do Qt.Action<Qt.QStringListModel>:
     prepare(model)
-    Qt.QListView.setModel(first, Qt.QStringListModel.as_QAbstractItemModel(model))
-    Qt.QListView.setModel(second, Qt.QStringListModel.as_QAbstractItemModel(model))
+    Qt.QListView.setModel(first, Some{Qt.QStringListModel.as_QAbstractItemModel(model)})
+    Qt.QListView.setModel(second, Some{Qt.QStringListModel.as_QAbstractItemModel(model)})
     strict: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QStringListModel.destroy(model))
     expect_error(Unit, strict, 16)
     return model
@@ -44,7 +44,7 @@ def share(first: Qt.QListView, second: Qt.QListView, +model: Qt.QStringListModel
 def dead_input(+view: Qt.QListView, +model: Qt.QStringListModel) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QStringListModel.destroy(model)
-    rejected: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QListView.setModel(view, Qt.QStringListModel.as_QAbstractItemModel(model)))
+    rejected: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QListView.setModel(view, Some{Qt.QStringListModel.as_QAbstractItemModel(model)}))
     expect_error(Unit, rejected, 116)
 
 def shared_views(+first: Qt.QListView, +second: Qt.QListView) -> Qt.Action(Unit):
@@ -54,15 +54,15 @@ def shared_views(+first: Qt.QListView, +second: Qt.QListView) -> Qt.Action(Unit)
     alive(model)
     strict: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QStringListModel.destroy(model))
     expect_error(Unit, strict, 16)
-    Qt.QListView.setModel(first, Qt.QStringListModel.as_QAbstractItemModel(model))
+    Qt.QListView.setModel(first, Some{Qt.QStringListModel.as_QAbstractItemModel(model)})
     pins(2)
-    wrong: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QListView.setModel(first, Qt.QAbstractItemModel{Qt.QListView.word(second)}))
+    wrong: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QListView.setModel(first, Some{Qt.QAbstractItemModel{Qt.QListView.word(second)}}))
     expect_error(Unit, wrong, 22)
     Qt.QStringListModel.with(Unit, Qt.QStringListModel.new(), dead => dead_input(first, dead))
-    alias: Qt.QAbstractItemModel <- Qt.QListView.model(first)
+    alias: Qt.QAbstractItemModel <- Qt.Action.requireSome(Qt.QAbstractItemModel, Qt.QListView.model(first))
     require(U32.is_eq(Qt.QAbstractItemModel.word(alias), Qt.QStringListModel.word(model)), "Rejected setter changed the native model")
     pins(2)
-    Qt.QListView.setModel(first, Qt.QAbstractItemModel{0})
+    Qt.QListView.setModel(first, None{})
     pins(1)
     alive(model)
     Qt.QListView.destroy(second)
@@ -75,7 +75,7 @@ def shared_first(first: Qt.QListView) -> Qt.Action(Unit):
 def unexpired_model(+model: Qt.QStringListModel) -> Qt.Action(Qt.QStringListModel):
   do Qt.Action<Qt.QStringListModel>:
     prepare(model)
-    Qt.QListView.with(Unit, Qt.QListView.new(), view => Qt.QListView.setModel(view, Qt.QStringListModel.as_QAbstractItemModel(model)))
+    Qt.QListView.with(Unit, Qt.QListView.new(), view => Qt.QListView.setModel(view, Some{Qt.QStringListModel.as_QAbstractItemModel(model)}))
     pins(0)
     # Dropping a retention edge must not delete an object whose own scope
     # has not ended yet.
@@ -85,7 +85,7 @@ def unexpired_model(+model: Qt.QStringListModel) -> Qt.Action(Qt.QStringListMode
 def attach(view: Qt.QListView, +model: Qt.QStringListModel) -> Qt.Action(Qt.QStringListModel):
   do Qt.Action<Qt.QStringListModel>:
     prepare(model)
-    Qt.QListView.setModel(view, Qt.QStringListModel.as_QAbstractItemModel(model))
+    Qt.QListView.setModel(view, Some{Qt.QStringListModel.as_QAbstractItemModel(model)})
     return model
 
 def replacement(+view: Qt.QListView) -> Qt.Action(Unit):
@@ -95,7 +95,7 @@ def replacement(+view: Qt.QListView) -> Qt.Action(Unit):
     stale(old)
     alive(current)
     pins(1)
-    Qt.QListView.setModel(view, Qt.QAbstractItemModel{0})
+    Qt.QListView.setModel(view, None{})
     stale(current)
     pins(0)
 
@@ -110,11 +110,11 @@ def failed_scope(+view: Qt.QListView) -> Qt.Action(Unit):
     failed: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QStringListModel.with(Unit, Qt.Action.pure(Qt.QStringListModel, model), value => fail_retained(view, value)))
     expect_error(Unit, failed, 81)
     alive(model)
-    Qt.QListView.setModel(view, Qt.QAbstractItemModel{0})
+    Qt.QListView.setModel(view, None{})
     stale(model)
 
 def child_model(view: Qt.QListView, parent: Qt.QObject) -> Qt.Action(Qt.QStringListModel):
-  Qt.QStringListModel.with(Qt.QStringListModel, Qt.QStringListModel.new__QObject(parent), value => attach(view, value))
+  Qt.QStringListModel.with(Qt.QStringListModel, Qt.QStringListModel.new__QObject(Some{parent}), value => attach(view, value))
 
 def ancestor(+view: Qt.QListView) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -126,7 +126,7 @@ def ancestor(+view: Qt.QListView) -> Qt.Action(Unit):
     alive(child)
     strict: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QObject.destroy(parent))
     expect_error(Unit, strict, 16)
-    Qt.QListView.setModel(view, Qt.QAbstractItemModel{0})
+    Qt.QListView.setModel(view, None{})
     stale(child)
     gone: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QObject.objectName(parent))
     expect_error(String, gone, 116)
@@ -134,18 +134,18 @@ def ancestor(+view: Qt.QListView) -> Qt.Action(Unit):
 
 def cycles(+first: Qt.QSortFilterProxyModel, +second: Qt.QSortFilterProxyModel) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QSortFilterProxyModel.setSourceModel(first, Qt.QSortFilterProxyModel.as_QAbstractItemModel(second))
-    cyclic: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QSortFilterProxyModel.setSourceModel(second, Qt.QSortFilterProxyModel.as_QAbstractItemModel(first)))
+    Qt.QSortFilterProxyModel.setSourceModel(first, Some{Qt.QSortFilterProxyModel.as_QAbstractItemModel(second)})
+    cyclic: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QSortFilterProxyModel.setSourceModel(second, Some{Qt.QSortFilterProxyModel.as_QAbstractItemModel(first)}))
     expect_error(Unit, cyclic, 40)
-    self_cycle: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QSortFilterProxyModel.setSourceModel(first, Qt.QSortFilterProxyModel.as_QAbstractItemModel(first)))
+    self_cycle: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QSortFilterProxyModel.setSourceModel(first, Some{Qt.QSortFilterProxyModel.as_QAbstractItemModel(first)}))
     expect_error(Unit, self_cycle, 40)
-    parent_cycle: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QSortFilterProxyModel.setParent(first, Qt.QSortFilterProxyModel.as_QObject(second)))
+    parent_cycle: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QSortFilterProxyModel.setParent(first, Some{Qt.QSortFilterProxyModel.as_QObject(second)}))
     expect_error(Unit, parent_cycle, 40)
-    no_source: Qt.QAbstractItemModel <- Qt.QSortFilterProxyModel.sourceModel(second)
-    no_parent: Qt.QObject <- Qt.QSortFilterProxyModel.parent(first)
-    require(U32.is_eq(Qt.QAbstractItemModel.word(no_source), 0) && U32.is_eq(Qt.QObject.word(no_parent), 0), "Cycle rejection mutated Qt state")
+    no_source: Maybe<&2, Qt.QAbstractItemModel> <- Qt.QSortFilterProxyModel.sourceModel(second)
+    no_parent: Maybe<&2, Qt.QObject> <- Qt.QSortFilterProxyModel.parent(first)
+    require(Maybe.is_none(&2, Qt.QAbstractItemModel, no_source) && Maybe.is_none(&2, Qt.QObject, no_parent), "Cycle rejection mutated Qt state")
     pins(1)
-    Qt.QSortFilterProxyModel.setSourceModel(first, Qt.QAbstractItemModel{0})
+    Qt.QSortFilterProxyModel.setSourceModel(first, None{})
     pins(0)
 
 def cycle_first(first: Qt.QSortFilterProxyModel) -> Qt.Action(Unit):
@@ -157,8 +157,8 @@ type Chain is Data:
 def chain_base(top: Qt.QSortFilterProxyModel, +middle: Qt.QSortFilterProxyModel, +base: Qt.QStringListModel) -> Qt.Action(Chain):
   do Qt.Action<Chain>:
     prepare(base)
-    Qt.QSortFilterProxyModel.setSourceModel(middle, Qt.QStringListModel.as_QAbstractItemModel(base))
-    Qt.QSortFilterProxyModel.setSourceModel(top, Qt.QSortFilterProxyModel.as_QAbstractItemModel(middle))
+    Qt.QSortFilterProxyModel.setSourceModel(middle, Some{Qt.QStringListModel.as_QAbstractItemModel(base)})
+    Qt.QSortFilterProxyModel.setSourceModel(top, Some{Qt.QSortFilterProxyModel.as_QAbstractItemModel(middle)})
     return Chain{middle, base}
 
 def chain_middle(top: Qt.QSortFilterProxyModel, +middle: Qt.QSortFilterProxyModel) -> Qt.Action(Chain):
@@ -183,7 +183,7 @@ def check_chain(result: Chain) -> Qt.Action(Unit):
 
 def row_delegate(view: Qt.QTableView, row: Qt.Int32, +delegate: Qt.QStyledItemDelegate) -> Qt.Action(Qt.QStyledItemDelegate):
   do Qt.Action<Qt.QStyledItemDelegate>:
-    Qt.QTableView.setItemDelegateForRow(view, row, Qt.QStyledItemDelegate.as_QAbstractItemDelegate(delegate))
+    Qt.QTableView.setItemDelegateForRow(view, row, Some{Qt.QStyledItemDelegate.as_QAbstractItemDelegate(delegate)})
     return delegate
 
 def stale_delegate(delegate: Qt.QStyledItemDelegate) -> Qt.Action(Unit):
@@ -198,18 +198,18 @@ def keyed_delegates(+view: Qt.QTableView) -> Qt.Action(Unit):
     +current: Qt.QStyledItemDelegate <- Qt.QStyledItemDelegate.with(Qt.QStyledItemDelegate, Qt.QStyledItemDelegate.new(), value => row_delegate(view, Qt.Int32{0}, value))
     stale_delegate(old)
     pins(2)
-    Qt.QTableView.setItemDelegateForRow(view, Qt.Int32{0}, Qt.QStyledItemDelegate.as_QAbstractItemDelegate(current))
+    Qt.QTableView.setItemDelegateForRow(view, Qt.Int32{0}, Some{Qt.QStyledItemDelegate.as_QAbstractItemDelegate(current)})
     pins(2)
-    alias: Qt.QAbstractItemDelegate <- Qt.QTableView.itemDelegateForRow(view, Qt.Int32{1})
+    alias: Qt.QAbstractItemDelegate <- Qt.Action.requireSome(Qt.QAbstractItemDelegate, Qt.QTableView.itemDelegateForRow(view, Qt.Int32{1}))
     require(U32.is_eq(Qt.QAbstractItemDelegate.word(alias), Qt.QStyledItemDelegate.word(other)), "Replacing row zero removed row one")
-    Qt.QTableView.setItemDelegateForColumn(view, Qt.Int32{0}, Qt.QStyledItemDelegate.as_QAbstractItemDelegate(current))
+    Qt.QTableView.setItemDelegateForColumn(view, Qt.Int32{0}, Some{Qt.QStyledItemDelegate.as_QAbstractItemDelegate(current)})
     pins(3)
-    Qt.QTableView.setItemDelegateForRow(view, Qt.Int32{0}, Qt.QAbstractItemDelegate{0})
+    Qt.QTableView.setItemDelegateForRow(view, Qt.Int32{0}, None{})
     pins(2)
     Qt.QStyledItemDelegate.setObjectName(current, "Still retained by column")
-    Qt.QTableView.setItemDelegateForColumn(view, Qt.Int32{0}, Qt.QAbstractItemDelegate{0})
+    Qt.QTableView.setItemDelegateForColumn(view, Qt.Int32{0}, None{})
     stale_delegate(current)
-    Qt.QTableView.setItemDelegateForRow(view, Qt.Int32{1}, Qt.QAbstractItemDelegate{0})
+    Qt.QTableView.setItemDelegateForRow(view, Qt.Int32{1}, None{})
     stale_delegate(other)
     pins(0)
 
@@ -222,24 +222,24 @@ def rejected_selection(+view: Qt.QListView, original: Qt.QItemSelectionModel, in
   do Qt.Action<Unit>:
     rejected: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QListView.setSelectionModel(view, invalid))
     expect_error(Unit, rejected, 22)
-    current: Qt.QItemSelectionModel <- Qt.QListView.selectionModel(view)
+    current: Qt.QItemSelectionModel <- Qt.Action.requireSome(Qt.QItemSelectionModel, Qt.QListView.selectionModel(view))
     require(U32.is_eq(Qt.QItemSelectionModel.word(current), Qt.QItemSelectionModel.word(original)), "Rejected selection model replaced the native one")
     # Both selection models retain their constructor model; the view retains
     # its displayed model and its accepted selection model.
     pins(4)
 
 def incompatible_selection(view: Qt.QListView, original: Qt.QItemSelectionModel, other: Qt.QStringListModel) -> Qt.Action(Unit):
-  Qt.QItemSelectionModel.with(Unit, Qt.QItemSelectionModel.new__QAbstractItemModel_QObject(Qt.QStringListModel.as_QAbstractItemModel(other), Qt.QObject{0}), invalid => rejected_selection(view, original, invalid))
+  Qt.QItemSelectionModel.with(Unit, Qt.QItemSelectionModel.new__QAbstractItemModel_QObject(Qt.QStringListModel.as_QAbstractItemModel(other), None{}), invalid => rejected_selection(view, original, invalid))
 
 def selection_model(+view: Qt.QListView, +model: Qt.QStringListModel) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QListView.setModel(view, Qt.QStringListModel.as_QAbstractItemModel(model))
-    +original: Qt.QItemSelectionModel <- Qt.QItemSelectionModel.with(Qt.QItemSelectionModel, Qt.QItemSelectionModel.new__QAbstractItemModel_QObject(Qt.QStringListModel.as_QAbstractItemModel(model), Qt.QObject{0}), value => attach_selection(view, value))
+    Qt.QListView.setModel(view, Some{Qt.QStringListModel.as_QAbstractItemModel(model)})
+    +original: Qt.QItemSelectionModel <- Qt.QItemSelectionModel.with(Qt.QItemSelectionModel, Qt.QItemSelectionModel.new__QAbstractItemModel_QObject(Qt.QStringListModel.as_QAbstractItemModel(model), None{}), value => attach_selection(view, value))
     pins(3)
     Qt.QStringListModel.with(Unit, Qt.QStringListModel.new(), other => incompatible_selection(view, original, other))
     # setModel also replaces selectionModel. Its old retention must disappear
     # even though setSelectionModel itself was not called again.
-    Qt.QListView.setModel(view, Qt.QAbstractItemModel{0})
+    Qt.QListView.setModel(view, None{})
     gone: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QItemSelectionModel.objectName(original))
     expect_error(String, gone, 116)
     pins(0)
@@ -252,21 +252,21 @@ def fill_rows(fuel: Nat, +row: U32, +view: Qt.QTableView, +delegate: Qt.QStyledI
     case Zero{}: Qt.Action.pure(Unit, Unit{})
     case Succ{rest}:
       do Qt.Action<Unit>:
-        Qt.QTableView.setItemDelegateForRow(view, Qt.Int32{row}, Qt.QStyledItemDelegate.as_QAbstractItemDelegate(delegate))
+        Qt.QTableView.setItemDelegateForRow(view, Qt.Int32{row}, Some{Qt.QStyledItemDelegate.as_QAbstractItemDelegate(delegate)})
         fill_rows(rest, (row + 1 : U32), view, delegate)
 
 def replace_grown(+view: Qt.QTableView, delegate: Qt.QStyledItemDelegate) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QTableView.setItemDelegateForRow(view, Qt.Int32{0}, Qt.QStyledItemDelegate.as_QAbstractItemDelegate(delegate))
+    Qt.QTableView.setItemDelegateForRow(view, Qt.Int32{0}, Some{Qt.QStyledItemDelegate.as_QAbstractItemDelegate(delegate)})
     pins(5001)
 
 def growing_registry(+view: Qt.QTableView, +delegate: Qt.QStyledItemDelegate) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     fill_rows(5000n, 0, view, delegate)
     pins(5000)
-    Qt.QTableView.setItemDelegateForRow(view, Qt.Int32{5000}, Qt.QStyledItemDelegate.as_QAbstractItemDelegate(delegate))
+    Qt.QTableView.setItemDelegateForRow(view, Qt.Int32{5000}, Some{Qt.QStyledItemDelegate.as_QAbstractItemDelegate(delegate)})
     pins(5001)
-    stored: Qt.QAbstractItemDelegate <- Qt.QTableView.itemDelegateForRow(view, Qt.Int32{5000})
+    stored: Qt.QAbstractItemDelegate <- Qt.Action.requireSome(Qt.QAbstractItemDelegate, Qt.QTableView.itemDelegateForRow(view, Qt.Int32{5000}))
     require(U32.is_eq(Qt.QAbstractItemDelegate.word(stored), Qt.QStyledItemDelegate.word(delegate)), "Growing retention changed the native row delegate")
     Qt.QStyledItemDelegate.with(Unit, Qt.QStyledItemDelegate.new(), fresh => replace_grown(view, fresh))
 

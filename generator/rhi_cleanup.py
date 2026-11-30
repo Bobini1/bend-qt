@@ -10,12 +10,12 @@ def emit(g):
     import signals
     abi_cohorts.register_exact(g, 'rhi_add_cleanup(', 'QRhi native cleanup callback phase', [])
     abi_cohorts.register_exact(g, 'rhi_remove_cleanup(', 'QRhi native cleanup callback phase', [])
-    g.bend += ['def QRhi.Cleanup.decodeKey(value: Wire) -> Maybe<&2, U32>:',
+    g.bend += ['def Internal.QRhi.Cleanup.decodeKey(value: Wire) -> Maybe<&2, U32>:',
                '  match value:',
                '    case WireSequence{WireScalar{key, 0} <> Nil{}}: Some{key}',
                '    case _: None{}', '']
-    function = signals.invoke_value(g, 'QRhi.Cleanup', 'U32', 'QRhi.Cleanup.decodeKey')
-    handler = effect_transport.handler(function, 'QRhi.Cleanup.invoke')
+    function = signals.invoke_value(g, 'Internal.QRhi.Cleanup', 'U32', 'Internal.QRhi.Cleanup.decodeKey')
+    handler = effect_transport.handler(function, 'Internal.QRhi.Cleanup.invoke')
     root = dict(bend='QRhi', raw='U32')
     key = dict(bend='U32', raw='U32')
     unit = dict(bend='Unit', raw='Unit')

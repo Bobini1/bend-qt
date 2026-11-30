@@ -14,6 +14,8 @@ def native(t):
         return ('const ' if t.get('readonly') or t.get('native_const') else '') + t['name'] + ' *'
     if t['kind'] == 'object_snapshot':
         return 'const ' + t['name'] + ' *'
+    if t['kind'] == 'value' and t.get('pointer'):
+        return ('const ' if t.get('native_const') else '') + t['name'] + ' *'
     # Remove only top-level const. Nested pointee const in e.g.
     # QList<const QInputDevice *> is part of the actual container type.
     return t['cpp'].removeprefix('const ').replace('&', '').strip()
@@ -28,10 +30,13 @@ class Conversions:
     def register(self, t):
         if 'codec' not in t:
             prefix = 'Owned_' if t['kind'] == 'object' and t.get('owned') else 'Snapshot_' if t['kind'] == 'object_snapshot' else 'Copy_' if t['kind'] == 'value' and self.g.classes[t['name']].get('object') else 'Convert_'
-            t['codec'] = prefix + safe(t['bend'])
+            pointer = 'Nullable_' if t.get('nullable_handle') else 'NonNull_' if t.get('nonnull_handle') else ''
+            t['codec'] = prefix + pointer + safe(t.get('nullable_handle', t['bend']))
         if 'cpp' in t:
             policy = (t['kind'] + ':' + str(bool(t.get('owned'))) + ':' + str(bool(t.get('clone')))
                       + ':' + ','.join(c.get('native_codec', c['codec']) for c in t.get('children', [])))
+            if t.get('nonnull_handle'):
+                policy += ':nonnull'
             t['native_codec'] = 'wire_' + hashlib.sha256((native(t) + '|' + policy).encode()).hexdigest()[:12]
             self.cpp.setdefault(t['native_codec'], t)
         self.pure.setdefault(t['codec'], t)
@@ -116,7 +121,14 @@ class Conversions:
                     lines += [f'def {typ}.{fields[i]}(value: {typ}) -> {c["bend"]}:', '  match value:',
                               f'    case {typ}{{' + ', '.join(f'a{j}' for j in range(len(children))) + f'}}: a{i}', '']
             lines += [f'def {name}.encode(value: {typ}) -> Wire:']
-            if kind in ('void', 'nullptr'):
+            handle = t.get('nullable_handle')
+            if handle:
+                lines += [f'  Codec.word(Internal.Pointer.word({handle}, {handle}.word, value))']
+            elif t.get('nonnull_handle'):
+                # A native signal shares a C++ metatype codec with nullable
+                # uses of the same T*. Reject forged zero before either call.
+                lines += [f'  Codec.word(Internal.Pointer.presentWord({typ}.word(value)))']
+            elif kind in ('void', 'nullptr'):
                 lines += ['  Codec.word(0)']
             elif kind in ('list', 'map', 'array'):
                 c = children[0]
@@ -136,7 +148,11 @@ class Conversions:
             elif typ == 'U32': lines += ['  Codec.word(value)']
             else: lines += [f'  Codec.word({typ}.word(value))']
             lines += ['', f'def {name}.decode(value: Wire) -> Maybe<&2, {typ}>:']
-            if kind in ('void', 'nullptr'):
+            if handle:
+                lines += [f'  Internal.Pointer.decode({typ}, w => Some{{{handle}{{w}}}}, Some{{None{{}}}}, value)']
+            elif t.get('nonnull_handle'):
+                lines += [f'  Internal.Pointer.decode({typ}, w => {typ}{{w}}, None{{}}, value)']
+            elif kind in ('void', 'nullptr'):
                 lines += ['  match value:', '    case WireScalar{0, 0}: Some{Unit{}}', '    case _: None{}']
             elif kind == 'array':
                 c = children[0]
@@ -165,7 +181,10 @@ class Conversions:
                       f'def {name}.wrap(result: Result<&1, &1, U32 & String, Wire>) -> Result<&1, &1, U32 & String, {typ}>:',
                       '  match result:', '    case Fail{error}: Fail{error}', f'    case Done{{value}}: {name}.decoded({name}.decode(value))', '',
                       f'def {name}.release(value: {typ}) -> Action(Unit):']
-            if kind == 'object' and t.get('owned'): lines += [f'  Action.cleanup({typ}.release(value))']
+            if handle and (kind != 'object' or t.get('owned')):
+                lines += ['  match value:', '    case None{}: Action.pure(Unit, Unit{})',
+                          f'    case Some{{item}}: Action.cleanup({handle}.release(item))']
+            elif kind == 'object' and t.get('owned'): lines += [f'  Action.cleanup({typ}.release(value))']
             elif kind in ('value', 'byte_view', 'latin1_view', 'std_string', 'object_snapshot'): lines += [f'  Action.cleanup({typ}.release(value))']
             elif kind in ('list', 'map', 'array'):
                 c = children[0]
@@ -232,9 +251,13 @@ class Conversions:
                 for i, c in enumerate(children): lines += [f'    auto a{i} = read_{c["native_codec"]}(r, v.items[{i}]);', f'    if (!a{i}) return std::nullopt;']
                 lines += [f'    return {typ}{{*a0, *a1}};']
             elif kind in ('object', 'value'):
-                writable = kind == 'object' and not (t.get('native_const') or t.get('readonly'))
-                lines += [f'    auto *item = get<{t["name"]}>(r, v.word, {self.g.ids[t["name"]]}, ' + ('true' if kind == 'object' else 'false') + ', ' + str(writable).lower() + ');',
-                          '    if (r->error) return std::nullopt;', '    return ' + ('item;' if kind == 'object' else f'std::optional<{typ}>{{std::in_place, *item}};')]
+                pointer = kind == 'object' or t.get('pointer')
+                writable = bool(pointer) and not (t.get('native_const') or t.get('readonly'))
+                nullable = bool(pointer) and not (t.get('nonnull_handle') or t.get('required_pointer'))
+                if pointer and not nullable:
+                    lines += ['    if (!v.word) { fail(r, EINVAL, "A required Qt pointer is null"); return std::nullopt; }']
+                lines += [f'    auto *item = get<{t["name"]}>(r, v.word, {self.g.ids[t["name"]]}, {str(nullable).lower()}, {str(writable).lower()});',
+                          '    if (r->error) return std::nullopt;', '    return ' + ('item;' if pointer else f'std::optional<{typ}>{{std::in_place, *item}};')]
             else:
                 declarations, expr = self.g.argument(t, 0)
                 lines += ['    ' + s.replace('r->arguments[0]', 'v') for s in declarations]
@@ -258,8 +281,12 @@ class Conversions:
                     lines += [f'    if (!r->error) result.items[{i}] = write_{children[i]["native_codec"]}(r, value.{field});']
                 lines += ['    return guard.release();']
             else:
-                code = self.g.store_result(t, 'value')
                 lines += ['    BqtValue result{};']
+                expression = 'value'
+                if kind == 'value' and t.get('pointer'):
+                    lines += ['    if (!value) return result;']
+                    expression = '*value'
+                code = self.g.store_result(t, expression)
                 lines += ['    ' + s.replace('r->result', 'result') for s in code]
                 if kind in ('value', 'byte_view', 'latin1_view', 'std_string', 'object_snapshot'): lines += ['    result.owned_handle = result.word;']
                 if kind == 'object': lines += ['    result.' + ('owned_handle' if t.get('owned') else 'borrowed_handle') + ' = result.word;']

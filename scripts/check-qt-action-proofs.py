@@ -60,6 +60,9 @@ def check_packaged_source(source):
 
 
 def mutations(source):
+    old = 'case None{}: Action.fail(A, 61, "Expected a value from Qt")'
+    assert source.count(old) == 1
+    yield 'missing_value_becomes_stale', source.replace(old, old.replace('61', '116'))
     old = 'value => next(value, scope)'
     assert source.count(old) == 1
     yield 'bind_loses_scope', source.replace(old, 'value => next(value, 0)')
@@ -114,6 +117,8 @@ def check_mutations(source):
         codec_target = root / 'generator/templates/codec.bend'
         codec = CODEC.read_text()
         codec_mutations = [
+            ('invalid_pointer_becomes_absent', 'case 0: 65536', 'case 0: 0'),
+            ('invalid_pointer_slot_accepted', 'U32.and(word, 65535)', 'word'),
             ('reply_present_invalid', 'case Some{value}: True{}', 'case Some{value}: False{}'),
             ('reply_absent_valid', 'case None{}: False{}', 'case None{}: True{}'),
             ('wide_high_word_lost', 'def Codec.wide(lo: U32, hi: U32) -> Wire:\n  WireScalar{lo, hi}', 'def Codec.wide(lo: U32, hi: U32) -> Wire:\n  WireScalar{lo, 0}'),

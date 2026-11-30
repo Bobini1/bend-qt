@@ -1,5 +1,6 @@
 """Typed access to public data members from Shiboken's extracted class model."""
 import copy
+import adapters
 import converter_cleanup
 import persistent_storage
 import rhi_lifetimes
@@ -107,6 +108,11 @@ def prepare(g):
                     if setter and f['type'].get('const') and not converted:
                         raise ValueError('Const field is read-only')
                     converted = converted or _value_type(g, copy.deepcopy(f['type']), setter)
+                    # The supported single-handle field adapters retain or clear
+                    # a native pointer. A by-value member view has a live owner
+                    # even when its own Qt value describes an empty resource.
+                    if f['type'].get('pointers') == 1 and converted.get('pointer') and converted['raw'] == 'U32':
+                        converted = adapters.nullable_handle(converted)
                     public = name.replace('::', '.') + '.Fields.' + ('set_' if setter else '') + field
                     g.field_bindings.append(dict(details, source=f, type=converted, setter=setter,
                                                  static=static, public=public))

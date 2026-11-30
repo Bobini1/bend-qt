@@ -17,6 +17,8 @@ import portable_paths
 from backend import command, compile_backend, validate_backend
 from upstream import prepare, select_classes
 import adapters
+import output_results
+import public_parameters
 import application_objects
 from adapters import install_carriers, prepare_adapters, emit_adapters, method_policy, owns_result, transfers_argument, native_member_parameters, native_header_support
 from conversions import Conversions
@@ -24,6 +26,7 @@ from lifetime import evaluate_tables, cpp_tables
 from retention import plan as retention_plan, native_parent_argument
 from retention import before_call as retention_before_call, after_call as retention_after_call
 import retention as retention_module
+import default_arguments
 import callbacks
 import signals
 import custom_signals
@@ -47,6 +50,7 @@ import qtest_values
 import rhi_snapshots
 import rhi_native_handles
 import pyside_boundary
+import pyside_nullability
 import native_interop
 import gl_sync
 import gl_raw_mappings
@@ -385,6 +389,16 @@ class Generator:
         raise ValueError(f"No lossless conversion for {t['cpp']}")
 
     def parameters(self, f):
+        args, plan, outputs = self.native_parameters(f)
+        for p in plan:
+            i = p['input']
+            if i is None:
+                continue
+            t = adapters.pointer_contract(f, p['source'] + 1, args[i])
+            args[i] = p['type'] = t
+        return args, plan, outputs
+
+    def native_parameters(self, f):
         mapped = glyph_arrays.parameters(self, f)
         if mapped is not None:
             return mapped
@@ -500,6 +514,10 @@ class Generator:
             elif a.get('removed') and i not in restored:
                 raise ValueError('Removed argument needs an audited native conversion')
             converted = buffers.convert(self, t, buffer_policies[i]) if i in buffer_policies and not (out or inout_pointer) else self.type(t)
+            if object_output:
+                # The adapter supplies the T** storage. Qt can leave its T*
+                # output empty (no modal panel, or an unsuccessful RHI frame).
+                converted = adapters.nullable_handle(converted)
             if out and converted['kind'] == 'object' and not object_output:
                 raise ValueError('Output object pointer requires an explicit lifetime policy')
             mutable = (t['reference'] == 1 and not t['const']) or converted.get('buffer', {}).get('writable_array', False)
@@ -616,6 +634,7 @@ class Generator:
                                "bend": ident(name), "raw": "U32", "name": name}
                     else:
                         ret = return_values.adapt(self, f) or self.type(f["return"], result=True)
+                        ret = adapters.pointer_contract(f, 0, ret)
                     if ret['kind'] == 'object':
                         ret['owned'] = owns_result(f) or rhi_lifetimes.owns_result(self, f)
                     elif owns_result(f) or rhi_lifetimes.owns_result(self, f):
@@ -627,9 +646,7 @@ class Generator:
                         for child in t.get('children', []): check_owned_result(child)
                     check_owned_result(ret)
                     native_return = ret
-                    if outputs:
-                        fields = ([] if ret['kind'] == 'void' else [ret]) + [p['type'] for p in outputs]
-                        ret = self.conversions.record(fields, prefix='Outputs_')
+                    ret = output_results.wire(self, ret, outputs)
                     self.methods.append({"class": name, "function": f, "args": args, "return": ret,
                                          'parameters': plan, 'outputs': outputs, 'native_return': native_return, 'retention': retention,
                                          "default_constructor": False})
@@ -648,31 +665,12 @@ class Generator:
         # original C++ defaults. Python replacements of defaults are
         # deliberately not evaluated. Variants are named as ordinary overloads.
         for m in list(self.methods):
-            f = m['function']
-            if f['signal'] or m['default_constructor']:
-                continue
-            constructor_dependencies = (f['constructor'] and m.get('retention', {}).get('custom') == 'constructor_dependencies') if m.get('retention') else False
-            handle_property = bool(m.get('retention') and m['retention'].get('custom') == 'handle_property')
-            if m.get('outputs') or (m.get('retention') and not (constructor_dependencies or handle_property)) or any(a.get('buffer') for a in m['args']):
-                continue  # Output-bearing methods keep every public input explicit.
-            for count in reversed(range(len(m['args']))):
-                if not f['arguments'][count].get('native_default'):
-                    break
-                if handle_property and (m['retention']['input'] >= count or
-                        (m['retention'].get('key') is not None and m['retention']['key'] >= count)):
-                    break  # The retained pointer and relationship key stay explicit.
-                if constructor_dependencies and any(
-                        item['input'] >= count and f['arguments'][item['input']]['native_default'] not in ('nullptr', '0', 'Q_NULLPTR')
-                        for item in m['retention']['dependencies']):
-                    break  # An omitted non-null dependency needs its own registered lifetime.
-                if count == 0 and f['constructor'] and all(a['default'] for a in f['arguments']):
-                    continue  # Existing .new() already covers this constructor.
-                self.methods.append(dict(m, args=m['args'][:count],
-                    omitted_defaults=[a['native_default'] for a in f['arguments'][count:]]))
+            self.methods.extend(default_arguments.variants(m))
         overload_names.assign(self, self.name_lock)
         import gl_pixel_offsets
         gl_pixel_offsets.expand(self)
         rhi_snapshots.alternatives(self)
+        output_results.assign(self)
         # Callback families are named in callbacks.prepare; main() then runs
         # overload_names.finalize over every public entry.
 
@@ -723,7 +721,7 @@ class Generator:
             by_value = kind == 'value' and not t.get('pointer') and '&' not in t['cpp']
             writable = not (t.get('native_const') or t.get('readonly') or kind == 'object_snapshot' or by_value)
             decl = (f"auto *a{index} = get<{t['name']}>(r, {value}.word, {self.ids[t['name']]}, "
-                    + ("true" if t.get("pointer", False) and not t.get('required_pointer') else "false")
+                    + ("true" if t.get("pointer", False) and not (t.get('required_pointer') or t.get('nonnull_handle')) else "false")
                     + ', ' + str(writable).lower() + ");")
             expression = f"a{index}" if t.get("pointer", False) else f"{t['name']}(*a{index})" if by_value else f"*a{index}"
             return [decl], expression
@@ -843,6 +841,7 @@ class Generator:
         return [f"r->result.word = uint32_t({expression});"]
 
     def method_case(self, m, operation):
+        m, default_slots = default_arguments.full_policy_call(self, m)
         f, name = m["function"], m["class"]
         mapped = thread_affinity.method_case(self, m)
         if mapped is None:
@@ -918,15 +917,15 @@ class Generator:
         if mapped is None:
             mapped = generic_arguments.method_case(self, m)
         if mapped is not None:
-            self.cases.append(f'case {operation}: {{\n' + '\n'.join('    ' + line for line in mapped) + '\n}')
+            self.cases.append(f'case {operation}: {{\n' + '\n'.join('    ' + line for line in default_slots + mapped) + '\n}')
             return
         mapped = memory_views.method_case(self, m)
         if mapped is not None:
-            self.cases.append(f'case {operation}: {{\n' + '\n'.join('    ' + line for line in mapped) + '\n}')
+            self.cases.append(f'case {operation}: {{\n' + '\n'.join('    ' + line for line in default_slots + mapped) + '\n}')
             return
         def input_slot(source_index):
             return m['parameters'][source_index]['input'] if 'parameters' in m else source_index
-        lines = ['NativeCallScope call_scope;']
+        lines = default_slots + ['NativeCallScope call_scope;']
         if not f["constructor"] and not f["static"]:
             receiver = self.receiver_class(m)
             if dbus_replies.safe_receiver(f):
@@ -938,18 +937,8 @@ class Generator:
             declarations, value = self.argument(t, i)
             lines += declarations
             arguments.append(value)
-        for i, expression in enumerate(m.get('omitted_defaults', []), len(m['args'])):
-            native = f['arguments'][i]['type']['cpp'].replace('&', '').strip()
-            owner = f.get('declaring_class')
-            normalized = f['arguments'][i].get('default', '')
-            if owner and normalized == owner + '::' + expression:
-                expression = normalized  # Scope qualification only, never a Python default replacement.
-            if owner in self.classes:
-                for member in self.inherited(owner):
-                    if member['static'] and not member['arguments']:
-                        expression = re.sub(r'(?<![\w:])' + re.escape(member['name']) + r'\s*\(',
-                                            owner + '::' + member['name'] + '(', expression)
-            arguments.append(f'std::remove_cv_t<{native}>{{}}' if expression == '{}' else f'static_cast<{native}>({expression})')
+        for i in range(len(m['args']), len(m['args']) + len(m.get('omitted_defaults', []))):
+            arguments.append(default_arguments.expression(self, f, i))
         lines.append("if (r->error) return true;")
         if f['declaring_class'] == 'QTest' and f['name'] == 'qCaught' and len(f['arguments']) == 3:
             lines.append('if (!std::current_exception()) return fail(r, EPERM, "QTest exception reporting requires an active native exception handler");')
@@ -1198,6 +1187,7 @@ class Generator:
         rhi_lifetimes.prepare(self)
         data_streams.prepare(self)
         self.bend.append(self.conversions.bend())
+        self.bend.append(output_results.bend(self))
         rendering.emit(self)
         callbacks.emit(self)
         native_function_callbacks.emit(self)
@@ -1242,7 +1232,8 @@ class Generator:
                 m['operation'] = None  # A declaration; the runtime finds the signal (see signals.py).
                 continue
             key = (m['class'] if f['constructor'] else self.receiver_class(m),
-                   native_operators.identity(f), json.dumps(m['args'], sort_keys=True), json.dumps(m['return'], sort_keys=True))
+                   native_operators.identity(f), json.dumps(m['args'], sort_keys=True),
+                   json.dumps(m.get('output_record', m['return']), sort_keys=True))
             previous = native_methods.get(key)
             operation = previous['operation'] if previous else self.next_id
             if not previous:
@@ -1253,7 +1244,8 @@ class Generator:
                 self.method_case(m, operation)
                 application_objects.guard(self, m, operation)
             has_self = not (f["constructor"] or f["static"])
-            params = [(f"arg{i}", t) for i, t in enumerate(m["args"])]
+            params = public_parameters.inputs(f, m['args'], m.get('parameters', ()),
+                                              ident(m['class']), m['return']['bend'])
             if has_self:
                 params.insert(0, ("self", {"bend": ident(m["class"]), "raw": "U32"}))
             self.emit_effect(m["bend_name"], params, m["return"], operation, has_self=has_self,
@@ -1411,7 +1403,7 @@ def generation_inputs(profile):
 
 def extraction_inputs(profile):
     """Sources that determine the reusable ApiExtractor model, not its emitters."""
-    names = ('generate.py', 'upstream.py', 'backend.py', 'pyside_boundary.py',
+    names = ('generate.py', 'upstream.py', 'backend.py', 'pyside_boundary.py', 'pyside_nullability.py',
              'gl_inventory.py', 'public_records.py', 'qobject_interfaces.py',
              'qio_pipe.py', 'qt_targets.py', 'qt_targets.json', 'CMakeLists.txt', 'templates/qio_pipe.h',
              'distribution_modules.py', 'module_partitions.py', 'qt_licenses.py', 'adapters.py',
@@ -1469,12 +1461,16 @@ def extract_api(args, profile, modules, work):
     extracted = command([args.extractor, headers, typesystem, work / 'api.json', logdir, *include_paths], env=extraction_env)
     (work / 'extraction.log').write_text(extracted.stdout + extracted.stderr)
     api = json.loads((work / 'api.json').read_text())
+    if api.get('pyside_nullability_schema') != 1:
+        raise ValueError('Rebuild the Qt extractor to include PySide pointer nullability metadata')
     import gl_inventory
     gl_inventory.restore(api, headers, args.extractor, include_paths, work, extraction_env)
     public_records.restore(api, headers, include_paths, work)
     qobject_interfaces.restore(api, work)
     qio_pipe.restore(api, work)
     api = pyside_boundary.apply(api)
+    corrections = pyside_nullability.optional_returns(args.pyside_source, upstream['commit'])
+    pyside_nullability.annotate(api, corrections)
     json_write(work / 'api.json', api)
     import qt_targets
     target = qt_targets.target(profile['minimum_qt'])
@@ -1505,9 +1501,11 @@ def native_source(generator, api, headers, qt_prefix, work, abi, lifetime_policy
         '// @NATIVE_OBJECTS@', native_objects.traits(generator))
 
 
-def coverage_report(generator, api, profile, license_report, runtime_bundle, lifetime_policy, backend, measured_traits, modules, upstream, omissions):
+def coverage_report(generator, api, profile, license_report, runtime_bundle, lifetime_policy, backend, measured_traits, modules, upstream, omissions,
+                    *, removed_names=None):
     coverage = {"schema": 1, "extractor": api["extractor"], "qt_headers": api["qt_headers"],
                 'native_coverage': coverage_inventory.inventory(generator),
+                'pointer_nullability': coverage_inventory.pointer_nullability([generator]),
                 'effect_transport': effect_transport.inventory(generator),
                 'lifetime_policy': lifetime_policy,
                 "shiboken_commit": api["shiboken_commit"],
@@ -1556,7 +1554,8 @@ def coverage_report(generator, api, profile, license_report, runtime_bundle, lif
                 'resource_scopes': scope_actions.inventory(generator),
                 'byte_view_entry_points': sum(m['return']['kind'] == 'byte_view' or any(a['kind'] == 'byte_view' for a in m['args']) for m in generator.methods),
                 'default_argument_entry_points': sum('omitted_defaults' in m for m in generator.methods),
-                'output_record_entry_points': sum(bool(m.get('outputs')) for m in generator.methods),
+                'output_record_entry_points': sum(len(m.get('output_record', {}).get('children', [])) > 1 for m in generator.methods),
+                'single_output_entry_points': sum(len(m.get('output_record', {}).get('children', [])) == 1 for m in generator.methods),
                 'mutable_reference_entry_points': sum(any(a['type']['reference'] == 1 and not a['type']['const'] for a in m['function']['arguments']) for m in generator.methods),
                 'operator_entry_points': sum(m['function']['operator'] for m in generator.methods),
                 'retention_entry_points': sum(bool(m.get('retention')) for m in generator.methods),
@@ -1582,9 +1581,18 @@ def coverage_report(generator, api, profile, license_report, runtime_bundle, lif
                 # Supported through the named overload; listed so no C++
                 # signature disappears from the inventory.
                 'merged_overloads': generator.merged_overloads,
-                'removed_names': generator.name_lock.removed,
+                'removed_names': generator.name_lock.removed_inventory() if removed_names is None else removed_names,
                 "external_symbol_count": len(backend["undefined_symbols"])}
     return coverage
+
+
+def write_pointer_nullability(args, source_inputs, generators):
+    report = coverage_inventory.pointer_nullability(generators)
+    if generation_inputs(args.profile) != source_inputs:
+        raise RuntimeError('Generator inputs changed while collecting the nullability inventory')
+    output = args.work / 'pointer-nullability.json'
+    json_write(output, report)
+    print(f'Pointer nullability inventory written to {output}', flush=True)
 
 
 def main():
@@ -1602,13 +1610,14 @@ def main():
     mode.add_argument('--syntax-only', action='store_true', help='Check generated C++ without replacing package artifacts')
     mode.add_argument('--emit-only', action='store_true', help='Write maintainer extraction and native source without compiling or replacing package artifacts')
     mode.add_argument('--extract-only', action='store_true', help='Write a reusable API extraction without collecting bindings or compiling native wrappers')
+    mode.add_argument('--nullability-only', action='store_true', help='Collect supported bindings and report pointer nullability without emitting wrappers')
     parser.add_argument('--acknowledge-removed-names', action='store_true',
                         help='Accept every removed public name recorded in the profile name lock as an intended breaking change')
     parser.add_argument('--reviewed-name-removals', type=Path,
                         help='Reject removals outside this reviewed [owner, public_name] inventory before acknowledgement or native compilation')
     args = parser.parse_args()
-    if args.extract_only and (args.acknowledge_removed_names or args.reviewed_name_removals):
-        parser.error('Name-lock review applies to binding generation, not --extract-only')
+    if (args.extract_only or args.nullability_only) and (args.acknowledge_removed_names or args.reviewed_name_removals):
+        parser.error('Name-lock review applies only to binding generation')
     reviewed_digest = None
     if args.reviewed_name_removals:
         reviewed_name_removals(args.reviewed_name_removals)
@@ -1617,7 +1626,7 @@ def main():
     extraction_source_inputs = extraction_inputs(args.profile)
     profile = json.loads((args.profile / "profile.json").read_text())
     runtime_release_inputs = None
-    if not (args.extract_only or args.emit_only or args.syntax_only):
+    if not (args.extract_only or args.nullability_only or args.emit_only or args.syntax_only):
         if profile.get('license_flavor') and not args.runtime_manifest:
             raise ValueError('A distributable Qt profile requires --runtime-manifest with verified bundled runtime, notices and corresponding source artifacts')
         if args.runtime_manifest:
@@ -1653,9 +1662,12 @@ def main():
         return
     measured_traits = native_objects.refine_traits(api, args.qt_prefix, modules, args.work, args.cxx)
     generator = Generator(api, profile, overload_names.NameLock.load(args.profile / 'names.lock.json'))
-    lifetime_policy = evaluate_tables(args.work)
     generator.collect()
     callbacks.prepare(generator)
+    if args.nullability_only:
+        write_pointer_nullability(args, source_inputs, [generator])
+        return
+    lifetime_policy = evaluate_tables(args.work)
     overload_names.finalize(generator, generator.name_lock)
     if (reviewed_digest is not None
             and hashlib.sha256(args.reviewed_name_removals.read_bytes()).hexdigest() != reviewed_digest):
@@ -1678,6 +1690,7 @@ def main():
     if args.emit_only:
         if generation_inputs(args.profile) != source_inputs:
             raise RuntimeError('Generator inputs changed during source emission; preflight is stale')
+        json_write(args.work / 'pointer-nullability.json', coverage_inventory.pointer_nullability([generator]))
         output_files.write_text(args.work / 'emitted-api.bend', bend)
         print(f'Native source emitted: {len(generator.methods)} entries, {len(generator.selected)} classes')
         return

@@ -141,16 +141,16 @@ def qml_writes(+object: Qt.QObject, +root: Qt.QObject) -> Qt.Action(Unit):
 def views(+object: Qt.QObject, +first: Qt.ObjectType.Instance(Card()), +second: Qt.ObjectType.Instance(Card())) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +engine: Qt.QQmlEngine <- Qt.QQmlEngine.new()
-    +context: Qt.QQmlContext <- Qt.QQmlEngine.rootContext(engine)
-    Qt.QQmlContext.setContextProperty__String_QObject(context, "backend", object)
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, Qt.QObject{0})
+    +context: Qt.QQmlContext <- Qt.Action.requireSome(Qt.QQmlContext, Qt.QQmlEngine.rootContext(engine))
+    Qt.QQmlContext.setContextProperty__String_QObject(context, "backend", Some{object})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
     source: Qt.QByteArray <- Qt.QByteArray.fromUtf8(qml())
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, source, url)
     errors: String <- Qt.QQmlComponent.errorString(component)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "List model QML did not compile: " ++ errors)
-    +root: Qt.QObject <- Qt.QQmlComponent.create__QQmlContext(component, Qt.QQmlContext{0})
+    +root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{}))
     +before: String <- summary(root)
     require(String.eq(before, "2 3 4294967301 2 a+b 2 first,second 2 one=1,two=2 [[1],[2,3]] 2 1,2 two+three"),
       "QML did not read the lists: " ++ before)

@@ -66,7 +66,7 @@ def suffix(+original: Qt.QStringDecoder__EncodedData_QByteArrayView, +copy: Qt.Q
     Qt.QStringDecoder__EncodedData_QByteArrayView.destroy(original)
     complete: String <- Qt.QStringDecoder__EncodedData_QByteArrayView.value(copy)
     require(String.eq(complete, "é"), "Deferred copies did not share actual converter state")
-    +decoder: Qt.QStringDecoder <- Qt.QStringDecoder__EncodedData_QByteArrayView.Fields.decoder(copy)
+    +decoder: Qt.QStringDecoder <- Qt.Action.requireSome(Qt.QStringDecoder, Qt.QStringDecoder__EncodedData_QByteArrayView.Fields.decoder(copy))
     Qt.QStringDecoder.with(Unit, Qt.QStringDecoder.new__QStringConverter_Encoding(Qt.QStringConverter.Encoding.Utf8()), other => blocked_move(decoder, other))
     blocked: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QStringDecoder.destroy(decoder))
     failed(Unit, 16, blocked)
@@ -125,13 +125,13 @@ def rebound_data(+value: Qt.QStringDecoder__EncodedData_QByteArrayView, input: Q
 
 def rebound_converter(+value: Qt.QStringDecoder__EncodedData_QByteArrayView, old: Qt.QStringDecoder, next: Qt.QStringDecoder) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QStringDecoder__EncodedData_QByteArrayView.Fields.set_decoder(value, next)
+    Qt.QStringDecoder__EncodedData_QByteArrayView.Fields.set_decoder(value, Some{next})
     Qt.QStringDecoder.destroy(old)
     Qt.QByteArray.with(Unit, Qt.QByteArray.fromBytes(65 <> Nil{}), bytes => rebound_data(value, bytes))
 
 def original_converter(+value: Qt.QStringDecoder__EncodedData_QByteArrayView, +old: Qt.QStringDecoder) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QStringDecoder__EncodedData_QByteArrayView.Fields.set_decoder(value, old)
+    Qt.QStringDecoder__EncodedData_QByteArrayView.Fields.set_decoder(value, Some{old})
     Qt.QStringDecoder.with(Unit, Qt.QStringDecoder.new__QStringConverter_Encoding(Qt.QStringConverter.Encoding.Utf8()), next => rebound_converter(value, old, next))
 
 def rebind(value: Qt.QStringDecoder__EncodedData_QByteArrayView) -> Qt.Action(Unit):

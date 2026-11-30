@@ -25,8 +25,9 @@
     @COMPARE@(&call); require(!call.error && call.result.word, "Pointer comparison failed");
     struct Plugin final : QQmlExtensionInterface {
         const char *registered = nullptr, *initialized = nullptr;
+        QQmlEngine *engine = nullptr;
         void registerTypes(const char *name) override { registered = name; }
-        void initializeEngine(QQmlEngine *, const char *name) override { initialized = name; }
+        void initializeEngine(QQmlEngine *value, const char *name) override { engine = value; initialized = name; }
     };
     auto *plugin = new Plugin;
     uint32_t extension = own<QQmlExtensionInterface>(r, plugin, @QQmlExtensionInterface@);
@@ -34,15 +35,18 @@
     std::string uri("Fixture.Retained");
     call = {}; call.self = types; call.arguments[0] = text(uri.c_str());
     @REGISTER@(&call); require(!call.error, "Plugin type registration failed");
-    call = {}; call.self = extension; call.arguments[0].word = 0; call.arguments[1] = text(uri.c_str());
-    @ENGINE@(&call); require(!call.error, "Plugin initialization failed");
+    auto *engine = new QQmlEngine;
+    uint32_t engine_id = own<QQmlEngine>(r, engine, @QQmlEngine@);
+    require(!r->error && engine_id, "QML engine registration failed");
+    call = {}; call.self = extension; call.arguments[0].word = engine_id; call.arguments[1] = text(uri.c_str());
+    @ENGINE@(&call); require(!call.error && plugin->engine == engine, "Plugin did not receive the registered QML engine");
     uri.assign(2000, 'x');
     for (int i = 0; i < 1000; ++i) { auto other = std::to_string(i); intern_native_name(other.data(), other.size()); }
     require(std::strcmp(plugin->registered, "Fixture.Retained") == 0 && plugin->registered == plugin->initialized, "Plugin URI lifetime or interning failed");
     shutdown_probe.retained = plugin->registered;
     call = {}; call.self = types; call.arguments[0].text = const_cast<char *>("Bad\0Name"); call.arguments[0].size = 8;
     @REGISTER@(&call); require(call.error == EINVAL, "Plugin name did not reject embedded NUL");
-    clean(extension);
+    clean(extension); clean(engine_id);
     struct Monitor final : QGeoAreaMonitorSource {
         Monitor() : QGeoAreaMonitorSource(nullptr) {}
         const char *signal = nullptr;

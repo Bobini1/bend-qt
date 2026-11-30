@@ -1,5 +1,6 @@
 """Typed native QMutexLocker helpers absent from ApiExtractor's class model."""
 from pathlib import Path
+from adapters import nullable_handle
 
 HERE = Path(__file__).resolve().parent
 WORD = dict(kind='u32', bend='U32', raw='U32')
@@ -19,11 +20,12 @@ def emit(g):
     rows = []
     for kind, mutex, locker in [(0, 'QMutex', 'QMutexLocker'), (1, 'QRecursiveMutex', 'QRecursiveMutexLocker')]:
         g.types[locker] = 'handle'
-        rows += [('QMutexLocker.new__' + mutex, [('mutex', handle(mutex))], handle(locker), f'create<{mutex}, {kind}>(r)', False)]
+        pointer = nullable_handle(handle(mutex))
+        rows += [('QMutexLocker.new__' + mutex, [('mutex', pointer)], handle(locker), f'create<{mutex}, {kind}>(r)', False)]
         rows += [(locker + '.' + name, [('self', handle(locker))], result, f'{call}(r, {kind})', True)
             for name, result, call in [('destroy', UNIT, 'destroy_strict'), ('release', UNIT, 'release'),
                 ('isLocked', BOOL, 'locked'), ('unlock', UNIT, 'unlock'), ('relock', UNIT, 'relock'),
-                ('mutex', handle(mutex), 'mutex')]]
+                ('mutex', pointer, 'mutex')]]
         rows += [(locker + '.swap', [('self', handle(locker)), ('other', handle(locker))], UNIT, f'swap(r, {kind})', True)]
     for name, args, result, call, self_arg in rows:
         operation = g.next_id

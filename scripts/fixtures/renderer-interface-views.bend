@@ -15,8 +15,8 @@ def windows() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +first: Qt.QQuickWindow <- Qt.QQuickWindow.new()
     +second: Qt.QQuickWindow <- Qt.QQuickWindow.new()
-    +left: Qt.QSGRendererInterface <- Qt.QQuickWindow.rendererInterface(first)
-    +right: Qt.QSGRendererInterface <- Qt.QQuickWindow.rendererInterface(second)
+    +left: Qt.QSGRendererInterface <- Qt.Action.requireSome(Qt.QSGRendererInterface, Qt.QQuickWindow.rendererInterface(first))
+    +right: Qt.QSGRendererInterface <- Qt.Action.requireSome(Qt.QSGRendererInterface, Qt.QQuickWindow.rendererInterface(second))
     before: Qt.QSGRendererInterface.GraphicsApi <- Qt.QSGRendererInterface.graphicsApi(left)
     +expected: U32 = Qt.QSGRendererInterface.GraphicsApi.word(before)
     Qt.QQuickWindow.destroy(first)
@@ -25,7 +25,7 @@ def windows() -> Qt.Action(Unit):
     after: Qt.QSGRendererInterface.GraphicsApi <- Qt.QSGRendererInterface.graphicsApi(right)
     require(U32.is_eq(expected, Qt.QSGRendererInterface.GraphicsApi.word(after)), "A second window lost its renderer view")
     Qt.QSGRendererInterface.release(right)
-    fresh: Qt.QSGRendererInterface <- Qt.QQuickWindow.rendererInterface(second)
+    fresh: Qt.QSGRendererInterface <- Qt.Action.requireSome(Qt.QSGRendererInterface, Qt.QQuickWindow.rendererInterface(second))
     again: Qt.QSGRendererInterface.GraphicsApi <- Qt.QSGRendererInterface.graphicsApi(fresh)
     require(U32.is_eq(expected, Qt.QSGRendererInterface.GraphicsApi.word(again)), "Releasing a renderer view destroyed Qt's implementation")
 

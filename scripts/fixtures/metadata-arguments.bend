@@ -21,7 +21,7 @@ def image() -> Qt.Property:
   Qt.Property.define("image", Qt.QImage.arg())
 
 def peer() -> Qt.Property:
-  Qt.Property.define("peer", Qt.qobject())
+  Qt.Property.define("peer", Qt.QObject.nullableArg())
 
 def freshDescriptor() -> Qt.Method:
   Qt.Method.define("freshDescriptor", [], Qt.QMetaProperty.arg())
@@ -41,7 +41,7 @@ def from_meta(+meta: Qt.QMetaObject) -> Qt.Action(Qt.QMetaProperty):
     Qt.QMetaObject.property(meta, index)
 
 def source(map: Qt.QQmlPropertyMap) -> Qt.Action(Qt.QMetaProperty):
-  Qt.QMetaObject.with(Qt.QMetaProperty, Qt.QQmlPropertyMap.metaObject(map), meta => from_meta(meta))
+  Qt.QMetaObject.with(Qt.QMetaProperty, Qt.Action.requireSome(Qt.QMetaObject, Qt.QQmlPropertyMap.metaObject(map)), meta => from_meta(meta))
 
 def named(value: Maybe<&2, String>) -> Qt.Action(Unit):
   match value:
@@ -89,16 +89,16 @@ def fields() -> Qt.Action(Unit):
     Qt.Property.set(~descriptors(), self, [])
     Qt.QQmlPropertyMap.destroy(map)
     +borrowed: Qt.QObject <- Qt.QObject.new()
-    Qt.Property.set(~peer(), self, borrowed)
+    Qt.Property.set(~peer(), self, Some{borrowed})
     Qt.QObject.destroy(borrowed)
-    result: Qt.QObject <- Qt.Property.get(~peer(), self)
-    require(U32.is_eq(Qt.QObject.word(result), 0), "Stored QObject pointer stopped being borrowed")
+    result: Maybe<&2, Qt.QObject> <- Qt.Property.get(~peer(), self)
+    require(Maybe.is_none(&2, Qt.QObject, result), "Stored QObject pointer stopped being borrowed")
 
 def self_origin() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +instance: Qt.ObjectType.Instance(Holder()) <- Qt.ObjectType.new(~Holder())
     +self: Qt.QObject = Qt.ObjectType.as_QObject(~Holder(), instance)
-    +value: Qt.QMetaProperty <- Qt.QMetaObject.with(Qt.QMetaProperty, Qt.QObject.metaObject(self), meta => from_meta(meta))
+    +value: Qt.QMetaProperty <- Qt.QMetaObject.with(Qt.QMetaProperty, Qt.Action.requireSome(Qt.QMetaObject, Qt.QObject.metaObject(self)), meta => from_meta(meta))
     Qt.Property.set(~descriptor(), self, value)
     Qt.QMetaProperty.destroy(value)
     +restored: Qt.QMetaProperty <- Qt.Property.get(~descriptor(), self)

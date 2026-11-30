@@ -17,12 +17,12 @@ def shape_body(cursor: Qt.QCursor) -> Qt.Action(U32):
     return Qt.Qt.CursorShape.word(shape)
 
 def shape() -> Qt.Action(U32):
-  Qt.QCursor.with(U32, Qt.QGuiApplication.overrideCursor(), cursor => shape_body(cursor))
+  Qt.QCursor.with(U32, Qt.Action.requireSome(Qt.QCursor, Qt.QGuiApplication.overrideCursor()), cursor => shape_body(cursor))
 
 def empty() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    value: Qt.QCursor <- Qt.QGuiApplication.overrideCursor()
-    require(U32.is_eq(Qt.QCursor.word(value), 0), "An override cursor was left on the native stack")
+    value: Maybe<&2, Qt.QCursor> <- Qt.QGuiApplication.overrideCursor()
+    require(Maybe.is_none(&2, Qt.QCursor, value), "An override cursor was left on the native stack")
 
 def nested(+cursor: Qt.QCursor) -> Qt.Action(Unit):
   do Qt.Action<Unit>:

@@ -30,7 +30,7 @@ def emit(g):
         method = 'ListProperty.' + public[:1].lower() + public[1:] + 'Method(property)'
         g.bend += [f'def ListProperty.handle{public}(~property: Property, ~S: Data, ~f: S -> Method.Handler(~{method}), self: QObject, state: S) -> Action(Unit):',
             '  do Action<Unit>:', '    schema: Wire <- Property.schema(property)',
-            f'    {raw["name"]}(S, {operation}, QObject.word(self), schema, {kind}, pair => run(Unit, Method.invoke(~{method}, ~S, ~f, pair)), state)', '']
+            f'    {raw["name"]}(S, {operation}, QObject.word(self), schema, {kind}, pair => run(Unit, Internal.Method.invoke(~{method}, ~S, ~f, pair)), state)', '']
     operation = g.next_id; g.next_id += 1
     g.qml_list_property_operations['reference'] = operation
     reference = dict(kind='value', bend='QQmlListReference', name='QQmlListReference', raw='U32')

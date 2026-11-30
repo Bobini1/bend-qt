@@ -8,7 +8,7 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
 
 def populate(+holder: Qt.Shared_Qt3DRender__QTextureImageData) -> Qt.Action(Qt.Shared_Qt3DRender__QTextureImageData):
   do Qt.Action<Qt.Shared_Qt3DRender__QTextureImageData>:
-    value: Qt.Qt3DRender.QTextureImageData <- Qt.Shared_Qt3DRender__QTextureImageData.data(holder)
+    value: Qt.Qt3DRender.QTextureImageData <- Qt.Action.requireSome(Qt.Qt3DRender.QTextureImageData, Qt.Shared_Qt3DRender__QTextureImageData.data(holder))
     Qt.Qt3DRender.QTextureImageData.setWidth(value, Qt.Int32{16})
     return holder
 
@@ -42,7 +42,7 @@ def stale(result: Result<&1, &1, U32 & String, Unit>) -> Qt.Action(Unit):
 
 def shared_holder(+holder: Qt.Shared_Qt3DRender__QTextureImageDataGenerator) -> Qt.Action(Qt.Qt3DRender.QTextureImageDataGenerator):
   do Qt.Action<Qt.Qt3DRender.QTextureImageDataGenerator>:
-    +generator: Qt.Qt3DRender.QTextureImageDataGenerator <- Qt.Shared_Qt3DRender__QTextureImageDataGenerator.data(holder)
+    +generator: Qt.Qt3DRender.QTextureImageDataGenerator <- Qt.Action.requireSome(Qt.Qt3DRender.QTextureImageDataGenerator, Qt.Shared_Qt3DRender__QTextureImageDataGenerator.data(holder))
     installed(generator)
     Qt.CallbackProbe.retainGenerator(holder)
     return generator

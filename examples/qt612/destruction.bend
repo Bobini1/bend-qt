@@ -45,7 +45,7 @@ def watch_child(+probe: Qt.QObject, +parent: Qt.QObject, +child: Qt.QObject) -> 
     connection => parent_watched(parent, child, probe, connection))
 
 def watch_parent(+probe: Qt.QObject, +parent: Qt.QObject) -> Qt.Action(Unit):
-  Qt.QObject.with(Unit, Qt.QObject.new__QObject(parent), child => watch_child(probe, parent, child))
+  Qt.QObject.with(Unit, Qt.QObject.new__QObject(Some{parent}), child => watch_child(probe, parent, child))
 
 def cases(+probe: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:

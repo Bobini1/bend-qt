@@ -25,8 +25,8 @@ def mutate(+roles: Qt.ArrayView_QModelRoleData, value: Qt.QVariant) -> Qt.Action
 def checked_span(+span: Qt.QModelRoleDataSpan, +value: Qt.QVariant) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.ArrayView_QModelRoleData.with(Unit, Qt.QModelRoleDataSpan.data(span), roles => mutate(roles, value))
-    Qt.QVariant.with(Unit, Qt.QModelRoleDataSpan.dataForRole(span, Qt.Int32{0}), data => text(data, "retained"))
-    absent: Result<&1, &1, U32 & String, Qt.QVariant> <- Qt.Action.attempt(Qt.QVariant, Qt.QModelRoleDataSpan.dataForRole(span, Qt.Int32{99}))
+    Qt.QVariant.with(Unit, Qt.Action.requireSome(Qt.QVariant, Qt.QModelRoleDataSpan.dataForRole(span, Qt.Int32{0})), data => text(data, "retained"))
+    absent: Result<&1, &1, U32 & String, Qt.QVariant> <- Qt.Action.attempt(Qt.QVariant, Qt.Action.requireSome(Qt.QVariant, Qt.QModelRoleDataSpan.dataForRole(span, Qt.Int32{99})))
     error(Qt.QVariant, absent, 34)
 
 def retained(+buffer: Qt.RoleDataBuffer) -> Qt.Action(Qt.QModelRoleDataSpan):

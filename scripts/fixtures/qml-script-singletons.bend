@@ -36,13 +36,13 @@ def image_factory(state: Unit, engine: Qt.QQmlEngine) -> Qt.Action(Qt.QJSValue):
 
 def qml_text(+engine: Qt.QQmlEngine) -> Qt.Action(String):
   do Qt.Action<String>:
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, Qt.QObject{0})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
     data: Qt.QByteArray <- Qt.QByteArray.fromUtf8("import QtQml\nimport Bend.ScriptSingletons 1.0\nQtObject { property string text: Data.answer + ':' + Data.answer }")
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, data, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "Script singleton QML did not compile")
-    root: Qt.QObject <- Qt.QQmlComponent.create__QQmlContext(component, Qt.QQmlContext{0})
+    root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{}))
     value: Qt.QVariant <- Qt.QQmlProperty.read__QObject_String(root, "text")
     Qt.QVariant.toString(value)
 

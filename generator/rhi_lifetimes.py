@@ -302,7 +302,7 @@ def emit(g):
     g.bend += ['def ObjectIdentity.decode_word(value: Wire) -> Maybe<&2, ObjectIdentity>:',
                '  match value:', '    case WireSequence{WireScalar{word, 0} <> Nil{}}: Some{ObjectIdentity{word}}',
                '    case _: None{}', '']
-    destroyed = signals.invoke_value(g, 'QRhi.Destroyed', 'ObjectIdentity', 'ObjectIdentity.decode_word')
+    destroyed = signals.invoke_value(g, 'Internal.QRhi.Destroyed', 'ObjectIdentity', 'ObjectIdentity.decode_word')
     operation = g.next_id; g.next_id += 1
     g.cases.append(f'''case {operation}: {{
     get<QRhi>(r, r->self, {g.ids['QRhi']});
@@ -314,7 +314,7 @@ def emit(g):
     return true;
 }}''')
     import effect_transport
-    g.emit_effect('QRhi.onDestroyed', [('self', root), ('state', effect_transport.handler(destroyed, 'QRhi.Destroyed.invoke'))],
+    g.emit_effect('QRhi.onDestroyed', [('self', root), ('state', effect_transport.handler(destroyed, 'Internal.QRhi.Destroyed.invoke'))],
                   dict(kind='connection', bend='Connection', raw='U32'), operation, has_self=True)
     for name, result, body in [
         ('QRhi.beginOffscreen', dict(kind='object', name='QRhiCommandBuffer', bend='QRhiCommandBuffer', raw='U32'), f'''
@@ -354,8 +354,8 @@ def emit(g):
         import signals
         import effect_transport
         payload = g.rhi_readback_payload
-        readback = signals.invoke_value(g, 'QRhiReadbackResult.Ready', payload['bend'], payload['codec'] + '.decode')
-        ready = effect_transport.handler(readback, 'QRhiReadbackResult.Ready.invoke')
+        readback = signals.invoke_value(g, 'Internal.QRhiReadbackResult.Ready', payload['bend'], payload['codec'] + '.decode')
+        ready = effect_transport.handler(readback, 'Internal.QRhiReadbackResult.Ready.invoke')
         for public, parameters, body in [
             ('QRhiResourceUpdateBatch.readBackBufferAsync', [('buffer', dict(bend='QRhiBuffer', raw='U32')),
                                                           ('offset', dict(bend='U32', raw='U32')), ('size', dict(bend='U32', raw='U32'))],

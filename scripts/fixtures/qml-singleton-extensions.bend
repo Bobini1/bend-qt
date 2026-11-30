@@ -38,13 +38,13 @@ def create_versioned(state: Unit, engine: Qt.QQmlEngine) -> Qt.Action(Qt.ObjectT
 
 def qml_text(+engine: Qt.QQmlEngine, source: String, property: String) -> Qt.Action(String):
   do Qt.Action<String>:
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, Qt.QObject{0})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
     data: Qt.QByteArray <- Qt.QByteArray.fromUtf8(source)
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, data, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "Singleton extension or revision QML did not compile")
-    root: Qt.QObject <- Qt.QQmlComponent.create__QQmlContext(component, Qt.QQmlContext{0})
+    root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{}))
     value: Qt.QVariant <- Qt.QQmlProperty.read__QObject_String(root, property)
     Qt.QVariant.toString(value)
 
@@ -87,7 +87,7 @@ def objects() -> Qt.Action(Unit):
     +old_engine: Qt.QQmlEngine <- Qt.QQmlEngine.new()
     text: String <- qml_text(old_engine, "import QtQml\nimport Bend.SingletonRevisions 1.0\nQtObject { property string text: typeof Settings.revised }", "text")
     require(String.eq(text, "string"), "Dynamic singleton lookup differs from native Qt revision behavior")
-    +meta: Qt.QMetaObject <- Qt.QObject.metaObject(Qt.ObjectType.as_QObject(~Versioned(), versioned))
+    +meta: Qt.QMetaObject <- Qt.Action.requireSome(Qt.QMetaObject, Qt.QObject.metaObject(Qt.ObjectType.as_QObject(~Versioned(), versioned)))
     index: Qt.Int32 <- Qt.QMetaObject.indexOfProperty(meta, "revised")
     property: Qt.QMetaProperty <- Qt.QMetaObject.property(meta, index)
     revision: Qt.Int32 <- Qt.QMetaProperty.revision(property)

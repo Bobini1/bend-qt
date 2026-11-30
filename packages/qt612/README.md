@@ -227,9 +227,8 @@ destroyed override object or a destroyed stored function.
 
 * Arguments are valid during the call. Strings are copied. Value arguments
   such as QModelIndex and QVariant are copies owned by the call: copy one
-  again to keep it. QObject pointers become borrowed handles, with zero
-  representing null; receiving one does not acquire ownership or retain its
-  object.
+  again to keep it. QObject pointer arguments borrow their object. When
+  the parameter is nullable, a handler receives `Some{object}` or `None{}`.
 * A handler may call Qt, which may run other handlers. Its call-token table
   grows with nesting within the handle format's 65,535-slot limit. Expired
   token generations are retired rather than reused.
@@ -343,7 +342,9 @@ def ready(state: Unit, button: Qt.QPushButton) -> Qt.Action(Unit):
 ```
 
 The handler receives `QPushButton` directly and the native signature contains
-`QPushButton*`. QObject subclasses and public, copyable Qt metatype values have
+`QPushButton*`. Use `Qt.QPushButton.nullableArg()` if that pointer may be
+absent. Its handler and emitter use `Maybe<&2, Qt.QPushButton>` with the
+same native type. QObject subclasses and public, copyable Qt metatype values have
 these generated descriptors; unsupported class reasons are in `coverage.json`.
 An enum `E` uses `E.arg()`, and `E.flagsArg()` declares Qt's `QFlags<E>`
 type. Use `Qt.QColor.arg()` for QColor, `Qt.variant()` for QVariant,
@@ -354,8 +355,7 @@ keys. `Qt.qobject()` intentionally declares a general QObject reference.
 
 QObject arguments are borrowed and do not transfer ownership. They must belong
 to Bend's main thread. Queued handlers reject objects deleted before delivery,
-including QObject references nested in QVariant maps or lists. Null is
-preserved as a handle with word zero. Value arguments are native copies owned
+including QObject references nested in QVariant maps or lists. Value arguments are native copies owned
 by the callback scope, including values nested in maps; explicitly copy values
 to keep them after the handler returns or first waits. External data referenced
 by Qt values still follow Qt's lifetime rules.
@@ -476,6 +476,8 @@ A `list(~element)` property is a native `QList`. QML reads it as an array and
 uses it directly as a `Repeater` or `ListView` model; setting it from Bend
 refreshes those views. Elements can be numbers, strings, Bend-declared classes
 (`list(~ObjectType.arg(~Card()))`) and values, or further lists.
+Use `ObjectType.nullableArg(~Card())` for an optional instance, or
+`ObjectType.nullableReference(name)` for an optional class reference by name.
 
 `Qml.registerType` and the singleton registration functions return a
 `Qml.Registration(schema)` controller, which is distinct from an instance.
@@ -573,6 +575,13 @@ C++ defaults for the omitted arguments. Python-specific replacement defaults
 are not applied. Each definition in `qt.bend` is preceded by a `# C++:` comment
 with the bound signature and any defaults it supplies.
 
+Parameters use their Qt names where available, including `row`, `column`,
+`rowSpan` and `columnSpan` in grid layouts. An unnamed input gets a positional
+name such as `arg0`. Short layout forms such as
+`QGridLayout.addWidget__QWidget_Int32_Int32(grid, widget, row, column)` and
+`QVBoxLayout.addWidget__QWidget_Int32(box, widget, stretch)` use Qt's default
+alignment and keep the widget's normal ownership and retention rules.
+
 C++ overloads that Bend cannot tell apart are one binding. For example, the
 `QString`, `QAnyStringView`, `const char *` and rvalue forms of a parameter all
 take a Bend `String`. The binding calls the overload C++ itself would choose
@@ -592,20 +601,22 @@ overloads with the binding that serves them, removed names, excluded classes
 and signatures, and Shiboken extraction omissions. Inherited methods also
 appear on derived classes, while their native wrappers are shared.
 
-Bend has no private definitions, so an importing file can name everything in
-`qt.bend`. Names under `Qt.Internal` and the shared `raw_*` effects are
-implementation: they are not pinned and can change in any generation. The
-native side checks each effect call's operation, argument layout and handles,
-so a direct call can fail but cannot skip those checks.
+Bend exposes every definition in `qt.bend`. Register virtual overrides through
+the typed `.handle` entry point, for example `QObject.Virtual.eventFilter.handle`.
+The wire decoders and dispatch functions for callbacks live under `Qt.Internal`.
+These helpers and the shared `raw_*` effects can change between generations.
+The native side checks each effect call's operation, argument layout and handles.
 
-Mutable QString, scalar and supported container references return their updated
-values in generated `Outputs_*` Data records. The ordinary return value is
-`arg0` when the native method is non-void, followed by updated/output arguments
-in original parameter order. Void methods return only their outputs. For example,
-`QColor.getRgb` returns four Int32 fields; `QTransform.inverted` returns a copied
-QTransform followed by a Bool. Use the record's `.with` scope when it contains
-owned value copies. Mutable value and QObject references update the existing
-checked handle in place; the result record never owns an input-handle alias.
+Count the ordinary non-void return and the updated output arguments. One value
+comes back directly, so `QDoubleValidator.fixup` returns `Action(String)`.
+Several values come back in the method's `.Result` record. The ordinary return
+is named `result`, followed by the output parameters in Qt declaration order.
+`QColor.getRgb.Result` has fields `r`, `g`, `b` and `a`.
+`QTransform.inverted.Result` holds the copied transform and `invertible`.
+Use the record's `.with` scope for owned copies. For a single value handle,
+use its normal type scope. A method returning a collection of owned copies
+provides `.withResult` to release the contents. Mutable value and QObject
+references update the existing checked handle in place.
 Native reference returns use copied values or checked aliases according to
 the method's storage contract.
 
@@ -681,9 +692,28 @@ rules above. When the program ends, remaining owned objects are collected as
 their dependencies disappear, including after QApplication destroys its
 children. Unbroken native dependency cycles can prevent collection. Dropping a
 Bend handle does not destroy its Qt object. Parent destruction invalidates
-child handles. Stale, mistyped and disconnected handles return errors. A zero
-object handle represents null only where the Qt API accepts a null pointer.
+child handles. Stale, mistyped and disconnected handles return errors.
+
+A nullable handle has type `Maybe<&2, T>`. To detach a child, call
+`Qt.QObject.setParent(child, None{})`. To attach it, pass `Some{parent}`.
+`Qt.QObject.parent(child)` returns `Some{parent}` or `None{}` on success.
+If your operation requires a parent, use
+`Qt.Action.requireSome(Qt.QObject, Qt.QObject.parent(child))`. It fails with
+`ENODATA` for a parentless object and propagates the error for a stale child.
+Required pointer arguments take a concrete handle. The bindings follow
+PySide's annotations, null defaults, and the audited Qt adapter contracts.
+For unclassified handle pointers, inputs take a concrete handle and results
+use `Maybe`. Qt values with an `isNull()` method keep their own value semantics.
 All other Qt method preconditions still apply.
+
+The OpenGL host-memory arguments to `glTexImage1D`, `glTexImage2D` and
+`glTexImage3D` take `Maybe<&2, QByteArray>`. For a non-proxy texture target
+with no pixel-unpack buffer bound, `None{}` allocates storage with unspecified contents.
+Pass `Some{bytes}` to upload pixels. With a pixel-unpack buffer bound, use
+the corresponding `_bufferOffset` function and a `GLBufferOffset`.
+For the buffer and texture clear calls (`glClearBufferData`,
+`glClearNamedBufferData`, `glClearTexImage` and their subrange forms),
+`None{}` fills the selected storage with zeros.
 
 The registries grow up to 65,535 object slots and 65,535 connection slots. A
 generation counter prevents a stale handle from referring to a reused slot;
@@ -805,12 +835,13 @@ the [render jobs example](../../examples/qt612/render-jobs.bend).
 
 `QSGRendererInterface.getResource__QQuickWindow_String(interface, window, key)`
 and its enum overload return `NativeRenderResource`, as does
-`QSGRenderNode.RenderState.get`. Query `isValid` or `isNull` inside the
-originating render handler, and scope the returned handle. The handle expires
-when that handler returns, even if the window survives. `unsafeAddress` exposes
-the native address only while the handle is valid; external native code must
-still obey the backend's pointer, thread and lifetime rules. A resource query
-can return a valid handle containing a null pointer.
+`QSGRenderNode.RenderState.get`. This scoped handle records the originating
+render callback and window even when the backend returns a null address.
+Inside the handler, `isValid` checks the handle and `isNull` checks the
+backend address. The handle expires when the handler returns, even if the
+window survives. `unsafeAddress` exposes the native address while the
+handle is valid. External native code must obey the backend's pointer,
+thread and lifetime rules.
 
 ## RHI resources, frames and readbacks
 
@@ -924,16 +955,19 @@ text and its optional working buffer, and copies preserve that backing storage.
 ## Shared and asynchronous values
 
 `QFormLayout.TakeRowResult` manages the items returned by `takeRow`. Copies share
-ownership of those items, and `Fields.labelItem` and `Fields.fieldItem` return
-borrowed handles. Field setters can adopt independently owned layout items or
-share an item held by another aggregate. Clearing a field releases its claim.
-`takeLabelItem` and `takeFieldItem` transfer an item to the caller, but return
-EBUSY while another aggregate field or copy shares it. Release a transferred
+ownership of those items. `Fields.labelItem` and `Fields.fieldItem` return
+`Some{item}` with a borrowed handle or `None{}` for an empty field. Field
+setters can adopt independently owned layout items or share an item held by
+another aggregate. Passing `None{}` clears the field and releases its claim.
+`takeLabelItem` and `takeFieldItem` transfer a present item to the caller
+in `Some`, return `None{}` for an empty field, and fail with EBUSY while
+another aggregate field or copy shares the item. Release a transferred
 item with `QLayoutItem.with`. Widget items retain their referenced widgets.
 See the [taken-row fixture](../../scripts/fixtures/taken-rows.bend).
 
 Concrete `QSharedPointer<T>` signatures produce `Shared_T` carriers with `clone`,
-`data` and `isNull`. Clones preserve Qt's shared ownership. A raw pointee handle
+`data` and `isNull`. `data` returns a borrowed pointee in `Some` or `None{}`
+for an empty shared pointer. Clones preserve Qt's shared ownership. A raw pointee handle
 cannot be destroyed or transferred independently; when the last tracked holder
 is released, its borrowed aliases expire. Keep a holder alive while using them.
 

@@ -58,7 +58,7 @@ def connection(+value: Qt.QDBusConnection) -> Qt.Action(Qt.QDBusConnectionInterf
   do Qt.Action<Qt.QDBusConnectionInterface>:
     connected: Bool <- Qt.QDBusConnection.isConnected(value)
     require(connected, "No test session bus")
-    bus: Qt.QDBusConnectionInterface <- Qt.QDBusConnection.interface(value)
+    bus: Qt.QDBusConnectionInterface <- Qt.Action.requireSome(Qt.QDBusConnectionInterface, Qt.QDBusConnection.interface(value))
     return bus
 
 def demo() -> Qt.Action(Unit):

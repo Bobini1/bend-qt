@@ -93,15 +93,15 @@ QML_IMPORTS=COMMON+'''
 def imports() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
 @LOADS@    +engine: Qt.QQmlEngine <- Qt.QQmlEngine.new()
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, Qt.QObject{0})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
     +source: Qt.QByteArray <- Qt.QByteArray.fromUtf8(@QML@)
     +url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, source, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     error: String <- Qt.QQmlComponent.errorString(component)
     require(ready, "QML import closure failed: " ++ error)
-    +root: Qt.QObject <- Qt.QQmlComponent.create__QQmlContext(component, Qt.QQmlContext{0})
-    require(U32.is_ne(Qt.QObject.word(root), 0), "QML root was not created")
+    +root: Maybe<&2, Qt.QObject> <- Qt.QQmlComponent.create__QQmlContext(component, None{})
+    require(Maybe.is_some(&2, Qt.QObject, root), "QML root was not created")
 
 def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

@@ -6,25 +6,25 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
     case True{}: Qt.Action.pure(Unit, Unit{})
     case False{}: Qt.Action.fail(Unit, 1, message)
 
-def date_result(value: Qt.Outputs_Int32_Int32_Int32) -> Qt.Action(Unit):
+def date_result(value: Qt.QDate.getDate.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_Int32_Int32_Int32{year, month, day}:
+    case Qt.QDate.getDate.Result{year, month, day}:
       require(U32.is_eq(Qt.Int32.word(year), 2024) && U32.is_eq(Qt.Int32.word(month), 2) && U32.is_eq(Qt.Int32.word(day), 29), "Date output values changed")
 
 def date(value: Qt.QDate) -> Qt.Action(Unit):
-  Qt.Outputs_Int32_Int32_Int32.with(Unit, Qt.QDate.getDate(value), date_result)
+  Qt.QDate.getDate.Result.with(Unit, Qt.QDate.getDate(value), date_result)
 
-def color_result(value: Qt.Outputs_Int32_Int32_Int32_Int32_Int32) -> Qt.Action(Unit):
+def color_result(value: Qt.QColor.getCmyk.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_Int32_Int32_Int32_Int32_Int32{c, m, y, k, a}:
+    case Qt.QColor.getCmyk.Result{c, m, y, k, a}:
       require(U32.is_eq(Qt.Int32.word(c), 10) && U32.is_eq(Qt.Int32.word(m), 20) && U32.is_eq(Qt.Int32.word(y), 30) && U32.is_eq(Qt.Int32.word(k), 40) && U32.is_eq(Qt.Int32.word(a), 50), "Five output pointers lost order")
 
 def color(value: Qt.QColor) -> Qt.Action(Unit):
-  Qt.Outputs_Int32_Int32_Int32_Int32_Int32.with(Unit, Qt.QColor.getCmyk(value), color_result)
+  Qt.QColor.getCmyk.Result.with(Unit, Qt.QColor.getCmyk(value), color_result)
 
-def intersect_result(value: Qt.Outputs_QLineF_IntersectionType_QPointF) -> Qt.Action(Unit):
+def intersect_result(value: Qt.QLineF.intersects.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_QLineF_IntersectionType_QPointF{kind, +point}:
+    case Qt.QLineF.intersects.Result{kind, +point}:
       do Qt.Action<Unit>:
         require(U32.is_eq(Qt.QLineF.IntersectionType.word(kind), Qt.QLineF.IntersectionType.word(Qt.QLineF.IntersectionType.BoundedIntersection())), "Expected a bounded line intersection")
         x: Qt.F64 <- Qt.QPointF.x(point)
@@ -34,14 +34,14 @@ def intersect_result(value: Qt.Outputs_QLineF_IntersectionType_QPointF) -> Qt.Ac
         require(x_ok && y_ok, "Value output pointer did not preserve intersection")
 
 def intersect_second(first: Qt.QLineF, second: Qt.QLineF) -> Qt.Action(Unit):
-  Qt.Outputs_QLineF_IntersectionType_QPointF.with(Unit, Qt.QLineF.intersects(first, second), intersect_result)
+  Qt.QLineF.intersects.Result.with(Unit, Qt.QLineF.intersects(first, second), intersect_result)
 
 def intersect(first: Qt.QLineF) -> Qt.Action(Unit):
   Qt.QLineF.with(Unit, Qt.QLineF.new__F64_F64_F64_F64(Qt.F64{0, 0}, Qt.F64{0, 1073741824}, Qt.F64{0, 1073741824}, Qt.F64{0, 0}), second => intersect_second(first, second))
 
-def angles_result(value: Qt.Outputs_F64_F64_F64) -> Qt.Action(Unit):
+def angles_result(value: Qt.QQuaternion.getEulerAngles.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.Outputs_F64_F64_F64{pitch, yaw, roll}:
+    case Qt.QQuaternion.getEulerAngles.Result{pitch, yaw, roll}:
       do Qt.Action<Unit>:
         p: Bool <- Qt.F64.equal(pitch, Qt.F64{0, 0})
         y: Bool <- Qt.F64.equal(yaw, Qt.F64{0, 0})
@@ -49,7 +49,7 @@ def angles_result(value: Qt.Outputs_F64_F64_F64) -> Qt.Action(Unit):
         require(p && y && r, "Quaternion output values changed")
 
 def angles(value: Qt.QQuaternion) -> Qt.Action(Unit):
-  Qt.Outputs_F64_F64_F64.with(Unit, Qt.QQuaternion.getEulerAngles(value), angles_result)
+  Qt.QQuaternion.getEulerAngles.Result.with(Unit, Qt.QQuaternion.getEulerAngles(value), angles_result)
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

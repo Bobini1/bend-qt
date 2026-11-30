@@ -30,5 +30,5 @@ def emit(g):
         return
     g.bend += [
         'def QDesktopServices.withUrlHandler(-A: Type, +scheme: String, receiver: QObject, method: String, body: Action(A)) -> Action(A):',
-        '  Action.bind(Unit, A, QDesktopServices.setUrlHandler(scheme, receiver, method),',
+        '  Action.bind(Unit, A, QDesktopServices.setUrlHandler(scheme, Some{receiver}, method),',
         '    unit => Action.finally(A, body, QDesktopServices.unsetUrlHandler(scheme)))', '']
