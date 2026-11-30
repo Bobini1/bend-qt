@@ -103,6 +103,8 @@ def main_window(+window: Qt.QMainWindow) -> Qt.Action(Unit):
     +taken: Qt.QWidget <- Qt.Action.requireSome(Qt.QWidget, Qt.QMainWindow.takeCentralWidget(window))
     require(U32.is_eq(Qt.QWidget.word(taken), Qt.QWidget.word(child)), "Taking widget changed its handle")
     Qt.QWidget.with(Unit, Qt.Action.pure(Qt.QWidget, taken), value => central_taken(value))
+    again: Maybe<&2, Qt.QWidget> <- Qt.QMainWindow.takeCentralWidget(window)
+    require(Maybe.is_none(&2, Qt.QWidget, again), "Taking an empty central widget produced a handle")
     empty: Maybe<&2, Qt.QWidget> <- Qt.QMainWindow.centralWidget(window)
     require(Maybe.is_none(&2, Qt.QWidget, empty), "Central widget was not removed")
     stale: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QWidget.objectName(child))

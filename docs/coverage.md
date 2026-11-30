@@ -302,7 +302,7 @@ for Qt or C++ link dependencies and verifies old-runtime rejection.
 
 The examples exercise Widgets, scoped cleanup, parent destruction, stale and
 mistyped handles, and Bend computations running during `QCoreApplication.exec`.
-[Handler tests](../examples/qt612/callbacks.bend) cover abstract and pure
+[Handler tests](../scripts/qt612-fixtures/callbacks.bend) cover abstract and pure
 virtual methods, nested handlers, typed copies of answers, deletion guards,
 handler failures, rejected waits and C++ base fallbacks. Thread-pool tests run
 a QRunnable's handler on the main thread while its pool thread waits. The Quick example
@@ -314,12 +314,12 @@ tests cover Unicode, empty and shared lists, nested real/value pairs, unique and
 duplicate map keys, hashes, malformed payloads, rejected elements, failure cleanup
 and registry-exhaustion rollback. Signal tests cover two and three arguments,
 nested lists, value arguments, disconnection and overloaded connections.
-[Object signal tests](../examples/qt612/object-signals.bend) cover borrowed
+[Object signal tests](../scripts/qt612-fixtures/object-signals.bend) cover borrowed
 identity, nulls, stale objects, generation reuse, bursts, scope ends and
 cleanup of mixed object/value arguments. The native signal check delivers an
 emission from another thread to the handler on the main thread, and covers
 disconnection and sender destruction.
-[Binary tests](../examples/qt612/bytes.bend) cover all 256 byte values, embedded
+[Binary tests](../scripts/qt612-fixtures/bytes.bend) cover all 256 byte values, embedded
 zeros, view copies surviving source mutation/destruction and invalid byte or
 narrow-integer inputs.
 Reference tests cover scalar outputs, status flags, mutated strings and cursor
@@ -332,13 +332,13 @@ verify automatic file removal. That image is a test fixture, not a package
 runtime dependency. A separate host-lifetime case rejects
 application adoption/destruction and leaves its one borrowed host entry alive
 until Qt exits.
-[Retention tests](../examples/qt612/retention.bend) cover deferred scoped cleanup,
+[Retention tests](../scripts/qt612-fixtures/retention.bend) cover deferred scoped cleanup,
 getter-confirmed replacement, keyed slots, strict destruction, cycle rejection
 and capacity checks.
-[Parent and retention tests](../examples/qt612/retention-parent.bend) cover
+[Parent and retention tests](../scripts/qt612-fixtures/retention-parent.bend) cover
 native parenting, pointers retained without parents, observed native deletion,
 lazy-getter regressions and resets to Qt defaults.
-[Shutdown tests](../examples/qt612/shutdown-retention.bend) leave a pending model
+[Shutdown tests](../scripts/qt612-fixtures/shutdown-retention.bend) leave a pending model
 and menu retained by application-owned objects. Native destruction observers
 remain active during QApplication teardown, and collection runs again
 afterward. With `BEND_QT_CHECK_SHUTDOWN` enabled, the harness requires

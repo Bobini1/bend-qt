@@ -44,12 +44,16 @@ def watch_names(+child: Qt.QPushButton, +probe: Qt.QObject) -> Qt.Action(Unit):
 
 def child_case(+parent: Qt.QWidget, +child: Qt.QPushButton) -> Qt.Action(Qt.QPushButton):
   do Qt.Action<Qt.QPushButton>:
+    root_parent: Maybe<&2, Qt.QWidget> <- Qt.QWidget.parentWidget(parent)
+    require(Maybe.is_none(&2, Qt.QWidget, root_parent), "Top-level widget reported a parent")
     alias: Qt.QWidget <- Qt.Action.requireSome(Qt.QWidget, Qt.QPushButton.parentWidget(child))
     require(U32.is_eq(Qt.QWidget.word(alias), Qt.QWidget.word(parent)), "Object identity was lost")
     wrong: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QPoint.destroy(Qt.QPoint{Qt.QPushButton.word(child)}))
     expect_error(Unit, wrong, 22)
     Qt.QObject.with(Unit, Qt.QObject.new(), probe => watch_names(child, probe))
     Qt.QWidget.destroy(parent)
+    stale_lookup: Result<&1, &1, U32 & String, Maybe<&2, Qt.QWidget>> <- Qt.Action.attempt(Maybe<&2, Qt.QWidget>, Qt.QPushButton.parentWidget(child))
+    expect_error(Maybe<&2, Qt.QWidget>, stale_lookup, 116)
     stale: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QPushButton.text(child))
     expect_error(String, stale, 116)
     # Deliberately retain a stale handle only to test generation checks below.

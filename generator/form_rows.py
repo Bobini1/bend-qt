@@ -41,7 +41,7 @@ def store(g, t, expression):
 def field_type(g, name, field, setter):
     if name != TYPE or field['name'] not in ('labelItem', 'fieldItem'):
         return None
-    return dict(g.type(field['type'], result=not setter), taken_row_field=True)
+    return adapters.nullable_handle(dict(g.type(field['type'], result=not setter), taken_row_field=True))
 
 
 def field_access(g, field, expression, argument=None):
@@ -57,6 +57,7 @@ def field_access(g, field, expression, argument=None):
 def emit(g):
     if TYPE not in g.ids:
         return
+    import adapters
     import native_lifetimes
     native_lifetimes.prepare(g)
     for index, suffix in enumerate(('LabelItem', 'FieldItem')):
@@ -71,8 +72,8 @@ def emit(g):
 }}''')
         g.emit_effect('QFormLayout.TakeRowResult.take' + suffix,
             [('self', dict(bend='QFormLayout.TakeRowResult', raw='U32'))],
-            adapters.nullable_handle(dict(kind='object', name='QLayoutItem', bend='QLayoutItem', raw='U32')),
-            operation, has_self=True)
+            adapters.nullable_handle(dict(kind='object', name='QLayoutItem', bend='QLayoutItem',
+                                                raw='U32', owned=True)), operation, has_self=True)
 
 
 def declarations(g):

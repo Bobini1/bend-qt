@@ -5,6 +5,55 @@ These metadata/version APIs return borrowed, terminated text. Binary storage
 and iterator APIs deliberately do not pass through this adapter.
 """
 
+OWNED = 'Owned handle. The current Action scope releases it.'
+BORROWED = 'Borrowed handle. Use while the native object is alive. Leave cleanup to its owner.'
+ALIAS = 'Alias of the input handle. Its lifetime and cleanup owner are unchanged.'
+VIEW = 'Scoped view. Cleanup releases the descriptor. Access requires valid native backing storage.'
+DECODED_HANDLE = '# Ownership: Decoding preserves the lifetime and cleanup owner of each native handle.'
+CONNECTION_NOTE = 'The current scope disconnects this connection at scope exit.'
+
+
+def ownership_note(t):
+    """Describe the cleanup contract of an extracted result, including nested handles."""
+    if t.get('kind') == 'gl_sync':
+        return 'Owned synchronization handle. Use and release it with a current context in its share group.'
+    if t.get('kind') == 'connection':
+        return CONNECTION_NOTE
+    if t.get('native_result_view') or t.get('protected_field_view') or t.get('protected_member_view'):
+        return 'Borrowed view. Owner destruction or replacement of the observed storage invalidates it.'
+    if t.get('static_native_view'):
+        return 'Borrowed Qt-managed handle. Do not destroy it or acquire it with Type.with.'
+    if t.get('metadata_pointer'):
+        return VIEW if t.get('metatype_origin') else 'Borrowed metadata. Valid while its native origin remains valid.'
+    if t.get('result_conversion') == 'render_resource':
+        return 'Scoped descriptor. Use only during the originating render callback.'
+    if t.get('children'):
+        fields = t.get('field_names')
+        notes = []
+        for i, child in enumerate(t['children']):
+            note = ownership_note(child)
+            if note:
+                label = fields[i] if fields else child['bend']
+                notes.append(f'{label}: {note}')
+        return ' '.join(notes)
+    if t.get('kind') == 'object':
+        return OWNED if t.get('owned') and not (t.get('native_const') or t.get('readonly')) else BORROWED
+    if t.get('kind') in ('value', 'object_snapshot', 'byte_view', 'latin1_view', 'std_string'):
+        if (t.get('value_view') or t.get('typed_view') or t.get('model_data') or t.get('role_variant')
+                or t.get('name') == 'MemoryView' or t.get('result_conversion') == 'native_platform'):
+            return VIEW
+        return OWNED
+    return ''
+
+
+def method_ownership_note(m):
+    f = m['function']
+    if f['constructor'] and m['return']['kind'] == 'object':
+        return 'Scoped acquisition. A native parent or ownership transfer controls object destruction.'
+    if (f['declaring_class'], f['name']) == ('QQuickFramebufferObject', 'createRenderer'):
+        return 'A supported returned renderer transfers to the caller for scoped cleanup.'
+    return ownership_note(m['return'])
+
 
 def adapt(g, function):
     import core_pointer_results

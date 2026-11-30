@@ -9,11 +9,30 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'generator'))
-from distribution_modules import plan, runtime_owners
+from distribution_modules import merged_lock, plan, runtime_owners
 from module_partitions import scoped_api
+from overload_names import NameLock
 from qt_licenses import Inventory, allows
 from runtime_selection import elf_dependencies
 from runtime_assets import qml_imports
+
+
+def check_cross_module_names():
+    # Start with a getter whose return type changed. A partition missing
+    # this getter retires the old signature locally during overload selection.
+    owner, key = 'QObject', 'parent()const'
+    previous = NameLock(names={owner: {key: ['QObject.parent', 'self () -> QObject']}})
+    present = NameLock(names={owner: {key: ['QObject.parent', 'self () -> Maybe<&2, QObject>']}})
+    absent = NameLock(names=copy.deepcopy(previous.names))
+    absent.retire(owner, key, 'No longer generated')
+    absent.names[owner]['old()'] = ['QObject.old', 'self () -> Unit']
+    absent.retire(owner, 'old()', 'Removed upstream')
+    parts = [SimpleNamespace(generator=SimpleNamespace(name_lock=lock)) for lock in (present, absent)]
+    merged = merged_lock(parts, previous)
+    assert merged.names[owner][key] == present.names[owner][key]
+    assert absent.removed == merged.removed
+    assert set(absent.removed[owner]) == {'old()'}
+    assert absent.removed[owner]['old()']['reason'] == 'Removed upstream'
 
 
 def main():
@@ -23,6 +42,7 @@ def main():
     args = parser.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)
     (args.work / 'receipt.json').write_text('{"verification_complete":false}\n')
+    check_cross_module_names()
     profile = json.loads((ROOT / 'generator/qt612/profile.json').read_text())
     groups = plan(profile, args.qt_root)
     assert profile['package_name'] == 'qt'

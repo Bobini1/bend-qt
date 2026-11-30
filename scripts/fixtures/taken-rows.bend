@@ -24,17 +24,31 @@ def borrowed(item: Qt.QLayoutItem) -> Qt.Action(Unit):
 def extracted(item: Qt.QLayoutItem) -> Qt.Action(Unit):
   Qt.QLayoutItem.destroy(item)
 
+def present(value: Maybe<&2, Qt.QLayoutItem>) -> Qt.Action(Qt.QLayoutItem):
+  match value:
+    case Some{item}: Qt.Action.pure(Qt.QLayoutItem, item)
+    case None{}: Qt.Action.fail(Qt.QLayoutItem, 1, "Expected an item in the row")
+
+def absent(value: Maybe<&2, Qt.QLayoutItem>) -> Qt.Action(Unit):
+  match value:
+    case None{}: Qt.Action.pure(Unit, Unit{})
+    case Some{item}: Qt.Action.fail(Unit, 1, "Expected an empty row field")
+
 def cloned(+original: Qt.QFormLayout.TakeRowResult, +copy: Qt.QFormLayout.TakeRowResult) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    denied: Result<&1, &1, U32 & String, Qt.QLayoutItem> <- Qt.Action.attempt(Qt.QLayoutItem, Qt.Action.requireSome(Qt.QLayoutItem, Qt.QFormLayout.TakeRowResult.takeFieldItem(copy)))
-    error(Qt.QLayoutItem, 16, denied)
+    denied: Result<&1, &1, U32 & String, Maybe<&2, Qt.QLayoutItem>> <- Qt.Action.attempt(Maybe<&2, Qt.QLayoutItem>, Qt.QFormLayout.TakeRowResult.takeFieldItem(copy))
+    error(Maybe<&2, Qt.QLayoutItem>, 16, denied)
     Qt.QFormLayout.TakeRowResult.destroy(original)
     count(2)
-    Qt.QLayoutItem.with(Unit, Qt.Action.requireSome(Qt.QLayoutItem, Qt.QFormLayout.TakeRowResult.Fields.labelItem(copy)), borrowed)
-    Qt.QLayoutItem.with(Unit, Qt.Action.requireSome(Qt.QLayoutItem, Qt.QFormLayout.TakeRowResult.takeFieldItem(copy)), extracted)
+    label: Maybe<&2, Qt.QLayoutItem> <- Qt.QFormLayout.TakeRowResult.Fields.labelItem(copy)
+    Qt.QLayoutItem.with(Unit, present(label), borrowed)
+    field: Maybe<&2, Qt.QLayoutItem> <- Qt.QFormLayout.TakeRowResult.takeFieldItem(copy)
+    Qt.QLayoutItem.with(Unit, present(field), extracted)
     count(1)
     empty: Maybe<&2, Qt.QLayoutItem> <- Qt.QFormLayout.TakeRowResult.Fields.fieldItem(copy)
-    require(Maybe.is_none(&2, Qt.QLayoutItem, empty), "Taking an item did not clear its field")
+    absent(empty)
+    again: Maybe<&2, Qt.QLayoutItem> <- Qt.QFormLayout.TakeRowResult.takeFieldItem(copy)
+    absent(again)
 
 def taken(+row: Qt.QFormLayout.TakeRowResult) -> Qt.Action(Unit):
   Qt.QFormLayout.TakeRowResult.with(Unit, Qt.QFormLayout.TakeRowResult.new__QFormLayout_TakeRowResult(row), copy => cloned(row, copy))
@@ -80,8 +94,8 @@ def externally_deleted(+row: Qt.QFormLayout.TakeRowResult, +item: Qt.QLayoutItem
     Qt.QFormLayout.TakeRowResult.Fields.set_labelItem(row, Some{item})
     Qt.Fixture.deleteItem(item)
     count(0)
-    stale: Result<&1, &1, U32 & String, Qt.QLayoutItem> <- Qt.Action.attempt(Qt.QLayoutItem, Qt.Action.requireSome(Qt.QLayoutItem, Qt.QFormLayout.TakeRowResult.Fields.labelItem(row)))
-    error(Qt.QLayoutItem, 116, stale)
+    stale: Result<&1, &1, U32 & String, Maybe<&2, Qt.QLayoutItem>> <- Qt.Action.attempt(Maybe<&2, Qt.QLayoutItem>, Qt.QFormLayout.TakeRowResult.Fields.labelItem(row))
+    error(Maybe<&2, Qt.QLayoutItem>, 116, stale)
 
 def external_row(row: Qt.QFormLayout.TakeRowResult) -> Qt.Action(Unit):
   Qt.QLayoutItem.with(Unit, Qt.Fixture.item(), item => externally_deleted(row, item))

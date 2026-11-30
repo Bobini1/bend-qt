@@ -2,9 +2,9 @@ name: Qt builds
 on:
   push:
     branches: [main]
-    paths: ['generator/**', 'scripts/**', 'examples/**', '.github/**', 'LAWS.bend', 'PROOF.bend', 'LICENSE']
+    paths: ['generator/**', 'scripts/**', 'examples/**', 'packages/*/README.md', '.github/**', 'LAWS.bend', 'PROOF.bend', 'LICENSE']
   pull_request:
-    paths: ['generator/**', 'scripts/**', 'examples/**', '.github/**', 'LAWS.bend', 'PROOF.bend', 'LICENSE']
+    paths: ['generator/**', 'scripts/**', 'examples/**', 'packages/*/README.md', '.github/**', 'LAWS.bend', 'PROOF.bend', 'LICENSE']
   workflow_dispatch:
 permissions:
   contents: read

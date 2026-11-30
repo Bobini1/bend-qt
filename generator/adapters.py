@@ -59,6 +59,7 @@ VALUE_POINTER_CALLS = {
 # Qt accepts these nulls even though PySide gives the pointer no annotation.
 # The ownership, retention, renderer and QML signal examples exercise them.
 NULLABLE_OBJECT_ARGUMENTS = {
+    ('QApplication', 'focusChanged', 1), ('QApplication', 'focusChanged', 2),
     ('QAbstractTransition', 'setTargetState', 1), ('QGraphicsWidget', 'setLayout', 1),
     ('QWidget', 'insertActions', 1), ('QWidget', 'setStyle', 1),
     ('QQuickItem', 'setParentItem', 1), ('QQuickItem', 'updatePaintNode', 1),
@@ -95,6 +96,8 @@ NULLABLE_OBJECT_ARGUMENTS = {
 def audited_nullable_argument(f, index):
     if not index:
         return False
+    if (f['declaring_class'], f.get('minimal_signature'), index - 1) in NULLABLE_PARENT_ARGUMENTS:
+        return True
     owners = (f.get('implementing_class'), f['declaring_class'])
     if any((owner, f['name'], index) in NULLABLE_OBJECT_ARGUMENTS for owner in owners):
         return True
@@ -135,6 +138,11 @@ def pointer_contract(f, index, t):
         return t
     if t.get('nullable_handle') or t.get('nonnull_handle'):
         return t
+    if not index and t['kind'] == 'object':
+        if (f['declaring_class'], f['name']) in {('QQuickWindow', 'contentItem'), ('QGraphicsItem', 'topLevelItem')}:
+            return nonnull_handle(t)
+        if f['name'] in NULLABLE_OBJECT_RESULTS.get(f['declaring_class'], ()):
+            return nullable_handle(t)
     state = source.get('nullability', {}).get('state', 'unknown')
     if 'nullability' not in source:
         # Focused maintainer fixtures can consume the extractor's JSON
@@ -327,6 +335,47 @@ def transfers_argument(f, policy):
     return policy['index'] > 0 and policy['target_ownership'] in (2, 3)
 
 
+# These Qt methods can return no object, including methods that transfer one.
+# Match the declaration so inherited APIs agree, including overloads and
+# default-argument forms. A pointer alone does not establish this contract
+# (for example, QQuickWindow.contentItem always returns its root).
+NULLABLE_OBJECT_RESULTS = {
+    'QAbstractScrollArea': {'cornerWidget'},
+    'QApplication': {'activeModalWidget', 'activePopupWidget', 'activeWindow', 'focusWidget', 'topLevelAt', 'widgetAt'},
+    'QComboBox': {'lineEdit'},
+    'QDockWidget': {'widget'},
+    'QGraphicsItem': {'parentItem', 'parentWidget', 'scene'},
+    'QGraphicsProxyWidget': {'widget'},
+    'QGuiApplication': {'focusObject', 'focusWindow', 'modalWindow', 'screenAt', 'topLevelAt'},
+    'QLayout': {'parentWidget'},
+    'QMainWindow': {'centralWidget', 'takeCentralWidget'},
+    'QObject': {'parent'},
+    'QQuickItem': {'childAt', 'parentItem', 'window'},
+    'QQuickWindow': {'activeFocusItem'},
+    'QScreen': {'virtualSiblingAt'},
+    'QScrollArea': {'takeWidget', 'widget'},
+    'QStackedLayout': {'currentWidget', 'widget'},
+    'QStackedWidget': {'currentWidget', 'widget'},
+    'QTabWidget': {'currentWidget', 'widget'},
+    'QTemporaryFile': {'createNativeFile'},
+    'QWidget': {'childAt', 'focusProxy', 'focusWidget', 'graphicsProxyWidget', 'layout', 'parentWidget', 'windowHandle'},
+    'QWindow': {'parent', 'transientParent'},
+    'QWizard': {'currentPage', 'page'},
+}
+
+
+# Supplying a null parent detaches the object. Match the native declaration
+# and position so overloads and inherited setters keep the same contract.
+NULLABLE_PARENT_ARGUMENTS = {
+    ('QObject', 'setParent(QObject*)', 0),
+    ('QWidget', 'setParent(QWidget*)', 0),
+    ('QWidget', 'setParent(QWidget*,QFlags<Qt::WindowType>)', 0),
+    ('QWindow', 'setParent(QWindow*)', 0),
+    ('QQuickItem', 'setParentItem(QQuickItem*)', 0),
+    ('QGraphicsItem', 'setParentItem(QGraphicsItem*)', 0),
+}
+
+
 def owns_result(f):
     if render_caller_owned_result(f):
         return True
@@ -433,6 +482,7 @@ def prepare_adapters(g):
 
 
 def emit_adapters(g):
+    import return_values
     import variant_values
     variant_values.emit(g)
     import meta_storage
@@ -456,11 +506,12 @@ def emit_adapters(g):
     real = {'kind': 'real', 'bend': 'F64', 'raw': 'U32 & U32'}
     def handle(name):
         return {'kind': 'value', 'name': name, 'bend': name.replace('::', '.'), 'raw': 'U32'}
-    def emit(name, params, result, lines):
+    def emit(name, params, result, lines, ownership=None):
         op = g.next_id
         g.next_id += 1
         g.cases.append(f'case {op}: {{\n' + '\n'.join('    ' + s for s in lines) + '\n    return true;\n}')
-        g.emit_effect(name.replace('::', '.'), params, result, op)
+        note = ownership or return_values.ownership_note(result)
+        g.emit_effect(name.replace('::', '.'), params, result, op, doc='# Ownership: ' + note if note else None)
     for name in g.selected:
         c = g.classes[name]
         if not c.get('shared_cpp'):
@@ -485,7 +536,8 @@ def emit_adapters(g):
                 emit(name + '.create', [], shared,
                      [f'r->result.word = own(r, new {name}({name}::create()), {g.ids[name]});'])
             emit(name + '.data', [('value', shared)], nullable_handle(handle(target)),
-                 get + [f'r->result.word = borrow_shared(r, value->data(), {g.ids[target]}, r->arguments[0].word);'])
+                 get + [f'r->result.word = borrow_shared(r, value->data(), {g.ids[target]}, r->arguments[0].word);'],
+                 ownership='Borrowed pointee. Keep its shared owner alive.')
     if 'QMetaEnum' in g.ids:
         optional = optional_uint64(g)
         valid_name = ['if (r->arguments[0].size && std::memchr(r->arguments[0].text, 0, r->arguments[0].size)) return fail(r, EINVAL, "Enum name contains an embedded NUL");']
@@ -605,7 +657,8 @@ def emit_adapters(g):
                     emit(name.replace('::', '.') + '.as_' + base.replace('::', '_'),
                          [('value', handle(name))], handle(base),
                          [f'get<{base}>(r, r->arguments[0].word, {g.ids[base]});',
-                          'if (r->error) return true;', 'r->result.word = r->arguments[0].word;'])
+                          'if (r->error) return true;', 'r->result.word = r->arguments[0].word;'],
+                         ownership=return_values.ALIAS)
                     continue
                 emit(name.replace('::', '.') + '.as_' + base.replace('::', '_'),
                      [('value', handle(name))], handle(base),
@@ -615,7 +668,10 @@ def emit_adapters(g):
             continue
         emit(name.replace('::', '.') + '.cast', [('value', handle('QObject'))], handle(name),
              [f'get<{name}>(r, r->arguments[0].word, {g.ids[name]});',
-              'if (r->error) return true;', 'r->result.word = r->arguments[0].word;'])
+              'if (r->error) return true;', 'r->result.word = r->arguments[0].word;'],
+             ownership=return_values.ALIAS)
+
+
 def native_header_support(modules):
     # QtRemoteObjects declares QHash<int, QByteArray>'s metatype registration
     # helper without exporting its implementation. Other bindings instantiate
@@ -625,3 +681,13 @@ def native_header_support(modules):
         return '\ninline QT_IMPL_METATYPE_EXTERN(QIntHash)\n'
     return ''
 
+
+def output_parameter_name(function, index):
+    """Expand Qt's abbreviated color channels for the public getter records."""
+    name = function['arguments'][index]['name']
+    if function['declaring_class'] == 'QColor' and function['name'].removesuffix('F') in (
+            'getRgb', 'getCmyk', 'getHsl', 'getHsv'):
+        return {'r': 'red', 'g': 'green', 'b': 'blue', 'a': 'alpha', 'h': 'hue',
+                's': 'saturation', 'v': 'value', 'l': 'lightness', 'c': 'cyan',
+                'm': 'magenta', 'y': 'yellow', 'k': 'black'}.get(name, name)
+    return name

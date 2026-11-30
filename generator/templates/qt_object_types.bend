@@ -269,6 +269,7 @@ def ObjectType.wrap(~object: ObjectType, result: Result<&1, &1, U32 & String, U3
     case Fail{error}: Fail{error}
     case Done{word}: Done{QtInstance{word}}
 
+# Ownership: A typed alias of the input object. Its lifetime and cleanup owner are unchanged.
 def ObjectType.as_QObject(~object: ObjectType, value: ObjectType.Instance(object)) -> QObject:
   QObject{ObjectType.word(~object, value)}
 
@@ -280,6 +281,7 @@ def QtBase.word(base: QtBase, value: QtBase.Value(base)) -> U32:
   match base:
     case QtBase{Value, native, parent, encode, decode}: encode(value)
 
+# Ownership: A typed alias of the input object. Its lifetime and cleanup owner are unchanged.
 def ObjectType.asNativeBase(~object: ObjectType, value: ObjectType.Instance(object)) -> QtBase.Value(ObjectType.nativeBase(object)):
   QtBase.decode(ObjectType.nativeBase(object), ObjectType.word(~object, value))
 

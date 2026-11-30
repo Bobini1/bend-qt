@@ -98,7 +98,9 @@ def emit(g):
                     lines += ['r->result.word = !value->pointer;']
             lines += ['return true;']
             g.cases.append(f'case {operation}: {{\n' + '\n'.join('    ' + line for line in lines) + '\n}')
-            g.emit_effect(name + '.' + method, params, result, operation)
+            doc = ('# Ownership: borrowed address. Its native platform lifetime can end independently of the descriptor.'
+                   if method == 'unsafeAddress' else None)
+            g.emit_effect(name + '.' + method, params, result, operation, doc=doc)
     # The template's revision check is performed by Qt itself. On a different
     # platform (or an incompatible future interface revision), this returns null.
     if 'QGuiApplication' in g.ids:
@@ -115,8 +117,8 @@ def emit(g):
                      f'r->result.word = register_native_borrow(r, native, {g.ids[interface]}, r->arguments[0].word);',
                      'return true;']
             g.cases.append(f'case {operation}: {{\n' + '\n'.join('    ' + line for line in lines) + '\n}')
-            g.emit_effect('QGuiApplication.nativeInterface_' + interface.replace('::', '_'),
-                          [('application', app)], nullable_handle(result), operation)
+            g.emit_effect('QGuiApplication.nativeInterface_' + interface.replace('::', '_'), [('application', app)], nullable_handle(result), operation,
+                          doc='# Ownership: borrowed application interface. None means the platform does not provide it.')
 
 
 def cpp(g):

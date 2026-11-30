@@ -188,6 +188,11 @@ def emit(g, public, params, ret, operation, *, has_self=False, alias=None, doc=N
     public_params = [f'~S: Data, ~f: {handlers[0]["function"]}'] if handlers else []
     public_params += [('+' if t['raw'] == 'U32 & U32' else '') + n + ': ' + ('S' if t['raw'] == 'Handler' else t['bend'])
                       for n, t in params if 'constant' not in t]
+    if not doc:
+        from return_values import ownership_note
+        ownership = ownership_note(ret)
+        if ownership:
+            doc = '# Ownership: ' + ownership
     if doc:
         g.bend.append(doc)
     g.bend += [f'def {public}({", ".join(public_params)}) -> Action({ret["bend"]}):']

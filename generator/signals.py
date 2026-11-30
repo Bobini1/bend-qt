@@ -22,9 +22,11 @@ signals in RESERVED_EMISSIONS, which it observes itself.
 import re
 
 from conversions import native as native_type
+from return_values import CONNECTION_NOTE
 
 UNIT = dict(kind='void', bend='Unit', raw='Unit')
 CONNECTION = dict(kind='connection', bend='Connection', raw='U32')
+CONNECTION_OWNERSHIP = '# Ownership: ' + CONNECTION_NOTE
 SIGNAL = dict(kind='signal', bend='Signal', raw='Unit')
 # The runtime's descriptor name for the identity QObject.destroyed passes.
 IDENTITY = 'BendObjectIdentity'

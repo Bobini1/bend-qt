@@ -13,7 +13,7 @@ for name in ('LAWS.bend','PROOF.bend'):
         target.write_bytes(original)
 files=[p.relative_to(ROOT) for p in (ROOT/'generator').rglob('*') if p.is_file() and '__pycache__' not in p.parts]
 files += [Path('LAWS.bend'),Path('PROOF.bend')]
-files += [p.relative_to(ROOT) for folder in ('scripts','examples/qt612') for p in (ROOT/folder).glob('*next*') if p.is_file()]
+files += [p.relative_to(ROOT) for folder in ('scripts','scripts/qt612-fixtures') for p in (ROOT/folder).glob('*next*') if p.is_file()]
 manifest=[];patch=[]
 for relative in sorted(set(files)):
     if str(relative).replace('\\','/')=='generator/public_records.py':continue # Owned by the lifetime agent.

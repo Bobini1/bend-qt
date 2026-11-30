@@ -435,7 +435,9 @@ def merge_bend(parts, preferred=None):
     preferred = preferred or {}
     seen, result = set(), []
     for position, source in enumerate(parts):
-        starts = list(re.finditer(r'^(?:def|type)\s+([^\s(<:]+)', source, re.M))
+        # Keep declaration comments with the chosen definition when duplicate
+        # classes or preferred families are skipped in another partition.
+        starts = list(re.finditer(r'^(?:#[^\n]*\n)*(?:def|type)\s+([^\s(<:]+)', source, re.M))
         if not starts:
             raise ValueError('A native partition emitted no Bend definitions')
         if not result:
@@ -508,7 +510,7 @@ def prepare_generators(records, lock, *, selective=False, collect_only=False):
         part.lock_owners = owners
         generator.name_lock = overload_names.NameLock(names=copy.deepcopy({
             name: rows for name, rows in lock.names.items() if name in owners}), removed=copy.deepcopy({
-            name: rows for name, rows in lock.removed.items() if name in owners}))
+            name: rows for name, rows in lock.removed.items() if name in owners}), migrate=lock.migrate)
         # An inherited method can share its published result with a base class
         # exported by another partition (whose method names are outside this lock).
         generator.output_name_lock = lock
@@ -531,8 +533,8 @@ def family_preferences(parts, lock):
 
     A family is named on the class that declares the virtual, but its Bend
     result follows the first override in scope, such as QEvent.Virtual.clone
-    returning QActionEvent. Groups seeing different overrides disagree, so the
-    group matching the locked shape is kept, or else the shared group.
+    returning different event subclasses. Prefer the declaring class's module
+    so Core callers retain their Core signature.
     """
     rows = {}
     for index, part in enumerate(parts):
@@ -546,7 +548,10 @@ def family_preferences(parts, lock):
         if len({value[0] for value in values.values()}) > 1 or not key.startswith('virtual '):
             raise ValueError('Native modules disagree about a public name: ' + owner + '/' + key)
         locked = list(lock.names.get(owner, {}).get(key, ()))
-        index = next((i for i, value in sorted(values.items()) if value == locked), min(values))
+        owning = {i: value for i, value in values.items() if owner in parts[i].generator.classes
+                  and exports_class(parts[i].generator, owner)}
+        candidates = owning or values
+        index = next((i for i, value in sorted(candidates.items()) if value == locked), min(candidates))
         lock_preferences[(owner, key)] = index
         public = values[index][0]
         bend_preferences[public] = index

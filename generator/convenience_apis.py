@@ -229,7 +229,8 @@ def emit(g):
         if f.get('convenience') != 'range_constructor' or len(m['args']) != 1:
             continue
         public = 'fromRows' if f['range_dimensions'] == 2 else 'fromValues'
-        g.bend += [f'def QRangeModel.{public}(values: {m["args"][0]["bend"]}) -> Action(QRangeModel):',
+        g.bend += ['# Ownership: The current scope releases the new model.',
+                   f'def QRangeModel.{public}(values: {m["args"][0]["bend"]}) -> Action(QRangeModel):',
                    f'  {m["bend_name"]}(values)', '']
     if 'QQmlEngine' not in g.ids or not hasattr(g, 'custom_signal_arguments'):
         return
@@ -259,6 +260,7 @@ def _emit_script_singletons(g):
     g.bend += [
         'def Qml.scriptFactoryMethod() -> Method:',
         '  Method.define("createScriptSingleton", [QQmlEngine.arg()], QJSValue.arg())', '',
+        '# Ownership: scoped registration controller. Engines retain registrations they use.',
         'def Qml.registerScriptSingleton(~S: Data, ~f: S -> Method.Handler(~Qml.scriptFactoryMethod()), uri: String, major: U32, minor: U32, name: String, state: S) -> Action(Qml.RegistrationHandle):',
         '  do Action.Raw<Result<&1, &1, U32 & String, Qml.RegistrationHandle>>:',
         f'    result: Result<&1, &1, U32 & String, U32> <- {raw["name"]}(S, {operation}, 0, uri, major, minor, name, pair => run(Unit, Internal.Method.invoke(~Qml.scriptFactoryMethod(), ~S, ~f, pair)), state)',

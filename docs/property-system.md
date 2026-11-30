@@ -133,7 +133,7 @@ can be registered at several module versions without changing its class identity
 Singleton registrations provide corresponding revision functions.
 Qt 6.12 does not apply member revision filtering to JavaScript singleton property
 lookup, even when the registration and member metadata carry revisions. The
-[native singleton control](../examples/qt612/singleton-revision-native.cpp)
+[native singleton control](../scripts/qt612-fixtures/singleton-revision-native.cpp)
 checks this behavior separately from ordinary QML element revision filtering.
 
 ## Verification checkpoint
@@ -141,7 +141,7 @@ checks this behavior separately from ordinary QML element revision filtering.
 The fixtures exercise native Qt reflection and QML. Their presence in this list
 does not assert that the latest combined package has passed them:
 
-* [Property examples](../examples/qt612/properties.bend) cover notifications,
+* [Property examples](../scripts/qt612-fixtures/properties.bend) cover notifications,
   constants, reset handlers and STORED false.
 * [Property attributes](../scripts/fixtures/property-attributes.bend) cover
   metadata, inheritance, class info, QML revisions and required properties.
@@ -160,7 +160,7 @@ does not assert that the latest combined package has passed them:
   return values, raw native changes, metadata origins, independent returned
   copies, borrowed pointers, reentrant writes, callback failure and removal.
 
-The standalone [binding engine test](../examples/qt612/property-bindings-native.cpp)
+The standalone [binding engine test](../scripts/qt612-fixtures/property-bindings-native.cpp)
 also checks interoperability with native `QProperty`, grouped updates, destruction
 and distinct runtime pointer and enum metatypes. Pure Action proofs cover returned
 results and composition. Native metadata, binding evaluation and object destruction

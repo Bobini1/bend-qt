@@ -103,7 +103,8 @@ def emit(g):
     g.cases.append(f'case {operation}: {{\n' + '\n'.join('    ' + line for line in lines) + '\n}')
     g.emit_effect('QSGMaterialShader.updateSampledImage',
                   [('self', dict(bend='QSGMaterialShader', raw='U32'))] +
-                  list(zip(('state', 'binding', 'textures', 'material', 'previous'), args)), args[2], operation, has_self=True)
+                  list(zip(('state', 'binding', 'textures', 'material', 'previous'), args)), args[2], operation, has_self=True,
+                  doc='# Ownership: the result lists borrowed scene graph textures. Use them while their native owners are alive.')
     emit_configuration(g)
 
 

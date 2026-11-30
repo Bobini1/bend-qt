@@ -1,19 +1,23 @@
+# Ownership: Scoped acquisition of a new instance.
 def ObjectType.new(~object: ObjectType) -> Action(ObjectType.Instance(object)):
   do Action<ObjectType.Instance(object)>:
     schema: Wire <- ObjectType.schema(object)
     word: U32 <- ObjectType.create_raw(schema)
     return QtInstance{word}
 
+# Ownership: A typed alias of the input object. Its lifetime and cleanup owner are unchanged.
 def ObjectType.attach(~object: ObjectType, value: QtBase.Value(ObjectType.nativeBase(object))) -> Action(ObjectType.Instance(object)):
   do Action<ObjectType.Instance(object)>:
     schema: Wire <- ObjectType.schema(object)
     word: U32 <- ObjectType.attach_raw(QtBase.word(ObjectType.nativeBase(object), value), schema)
     return QtInstance{word}
 
+# Ownership: Aliases the object returned by acquire with the same cleanup owner.
 def ObjectType.attachUsing(~object: ObjectType, acquire: Action(QtBase.Value(ObjectType.nativeBase(object)))) -> Action(ObjectType.Instance(object)):
   Action.bind(QtBase.Value(ObjectType.nativeBase(object)), ObjectType.Instance(object), acquire,
     value => ObjectType.attach(~object, value))
 
+# Ownership: A typed alias of the input object. Its lifetime and cleanup owner are unchanged.
 def ObjectType.cast(~object: ObjectType, value: QObject) -> Action(ObjectType.Instance(object)):
   do Action<ObjectType.Instance(object)>:
     schema: Wire <- ObjectType.schema(object)
@@ -26,11 +30,13 @@ def ObjectType.release(~object: ObjectType, value: ObjectType.Instance(object)) 
 def ObjectType.destroy(~object: ObjectType, value: ObjectType.Instance(object)) -> Action(Unit):
   QObject.destroy(ObjectType.as_QObject(~object, value))
 
+# Ownership: The parent scope takes over cleanup of this handle.
 def ObjectType.moveToParentScope(~object: ObjectType, value: ObjectType.Instance(object)) -> Action(ObjectType.Instance(object)):
   do Action.Raw<Result<&1, &1, U32 & String, ObjectType.Instance(object)>>:
     result: Result<&1, &1, U32 & String, U32> <- Scope.transfer_raw(0, ObjectType.word(~object, value), 0)
     return ObjectType.wrap(~object, result)
 
+# Ownership: The caller takes over cleanup of this handle.
 def ObjectType.detachFromScope(~object: ObjectType, value: ObjectType.Instance(object)) -> Action(ObjectType.Instance(object)):
   do Action.Raw<Result<&1, &1, U32 & String, ObjectType.Instance(object)>>:
     result: Result<&1, &1, U32 & String, U32> <- Scope.transfer_raw(0, ObjectType.word(~object, value), 1)
@@ -39,12 +45,14 @@ def ObjectType.detachFromScope(~object: ObjectType, value: ObjectType.Instance(o
 def ObjectType.with(~object: ObjectType, -A: Type, acquire: Action(ObjectType.Instance(object)), body: ObjectType.Instance(object) -> Action(A)) -> Action(A):
   Action.using(ObjectType.Instance(object), A, acquire, value => Action.cleanup(ObjectType.release(~object, value)), body)
 
+# Ownership: QObject results are borrowed while the object is alive. Copied value handles belong to the current scope.
 def Property.get(~property: Property, self: QObject) -> Action(Property.Value(property)):
   do Action<Property.Value(property)>:
     schema: Wire <- Property.schema(property)
     Wire.withData(Property.Value(property), ObjectType.get_raw(self, schema, 0),
       wire => TypeDescriptor.decode(Property.argument(property), wire))
 
+# Ownership: QObject results are borrowed while the object is alive. Copied value handles belong to the current scope.
 def Property.readStorage(~property: Property, self: QObject) -> Action(Property.Value(property)):
   do Action<Property.Value(property)>:
     schema: Wire <- Property.schema(property)
@@ -128,6 +136,7 @@ def Method.call_values(~method: Method, self: QObject, values: List<&2, Wire>) -
     Wire.withData(TypeDescriptor.Value(Method.result(method)), ObjectType.call_raw(self, schema, WireSequence{values}),
       wire => TypeDescriptor.decode(Method.result(method), wire))
 
+# Ownership: QObject results are borrowed while the object is alive. Copied value handles belong to the current scope.
 def Method.call(~method: Method, self: QObject) -> Method.Handler(~method):
   MethodArguments.call(~Method.result(method), Method.arguments(method), values => Method.call_values(~method, self, values),
     EncodedArguments.empty(TypeDescriptor.Value(Method.result(method))))

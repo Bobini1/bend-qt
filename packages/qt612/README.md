@@ -41,30 +41,31 @@ development headers, adapter library or custom build command. Bare
 `bend main.bend` uses Bend's JavaScript backend, which this package does not
 implement. This workspace has not published a public Hub release.
 
-For a local example, put this beside `qt.bend`:
+To try the event loop without opening a window, save this as `main.bend` beside
+`qt.bend` and run the commands above. The timer prints a message and quits.
 
-```python
+```bend
 import Base
 import ./qt.bend as Qt
 
-# Qt runs this handler inside exec when the button is clicked.
-def clicked(code: U32, checked: Bool) -> Qt.Action(Unit):
-  Qt.QCoreApplication.exit__Int32(Qt.Int32{code})
-
-def run_loop(connection: Qt.Connection) -> Qt.Action(Unit):
+def finished(message: String) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
+    Qt.Action.lift(Unit, IO.print(message))
+    Qt.QCoreApplication.quit()
+
+def demo() -> Qt.Action(Unit):
+  do Qt.Action<Unit>:
+    app: Qt.QCoreApplication <- Qt.QCoreApplication.new()
+    Qt.QTimer.singleShotWithHandler__Int32(~String, ~finished, Qt.Int32{250}, "Time is up.")
     code: Qt.Int32 <- Qt.QCoreApplication.exec()
     return Unit{}
 
-def run_button(+button: Qt.QPushButton) -> Qt.Action(Unit):
-  do Qt.Action<Unit>:
-    Qt.QPushButton.setText(button, "Click to exit")
-    Qt.QPushButton.show(button)
-    Qt.Connection.with(Unit, Qt.Signal.connect(~Qt.QPushButton.clicked(), ~U32, ~clicked, button, 0), run_loop)
-
 def main() -> IO(Unit):
-  IO.try(Unit, Qt.run(Unit, Qt.QPushButton.with(Unit, Qt.QPushButton.new(), button => run_button(button))))
+  IO.try(Unit, Qt.run(Unit, demo()))
 ```
+
+For a clickable widget and a QML window backed by a Bend object, see the
+[runnable examples](https://github.com/Bobini1/bend-qt/tree/main/examples/qt612).
 
 ## Actions and scopes
 
@@ -160,9 +161,9 @@ moving live entries. Object and connection tokens have a 16-bit index, allowing
 65,535 simultaneous handles in each registry; retired generations are never
 reused. Dependencies fail with ENOSPC before changing Qt if the native token
 range is exhausted. `Runtime.liveRetentions` reports active dependencies. See the
-workspace's [retention](../../examples/qt612/retention.bend),
-[parent and retention](../../examples/qt612/retention-parent.bend) and
-[shutdown](../../examples/qt612/shutdown-retention.bend) examples.
+workspace's [retention](../../scripts/qt612-fixtures/retention.bend),
+[parent and retention](../../scripts/qt612-fixtures/retention-parent.bend) and
+[shutdown](../../scripts/qt612-fixtures/shutdown-retention.bend) examples.
 
 Explicit QObject exposure through `QJSEngine.newQObject` and supported QML
 context properties retains the object until the engine is destroyed. Releasing
@@ -214,8 +215,8 @@ Qt calls Bend through handlers. A signal, an overridden virtual method or a
 stored function runs its Bend handler at once, on Qt's own stack, like a C++
 slot or override. Qt has the handler's answer before the native call returns.
 
-A handler is a closed top-level function `f` plus a `Data` state value. Each
-API that installs one takes them as `~S: Data, ~f: S -> ... -> Action(R)`, with
+A stateful handler is a closed top-level function `f` plus a `Data` state value.
+APIs that install a stateful handler take `~S: Data, ~f: S -> ... -> Action(R)`, with
 the state as its last value argument. `f` receives the state first, then Qt's
 arguments. It must be a top-level definition or a closed lambda, and its
 parameters must be plain (no `+`). Each call gets its own copy of the state.
@@ -244,9 +245,9 @@ destroyed override object or a destroyed stored function.
   runs later as an ordinary Bend computation.
 * `IO.spawn` inside a handler starts a computation that runs afterwards.
 
-See [main](../../examples/qt612/main.bend),
-[signals](../../examples/qt612/signals.bend),
-[callbacks](../../examples/qt612/callbacks.bend) and the
+See [main](../../scripts/qt612-fixtures/main.bend),
+[signals](../../scripts/qt612-fixtures/signals.bend),
+[callbacks](../../scripts/qt612-fixtures/callbacks.bend) and the
 [nested event fixture](../../scripts/fixtures/callback-events.bend).
 
 ### Signals
@@ -259,7 +260,15 @@ arguments...)` emits it. The declaration determines the handler's type, `f: S
 -> A1 -> A2 ... -> Action(Unit)`, and the sender's: `object` must be a QSlider
 here. An overloaded signal has one declaration per argument list, such as
 `QCompleter.activated__String()` and `QCompleter.activated__QModelIndex()`.
-For example:
+
+For a handler that only needs the signal arguments, use
+`Signal.connectStateless(~signal, ~handler, object)`. For example,
+`Signal.connectStateless(~QPushButton.clicked(), ~clicked, button)` calls
+`clicked(checked: Bool) -> Action(Unit)` on every click. For a signal with
+no arguments, pass the action as `~finished()`. Both connection forms return
+a normal scoped `Connection`.
+
+A handler that needs a probe object can take it as state:
 
 ```python
 def range_changed(probe: Qt.QObject, low: Qt.Int32, high: Qt.Int32) -> Qt.Action(Unit):
@@ -291,8 +300,8 @@ destroyed object, without access to the dying object. Its connection closes
 itself after that one delivery, so a later `Connection.disconnect` fails with
 ESTALE, which `Connection.with` accepts. Copied values such as QModelIndex
 retain their native validity rules: model changes or destruction can make a
-received value stale. See [object signals](../../examples/qt612/object-signals.bend)
-and [destruction](../../examples/qt612/destruction.bend).
+received value stale. See [object signals](../../scripts/qt612-fixtures/object-signals.bend)
+and [destruction](../../scripts/qt612-fixtures/destruction.bend).
 
 `Signal.emit` uses Qt's meta-object, as PySide does, so it also reaches signals
 Qt declares private to their class, such as `QTimer.timeout`. It refuses with
@@ -327,7 +336,7 @@ The connection returns `Action(Connection)` and uses the usual connection
 scope. On the main thread the handler runs before emission returns. Other Qt
 code can discover the signal through the object's meta-object, connect it to
 Qt slots, or observe it through QML `Connections`. See the
-[complete scoped example](../../examples/qt612/custom-signals.bend).
+[complete scoped example](../../scripts/qt612-fixtures/custom-signals.bend).
 
 Use `Qt.bool()`, `Qt.int32()`, `Qt.u32()`, `Qt.f64()` or `Qt.string()`
 for native primitive arguments. Each supported Qt class has an argument
@@ -384,7 +393,7 @@ each payload. A mismatched transport type fails with EINVAL. Qt and QML copies
 retain the payload; releasing their last copy on another thread defers the Bend
 heap release to its main thread. Use the original closed Data declaration in
 the codec: the pinned Bend compiler gives type-level aliases a distinct
-transport identity. See the [typed-data example](../../examples/qt612/typed-data.bend).
+transport identity. See the [typed-data example](../../scripts/qt612-fixtures/typed-data.bend).
 
 An empty list declares a signal with
 no arguments. Handlers return `Action(Unit)`; declarations do not add mutable
@@ -435,10 +444,10 @@ example, a `QValidator.Virtual.validate` handler returns
 reply is validated as a whole before Qt's references are written. A returned
 object transfers ownership only when the native contract requests it.
 Borrowed object results are retained by the override object until it is
-destroyed. See [callbacks](../../examples/qt612/callbacks.bend),
-[mutable references](../../examples/qt612/mutable-callbacks.bend),
-[factories](../../examples/qt612/factory-callbacks.bend) and
-[retained results](../../examples/qt612/retained-callbacks.bend).
+destroyed. See [callbacks](../../scripts/qt612-fixtures/callbacks.bend),
+[mutable references](../../scripts/qt612-fixtures/mutable-callbacks.bend),
+[factories](../../scripts/qt612-fixtures/factory-callbacks.bend) and
+[retained results](../../scripts/qt612-fixtures/retained-callbacks.bend).
 
 ### Stored functions, QML, logging and cleanup handlers
 
@@ -543,8 +552,8 @@ main thread. `QThreadPool.awaitDone(pool)` runs the event loop until completion;
 before its timeout. Zero polls and a negative timeout waits indefinitely.
 These operations also propagate job-handler failures. A job awaiting its own
 pool fails with EDEADLK. The
-[await example](../../examples/qt612/thread-pool-await.bend) shows the usual flow;
-the [thread pool example](../../examples/qt612/thread-pool.bend) also exercises
+[await example](../../scripts/qt612-fixtures/thread-pool-await.bend) shows the usual flow;
+the [thread pool example](../../scripts/qt612-fixtures/thread-pool.bend) also exercises
 Qt's lower-level blocking waits, reservations and cancellation.
 
 ## Proof boundary
@@ -657,6 +666,8 @@ a checked `QByteArray` handle for the duration of the call. A returned view
 becomes an owning `QByteArray` copy that can outlive its source, so use its usual
 scope. These conversions do not infer lengths for raw C pointers.
 
+`F64.fromInt32(Int32{64})` constructs an exact double directly in Bend,
+including negative inputs such as `F64.fromInt32(Int32.neg(7))`.
 `F64{lo, hi}` preserves all bits of Qt's double/qreal. `F64.fromString`,
 `toString`, `add`, `subtract`, `multiply`, `divide` and `equal` return Actions.
 Int64 and UInt64 preserve two's-complement or unsigned bits in the same two-field
@@ -706,6 +717,10 @@ For unclassified handle pointers, inputs take a concrete handle and results
 use `Maybe`. Qt values with an `isNull()` method keep their own value semantics.
 All other Qt method preconditions still apply.
 
+`QMainWindow.takeCentralWidget` transfers the returned widget to the caller
+in `Some{widget}` and returns `None{}` when the window is empty. A borrowed
+result such as `QWidget.parentWidget` retains its existing Qt ownership.
+
 The OpenGL host-memory arguments to `glTexImage1D`, `glTexImage2D` and
 `glTexImage3D` take `Maybe<&2, QByteArray>`. For a non-proxy texture target
 with no pixel-unpack buffer bound, `None{}` allocates storage with unspecified contents.
@@ -728,14 +743,19 @@ allocate an owning copy of the base value when that base is a copyable value.
 Native object bases preserve a checked alias. Place the owning root's scope
 inside the engine and component scopes.
 
+Look for the `# Ownership:` line beside a generated C++ method returning
+handles. For example, `QObject.parent` lends the parent, while
+`QQmlIncubator.object` gives the caller scoped cleanup of the created root.
+An owned view descriptor can still expire when its backing storage changes.
+
 Model indices, text values and iterators are checked against their native
 origin. Structural model changes can invalidate an ordinary `QModelIndex`;
 use `QPersistentModelIndex` when Qt's persistent-index behavior is needed.
 Indexes do not keep a destroyed model alive. Text edits can invalidate text
 values and iterators. Copying a handle or a value does not remove those
 dependencies, and scopes can still release stale owned copies. See
-[model indices](../../examples/qt612/model-indices.bend) and
-[iterators](../../examples/qt612/iterators.bend).
+[model indices](../../scripts/qt612-fixtures/model-indices.bend) and
+[iterators](../../scripts/qt612-fixtures/iterators.bend).
 
 Const native getters create read-only handles when no mutable alias is known.
 Mutation fails with EPERM. A later explicitly mutable native getter can establish
@@ -805,7 +825,7 @@ The search covers all descendants, as Qt's default does. An empty name matches
 every object. Results are borrowed handles, like `QObject.children`: the
 parent still owns and destroys them. This is how a Bend program reaches widgets
 that `QUiLoader` built from a Qt Designer form, as in
-`examples/qt612/child-lookup.bend`:
+`scripts/qt612-fixtures/child-lookup.bend`:
 
 ```python
 button: Maybe<&2, Qt.QPushButton> <- Qt.QPushButton.findIn(root, "okButton")
@@ -814,7 +834,7 @@ edits: List<&2, Qt.QLineEdit> <- Qt.QLineEdit.findAllIn(root, "")
 
 ## Qt Quick and scene graphs
 
-The workspace's `examples/qt612/quick.bend` demonstrates QML loading, a
+The workspace's `scripts/qt612-fixtures/quick.bend` demonstrates QML loading, a
 handler for a title change made by a QML timer inside `exec`, exact qreal
 property access and rendered-image inspection. The matching Qt Quick QML
 runtime is bundled. An explicit replacement must contain the required QML
@@ -831,7 +851,7 @@ scene graph operations outside a render handler fail with EPERM. The
 `scenegraph-callbacks.bend` example draws a rectangle and inspects rendered
 pixels. `QQuickWindow.scheduleRenderJob` accepts a `QRunnable.newOverride` job
 in this mode; Qt owns and deletes each job after running or discarding it. See
-the [render jobs example](../../examples/qt612/render-jobs.bend).
+the [render jobs example](../../scripts/qt612-fixtures/render-jobs.bend).
 
 `QSGRendererInterface.getResource__QQuickWindow_String(interface, window, key)`
 and its enum overload return `NativeRenderResource`, as does
@@ -935,8 +955,8 @@ lifetime and cannot always be converted to owning values. Typed storage also
 supports gadget properties,
 `QGenericArgument.fromStorage` and `QGenericReturnArgument.fromStorage`.
 The binding checks type, initialization, mutability and lifetime before native
-access. See [metatypes](../../examples/qt612/metatypes.bend) and
-[generic invocation](../../examples/qt612/generic-invocation.bend).
+access. See [metatypes](../../scripts/qt612-fixtures/metatypes.bend) and
+[generic invocation](../../scripts/qt612-fixtures/generic-invocation.bend).
 
 `ImageBuffer.new` allocates stable pixel storage, and `ImageBuffer.fromBytes`
 copies a QByteArray into new pixel storage.
@@ -945,7 +965,7 @@ Pass it to `QImage.fromBuffer` or `QImage.fromBufferWithStride`, and use
 the storage alive after the ImageBuffer handle is released. The
 `fromReadOnlyBuffer` variants preserve Qt's detach-on-write behavior.
 Dimensions, extent and scanline alignment are checked before construction.
-See [image buffers](../../examples/qt612/image-buffers.bend).
+See [image buffers](../../scripts/qt612-fixtures/image-buffers.bend).
 
 `QStringBuffer` supplies mutable storage for retained QString pointers, including
 QTextStream's string constructor and `setString`. Its `new`, `value` and `replace`
@@ -993,7 +1013,7 @@ completion. Setting the flag to false, for example from a forked Bend
 computation, stops the wait. A duration of zero or minus one means no overall
 deadline; positive durations limit the wait. Individual Qt creation steps are
 not preempted. Changing the engine/controller association during a wait
-returns ESTALE. See [incubation](../../examples/qt612/incubation.bend).
+returns ESTALE. See [incubation](../../scripts/qt612-fixtures/incubation.bend).
 
 ## Shader texture arrays and WebView
 

@@ -94,7 +94,9 @@ def scroll_case(+area: Qt.QScrollArea) -> Qt.Action(Unit):
     +taken: Qt.QWidget <- Qt.Action.requireSome(Qt.QWidget, Qt.QScrollArea.takeWidget(area))
     require(U32.is_eq(Qt.QWidget.word(taken), Qt.QWidget.word(current)), "takeWidget lost identity")
     pins(0)
-    Qt.QWidget.with(Unit, Qt.Action.pure(Qt.QWidget, taken), widget => taken_widget(widget))
+    Qt.QWidget.with(Unit, Qt.Action.pure(Qt.QWidget, taken), value => taken_widget(value))
+    again: Maybe<&2, Qt.QWidget> <- Qt.QScrollArea.takeWidget(area)
+    require(Maybe.is_none(&2, Qt.QWidget, again), "Taking an empty scroll area's widget produced a handle")
     gone_current: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QWidget.objectName(current))
     expect_error(String, gone_current, 116)
 
@@ -119,7 +121,11 @@ def replacement_model(combo: Qt.QComboBox, +model: Qt.QStringListModel) -> Qt.Ac
 
 def retarget_combo(+completer: Qt.QCompleter, +combo: Qt.QComboBox) -> Qt.Action(Qt.QStringListModel):
   do Qt.Action<Qt.QStringListModel>:
+    initial: Maybe<&2, Qt.QLineEdit> <- Qt.QComboBox.lineEdit(combo)
+    require(Maybe.is_none(&2, Qt.QLineEdit, initial), "Non-editable combo reported a line editor")
     Qt.QComboBox.setEditable(combo, True{})
+    editor: Maybe<&2, Qt.QLineEdit> <- Qt.QComboBox.lineEdit(combo)
+    require(Maybe.is_some(&2, Qt.QLineEdit, editor), "Editable combo did not expose its line editor")
     old: Qt.QStringListModel <- Qt.QStringListModel.with(Qt.QStringListModel, Qt.QStringListModel.new(), model => first_model(combo, completer, model))
     +current: Qt.QStringListModel <- Qt.QStringListModel.with(Qt.QStringListModel, Qt.QStringListModel.new(), model => replacement_model(combo, model))
     gone: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QStringListModel.objectName(old))
@@ -239,8 +245,23 @@ def document_case(+edit: Qt.QTextEdit) -> Qt.Action(Unit):
     require(String.eq(default_text, "Default document is usable"), "Null document reset lost its replacement")
     pins(0)
 
+def wizard_page_case(+wizard: Qt.QWizard) -> Qt.Action(Unit):
+  do Qt.Action<Unit>:
+    missing: Result<&1, &1, U32 & String, Qt.Int32> <- Qt.Action.attempt(Qt.Int32, Qt.QWizard.addPage(wizard, Qt.QWizardPage{0}))
+    expect_error(Qt.Int32, missing, 22)
+    +expired: Qt.QWizardPage <- Qt.QWizardPage.new()
+    Qt.QWizardPage.destroy(expired)
+    stale: Result<&1, &1, U32 & String, Qt.Int32> <- Qt.Action.attempt(Qt.Int32, Qt.QWizard.addPage(wizard, expired))
+    expect_error(Qt.Int32, stale, 116)
+    page: Qt.QWizardPage <- Qt.QWizardPage.new()
+    +id: Qt.Int32 <- Qt.QWizard.addPage(wizard, page)
+    require(U32.is_eq(Qt.Int32.word(id), 0), "Rejected input consumed a wizard page ID")
+    found: Maybe<&2, Qt.QWizardPage> <- Qt.QWizard.page(wizard, id)
+    require(Maybe.is_some(&2, Qt.QWizardPage, found), "Valid wizard page was not registered")
+
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
+    Qt.QWizard.with(Unit, Qt.QWizard.new(), wizard => wizard_page_case(wizard))
     Qt.QLineEdit.with(Unit, Qt.QLineEdit.new(), edit => validator_case(edit))
     Qt.QPushButton.with(Unit, Qt.QPushButton.new(), button => menu_case(button))
     Qt.QScrollArea.with(Unit, Qt.QScrollArea.new(), area => scroll_case(area))

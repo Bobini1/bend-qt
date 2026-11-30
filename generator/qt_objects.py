@@ -64,7 +64,8 @@ def emit(g):
             g.cases.append(f'case {operation}: {{\n    ' + abi_cohorts.operation(g, operation, body) + '\n}')
             create = effect_transport.call(g, public, [('declaration', WIRE), *inputs], WORD, operation)
             parameters = ', '.join(('+' if t['raw'] == 'U32 & U32' else '') + name + ': ' + t['bend'] for name, t in inputs)
-            g.bend += [f'def {public}(~schema: ObjectType' + (', ' + parameters if parameters else '') + ') -> Action(ObjectType.Instance(schema)):',
+            g.bend += ['# Ownership: new instance registered for scoped cleanup. A native parent owns a parented instance.',
+                       f'def {public}(~schema: ObjectType' + (', ' + parameters if parameters else '') + ') -> Action(ObjectType.Instance(schema)):',
                        '  do Action<ObjectType.Instance(schema)>:',
                        '    declaration: Wire <- ObjectType.schema(schema)',
                        f'    word: U32 <- {create}',
@@ -117,6 +118,7 @@ def emit(g):
     g.bend += [(HERE / 'templates/qml_registrations.bend').read_text()]
     if g.callback_qml:
         params = [('schema', WIRE), ('uri', TEXT), ('major', WORD), ('minor', WORD), ('name', TEXT)]
+        registration = dict(OBJECT, owned=True)
         for public, tail, function in [
             ('singleton_raw', [('instance', OBJECT), ('mode', WORD), ('revision', WIRE)], 'register_singleton'),
             ('factory_raw', [('revision', WIRE), ('handler', handler)], 'register_factory'),
@@ -126,7 +128,7 @@ def emit(g):
             g.qt_object_operations[function] = operation
             g.cases.append(f'case {operation}: {{\n    return RuntimeQtObjects::{function}(r);\n}}')
             if public != 'factory_raw':
-                g.emit_effect('Qml.' + public, params + tail, OBJECT, operation)
+                g.emit_effect('Qml.' + public, params + tail, registration, operation)
             else:
                 raw = effect_transport.reserve(g, 'Qml.' + public, params + tail, OBJECT, operation)
                 g.bend += [
@@ -134,10 +136,13 @@ def emit(g):
                     '  do Action<Qml.Registration(object)>:', '    schema: Wire <- ObjectType.qmlSchema(object)',
                     f'    word: U32 <- {raw["name"]}(S, {operation}, 0, schema, uri, major, minor, name, WireScalar{{revisionMajor, revisionMinor}}, pair => run(Unit, Internal.Method.invoke(~Qml.factoryMethod(object), ~S, ~f, pair)), state)',
                     '    return QmlRegistration{word}', '',
+                    '# Ownership: scoped registration controller. Engines retain registrations they use.',
                     'def Qml.registerSingletonFactoryVersionRevision(~object: ObjectType, ~S: Data, ~f: S -> Method.Handler(~Qml.factoryMethod(object)), uri: String, major: U32, minor: U32, name: String, revisionMajor: U32, revisionMinor: U32, state: S) -> Action(Qml.Registration(object)):',
                     '  Internal.Qml.registerSingletonFactoryRevision(~object, ~S, ~f, uri, major, minor, name, Internal.Revision.major(revisionMajor), revisionMinor, state)', '',
+                    '# Ownership: scoped registration controller. Engines retain registrations they use.',
                     'def Qml.registerSingletonFactoryRevision(~object: ObjectType, ~S: Data, ~f: S -> Method.Handler(~Qml.factoryMethod(object)), uri: String, major: U32, minor: U32, name: String, revision: U32, state: S) -> Action(Qml.Registration(object)):',
                     '  Internal.Qml.registerSingletonFactoryRevision(~object, ~S, ~f, uri, major, minor, name, 65535, revision, state)', '',
+                    '# Ownership: scoped registration controller. Engines retain registrations they use.',
                     'def Qml.registerSingletonFactory(~object: ObjectType, ~S: Data, ~f: S -> Method.Handler(~Qml.factoryMethod(object)), uri: String, major: U32, minor: U32, name: String, state: S) -> Action(Qml.Registration(object)):',
                     '  Internal.Qml.registerSingletonFactoryRevision(~object, ~S, ~f, uri, major, minor, name, 65535, 0, state)', '']
         for public, arguments, function in [
@@ -148,7 +153,7 @@ def emit(g):
             operation = g.next_id; g.next_id += 1
             g.qt_object_operations[function] = operation
             g.cases.append(f'case {operation}: {{\n    return RuntimeQtObjects::{function}(r);\n}}')
-            g.emit_effect('Qml.' + public, arguments, OBJECT, operation)
+            g.emit_effect('Qml.' + public, arguments, registration, operation)
         operation = g.next_id; g.next_id += 1
         g.qt_object_operations['related_object'] = operation
         g.cases.append(f'case {operation}: {{\n    return RuntimeQtObjects::related_object(r);\n}}')
@@ -156,7 +161,7 @@ def emit(g):
         operation = g.next_id; g.next_id += 1
         g.qt_object_operations['register_type_revision'] = operation
         g.cases.append(f'case {operation}: {{\n    return RuntimeQtObjects::register_type_revision(r);\n}}')
-        g.emit_effect('Qml.type_revision_raw', params + [('revision', WIRE)], OBJECT, operation)
+        g.emit_effect('Qml.type_revision_raw', params + [('revision', WIRE)], registration, operation)
         g.bend += [(HERE / 'templates/qt_object_qml.bend').read_text()]
         operation = g.next_id; g.next_id += 1
         g.qt_object_operations['install_qml'] = operation

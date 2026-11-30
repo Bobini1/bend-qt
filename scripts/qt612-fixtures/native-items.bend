@@ -71,6 +71,8 @@ def list_case(+list: Qt.QListWidget) -> Qt.Action(Unit):
 
 def insert_graphic(+scene: Qt.QGraphicsScene, +item: Qt.QGraphicsRectItem) -> Qt.Action(Qt.QGraphicsRectItem):
   do Qt.Action<Qt.QGraphicsRectItem>:
+    parent: Maybe<&2, Qt.QGraphicsItem> <- Qt.QGraphicsRectItem.parentItem(item)
+    require(Maybe.is_none(&2, Qt.QGraphicsItem, parent), "A top-level graphics item reported a parent")
     Qt.QGraphicsScene.addItem(scene, Qt.QGraphicsRectItem.as_QGraphicsItem(item))
     strict: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QGraphicsRectItem.destroy(item))
     error(Unit, strict, 1)

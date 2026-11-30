@@ -32,7 +32,12 @@ def emit(g):
         g.next_id += 1
         operations[name] = operation
         g.cases.append(f'case {operation}: {{\n    return NativeMutexLockers::{call};\n}}')
-        g.emit_effect(name, args, result, operation, has_self=self_arg)
+        doc = None
+        if not self_arg:
+            doc = '# Ownership: the current scope owns the locker, which retains its source mutex.'
+        elif name.endswith('.mutex'):
+            doc = '# Ownership: borrowed source mutex. Its lifetime is retained by the locker.'
+        g.emit_effect(name, args, result, operation, has_self=self_arg, doc=doc)
     for name in ('QMutexLocker', 'QRecursiveMutexLocker'):
         g.emit_scope(name, 'release')
         scope_actions.escapes(g, name)

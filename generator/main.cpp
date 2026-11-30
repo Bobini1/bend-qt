@@ -105,9 +105,9 @@ static QJsonObject functionJson(const AbstractMetaFunctionCPtr &f,
                 {"parent_action", int(arg.owner().action)}, {"parent_index", arg.owner().index},
                 {"reference_count", !arg.referenceCounts().isEmpty()},
                 {"references", references},
+                {"no_null_pointer", arg.noNullPointers()},
                 {"conversion", !arg.conversionRules().isEmpty()},
                 {"modified_type", arg.modifiedType()}};
-            if (arg.noNullPointers()) policy.insert("no_null_pointer", true);
             if (!arg.pyiType().isEmpty()) policy.insert("pyi_type", arg.pyiType());
             policies.append(policy);
         }

@@ -79,7 +79,7 @@ def stale(+record: Qt.QTimer) -> Qt.Action(Unit):
 
 def dispatch(+record: Qt.QTimer, +filter: Qt.QAbstractNativeEventFilter) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.@VIRTUAL@.handle(~Qt.QTimer, ~handler, filter, record)
+    Qt.QAbstractNativeEventFilter.Virtual.nativeEventFilter.handle(~Qt.QTimer, ~handler, filter, record)
     accepted: Bool <- Qt.Fixture.dispatch(filter, True{})
     require(accepted, "Qt dispatcher lost the handler result")
     stale(record)
@@ -130,7 +130,7 @@ def main():
     g.callback_functions = []
     g.callback_qml = False
     virtual = next(m for m in g.callback_methods.values() if m['function']['name'] == 'nativeEventFilter')
-    program = PROGRAM.replace('@VIRTUAL@', virtual['public']).replace('@ARGS@', virtual['payload']['bend']).replace('@REPLY@', virtual['result']['bend'])
+    program = PROGRAM.replace('@REPLY@', virtual['result']['bend'])
     (work / 'main.bend').write_text(program)
     event_filter = dict(kind='object', name='QAbstractNativeEventFilter', cpp='QAbstractNativeEventFilter *', bend='QAbstractNativeEventFilter', raw='U32', pointer=True, owned=True)
     operation = g.next_id; g.next_id += 1

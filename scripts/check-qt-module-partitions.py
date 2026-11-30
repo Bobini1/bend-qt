@@ -60,6 +60,10 @@ def fixture(api, families):
 
 
 def main():
+    primary = 'import Base\n# primary A\ndef A() -> U32:\n  1\n# discarded B\ndef B() -> U32:\n  2\n'
+    secondary = 'import Base\n# discarded A\ndef A() -> U32:\n  3\n# secondary B\ndef B() -> U32:\n  4\n'
+    assert merge_bend([primary, secondary], {'B': 1}) == (
+        'import Base\n# primary A\ndef A() -> U32:\n  1\n# secondary B\ndef B() -> U32:\n  4\n')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--work', type=Path, default=ROOT / 'build/module-partitions-check')
     parser.add_argument('--qt-root', type=Path, default=Path.home() / '.cache/bend-qt-generator/Qt/6.12.0/gcc_64')

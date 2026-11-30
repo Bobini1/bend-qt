@@ -11,16 +11,41 @@ import importlib.util
 import json
 import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'generator'))
 import pyside_boundary
+from overload_names import NameLock
 from upstream import PIN
 
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def check_required_inputs(source_root):
+    coverage = json.loads((ROOT / 'packages/qt612/coverage.json').read_text())
+    generated = {row['bend_name']: row for row in coverage['generated']}
+    lock = NameLock.load(ROOT / 'generator/qt612/names.lock.json')
+    checked = []
+    for module in coverage['qt_modules']:
+        for path in (source_root / module).glob('typesystem_*.xml'):
+            xml = path.read_bytes()
+            if b'<no-null-pointer' not in xml:
+                continue
+            for owner in ET.fromstring(xml):
+                for method in owner.findall('modify-function'):
+                    for arg in method.findall('modify-argument[no-null-pointer]'):
+                        name = lock.pinned(owner.attrib['name'], method.attrib['signature'])
+                        index = int(arg.attrib['index']) - 1
+                        assert name in generated, f"Missing binding for {owner.attrib['name']}::{method.attrib['signature']}"
+                        converted = generated[name]['argument_conversions'][index]
+                        assert converted.get('nullability') == 'required', f'{name} argument {index + 1} must reject null'
+                        checked.append([name, index + 1])
+    assert checked, 'No pinned non-null input annotations were tested'
+    return sorted(checked)
 
 
 def main():
@@ -33,6 +58,7 @@ def main():
     args = parser.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)
     source_root = args.source / 'sources/pyside6/PySide6'
+    required_inputs = check_required_inputs(source_root)
     definitions = pyside_boundary.definitions(source_root.glob('Qt*/typesystem_*.xml'), source_root)
     registered = set(definitions['registered_types'])
     assert {'QQuickWindow', 'QQuickGraphicsDevice', 'QQuickRenderTarget', 'QRhi',
@@ -86,8 +112,10 @@ def main():
     cpp = (args.work / 'wrappers.cpp').read_text()
     assert not pyside_boundary.native_type(bend), 'External Vulkan type escaped into Bend output'
     assert not pyside_boundary.native_type(cpp), 'External Vulkan type escaped into native output'
+    emitted_methods = {m['owner'] + '.' + m['name'] for m in operations['operations']}
     for name in injected:
         assert name not in operations['ids']
+        assert name not in emitted_methods, name
         assert not re.search(r'\b'+re.escape(name)+r'(?:\b|_)', bend), name
     assert 'QQuickWindow.setGraphicsApi' in bend
     assert 'QSGRendererInterface.GraphicsApi.Vulkan' in bend
@@ -100,6 +128,7 @@ def main():
                    for row in manifest.get('type_adaptations', []))
     receipt = dict(
         complete=True, upstream_commit=PIN, upstream_definition_count=len(registered),
+        required_inputs=required_inputs,
         removed_import_evidence=[r for r in definitions['removed_functions']
                                  if (r['owner'], r['signature']) in expected],
         stale_cache_negative_cases=injected,

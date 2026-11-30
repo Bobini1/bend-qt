@@ -62,7 +62,7 @@ def main():
     executable = output / 'native-check'
     command = [*flags, '-O0', '-Wno-deprecated-declarations', *definitions,
                '-DBQT_GENERATED_WRAPPERS=' + json.dumps(str(source.resolve())),
-               str(ROOT / 'examples/qt612/gl-gui-profile-native.cpp'),
+               str(ROOT / 'scripts/qt612-fixtures/gl-gui-profile-native.cpp'),
                '-L' + str(args.qt_root / 'lib'), *['-lQt6' + module[2:] for module in reversed(modules)],
                '-o', str(executable)]
     compiled = subprocess.run(command, text=True, capture_output=True)

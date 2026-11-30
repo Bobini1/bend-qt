@@ -88,7 +88,7 @@ a declared RESET returns ENOTSUP; a missing reset handler returns ENOSYS.
 the default is true. This controls whether state-saving tools should save the
 property independently. Its getter, setter, backing storage and change signal
 continue to work. It does not change the behavior of `Property.writeStorage`. The
-[property example](../examples/qt612/properties.bend) covers notifications,
+[property example](../scripts/qt612-fixtures/properties.bend) covers notifications,
 constants, resetting, metadata inspection and QML.
 
 The property API also exposes `withDesignable`, `withScriptable`, `withUser`,
@@ -144,7 +144,7 @@ QMetaEnum exposes these definitions, and a registered class exposes values in
 QML as `Card.Status.Ready` and `Card.Ready`. QML's native JavaScript numeric
 precision still applies to 64-bit enum values. Qt 6.12's QML enum constant
 lookup also truncates values to 32 bits, even though native and Bend metadata
-preserve all 64 bits. The [native enum control](../examples/qt612/runtime-enums-native.cpp)
+preserve all 64 bits. The [native enum control](../scripts/qt612-fixtures/runtime-enums-native.cpp)
 checks that behavior against an ordinary moc-generated class.
 
 `QVariant.fromValue(~argumentDescriptor, value)` boxes any supported native
@@ -224,7 +224,7 @@ revision visible to a registration. Singleton instance, default and factory
 registrations have matching revision functions. Qt 6.12 records singleton
 revisions but does not apply member revision filtering to JavaScript singleton
 property lookup. The native control in
-[singleton-revision-native.cpp](../examples/qt612/singleton-revision-native.cpp)
+[singleton-revision-native.cpp](../scripts/qt612-fixtures/singleton-revision-native.cpp)
 checks this Qt behavior.
 
 `Qml.registerUncreatable(~schema, uri, major, minor, name, reason)` registers a
@@ -254,13 +254,13 @@ QQmlPropertyMap works as an ordinary, creatable or attached class; Qt/PySide
 cannot expose its open metadata as QML extension metadata, so that combination
 returns ENOTSUP. Singletons can have extensions, but Qt's singleton registration
 ABI has no attached-type factory. These upstream boundaries have reproducible
-controls in [property-map-extension-pyside.py](../examples/qt612/property-map-extension-pyside.py)
+controls in [property-map-extension-pyside.py](../scripts/qt612-fixtures/property-map-extension-pyside.py)
 and the singleton fixture.
 
-See the [creatable QML example](../examples/qt612/qml-creatable.bend) for the
+See the [creatable QML example](../scripts/qt612-fixtures/qml-creatable.bend) for the
 declaration, initializer, factories and QML side together.
 
-The [QML types example](../examples/qt612/qml-types.bend) uses named typed
+The [QML types example](../scripts/qt612-fixtures/qml-types.bend) uses named typed
 members. Numeric `BendBridge.invoke` dispatch is an internal compatibility
 mechanism under `Internal.Qml`, and is unnecessary for authoring these objects.
 Runtime metadata and pointer metatypes use the Qt 6 moc/public-header ABI.

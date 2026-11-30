@@ -38,12 +38,12 @@ def emit(g):
     import signals
     features = g.native_function_callbacks
     operations = {}
-    def operation(public, params, result, function, has_self=False):
+    def operation(public, params, result, function, has_self=False, doc=None):
         value = g.next_id
         g.next_id += 1
         operations[function] = value
         g.cases.append(f'case {value}: {{\n    return NativeFunctionCallbacks::{function}(r);\n}}')
-        g.emit_effect(public, params, result, value, has_self=has_self)
+        g.emit_effect(public, params, result, value, has_self=has_self, doc=doc)
     if 'easing' in features:
         item = features['easing']
         name = 'QEasingCurve.EasingFunction'
@@ -51,7 +51,8 @@ def emit(g):
         handle = dict(kind='object', bend=name, raw='U32')
         curve = dict(kind='object', bend='QEasingCurve', raw='U32')
         function = signals.invoke(g, 'Internal.EasingFunction', ['F64'], item['payload'], item['real'])
-        operation(name + '.new', [('state', effect_transport.handler(function, 'Internal.EasingFunction.invoke'))], handle, 'easing_new')
+        operation(name + '.new', [('state', effect_transport.handler(function, 'Internal.EasingFunction.invoke'))], handle, 'easing_new',
+                  doc='# Ownership: the current scope releases the function handle. Curves can keep using the installed function.')
         operation(name + '.release', [('self', handle)], UNIT, 'easing_release', True)
         operation(name + '.call', [('self', handle), ('progress', item['real'])], item['real'], 'easing_call', True)
         operation(name + '.isSame', [('self', handle), ('other', handle)], BOOL, 'easing_same', True)
@@ -59,11 +60,13 @@ def emit(g):
         operation('Internal.QEasingCurve.customType', [('self', curve)], WORD, 'easing_get', True)
         g.emit_scope(name, 'release')
         g.bend += [
+            '# Ownership: Decoding preserves the lifetime and cleanup owner of the function handle.',
             f'def {name}.fromResult(result: Result<&1, &1, U32 & String, U32>) -> Result<&1, &1, U32 & String, Maybe<&2, {name}>>:',
             '  match result:',
             '    case Fail{error}: Fail{error}',
             '    case Done{0}: Done{None{}}',
             f'    case Done{{value}}: Done{{Some{{{name}{{value}}}}}}', '',
+            '# Ownership: Some contains a new function handle released by the current scope.',
             f'def QEasingCurve.customType(self: QEasingCurve) -> Action(Maybe<&2, {name}>):',
             f'  do Action.Raw<Result<&1, &1, U32 & String, Maybe<&2, {name}>>>:',
             '    result: Result<&1, &1, U32 & String, U32> <- Internal.QEasingCurve.customType(self)',
@@ -77,7 +80,8 @@ def emit(g):
         handle = dict(kind='object', bend=name, raw='U32')
         function = signals.invoke(g, 'Internal.AccessibleFactory', ['String', 'QObject'],
                                   item['payload'], item['result'])
-        operation('QAccessible.installFactory', [('state', effect_transport.handler(function, 'Internal.AccessibleFactory.invoke'))], handle, 'accessible_install')
+        operation('QAccessible.installFactory', [('state', effect_transport.handler(function, 'Internal.AccessibleFactory.invoke'))],
+                  handle, 'accessible_install', doc='# Ownership: the current scope owns the registration and removes the factory on cleanup.')
         operation('QAccessible.removeFactory', [('self', handle)], UNIT, 'accessible_remove', True)
         operation(name + '.release', [('self', handle)], UNIT, 'accessible_remove', True)
         g.emit_scope(name, 'release')

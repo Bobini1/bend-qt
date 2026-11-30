@@ -95,7 +95,8 @@ def emit(g):
                       else 'r->result.word = !value->pointer;']
         lines += ['return true;']
         g.cases.append(f'case {operation}: {{\n' + '\n'.join('    ' + line for line in lines) + '\n}')
-        g.emit_effect('NativeRenderResource.' + method, [('self', handle())], result, operation, has_self=True)
+        doc = '# Ownership: borrowed native address. Use it only during the originating render callback.' if method == 'unsafeAddress' else None
+        g.emit_effect('NativeRenderResource.' + method, [('self', handle())], result, operation, has_self=True, doc=doc)
 
 
 def cpp(g):

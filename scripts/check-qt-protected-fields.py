@@ -52,7 +52,7 @@ def main():
         ids={name: i + 1 for i, name in enumerate(classes)}, inherited=inherited)
     source = protected_fields.declarations(generator, include_views=False)
     (args.work / 'protected-fields-helpers.h').write_text(source)
-    native = ROOT / 'examples/qt612/protected-fields-native.cpp'
+    native = ROOT / 'scripts/qt612-fixtures/protected-fields-native.cpp'
     executable = args.work / 'native'
     flags = ['g++' if args.sanitize else 'clang++-19', '-std=c++17', f'-I{args.qt_root}/include',
              f'-I{args.work.resolve()}', *[f'-I{args.qt_root}/include/{module}'
@@ -72,7 +72,7 @@ def main():
     # descendant's current getter. ASan catches the old parent-first UAF.
     views = ROOT / 'generator/templates/protected_field_views.cpp'
     (args.work / 'protected-field-views.h').write_text(views.read_text())
-    aliases = ROOT / 'examples/qt612/native-aliases-native.cpp'
+    aliases = ROOT / 'scripts/qt612-fixtures/native-aliases-native.cpp'
     alias_executable = args.work / 'aliases-native'
     alias_compile = subprocess.run([*flags, str(aliases), f'-L{args.qt_root}/lib', f'-Wl,-rpath,{args.qt_root}/lib',
         '-lQt6Core', '-o', str(alias_executable)], text=True, capture_output=True)

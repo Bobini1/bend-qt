@@ -623,12 +623,18 @@ class Generator:
                                              'default_constructor': False})
                         continue
                     args, plan, outputs = self.parameters(f)
-                    retention = retention_plan(self, name, f, args, plan)
                     for policy in f['policies']:
+                        if policy.get('no_null_pointer') and policy['index'] > 0:
+                            p = plan[policy['index'] - 1]
+                            t = p['type']
+                            if p['input'] is None or t['kind'] != 'object' or not t.get('pointer'):
+                                raise ValueError('Required PySide pointer needs a checked handle conversion')
+                            p['type'] = args[p['input']] = dict(t, required_pointer=True, no_null_pointer=True)
                         if transfers_argument(f, policy):
                             p = plan[policy['index'] - 1]
                             if not p['type'].get('native_copy_adoption') and (p['type']['kind'] != 'object' or p['input'] is None):
                                 raise ValueError('Ownership transfer requires a tracked QObject argument')
+                    retention = retention_plan(self, name, f, args, plan)
                     if f["constructor"]:
                         ret = {"kind": "object" if self.classes[name]["object"] else "value",
                                "bend": ident(name), "raw": "U32", "name": name}
@@ -724,6 +730,9 @@ class Generator:
                     + ("true" if t.get("pointer", False) and not (t.get('required_pointer') or t.get('nonnull_handle')) else "false")
                     + ', ' + str(writable).lower() + ");")
             expression = f"a{index}" if t.get("pointer", False) else f"{t['name']}(*a{index})" if by_value else f"*a{index}"
+            if t.get('no_null_pointer'):
+                return ['if (r->error) return true;',
+                        f'if (!{value}.word) return fail(r, EINVAL, "Required Qt object argument is null");', decl], expression
             return [decl], expression
         if kind == 'byte_view':
             return [f"auto *a{index} = get<QByteArray>(r, {value}.word, {self.ids['QByteArray']});"], f'QByteArrayView(*a{index})'
@@ -1231,6 +1240,8 @@ class Generator:
             if f['signal']:
                 m['operation'] = None  # A declaration; the runtime finds the signal (see signals.py).
                 continue
+            # Inherited calls share native implementations. Each public output
+            # record has its own Bend name, but marshals the same native fields.
             key = (m['class'] if f['constructor'] else self.receiver_class(m),
                    native_operators.identity(f), json.dumps(m['args'], sort_keys=True),
                    json.dumps(m.get('output_record', m['return']), sort_keys=True))
@@ -1248,9 +1259,13 @@ class Generator:
                                               ident(m['class']), m['return']['bend'])
             if has_self:
                 params.insert(0, ("self", {"bend": ident(m["class"]), "raw": "U32"}))
+            doc = overload_names.signature_comment(m)
+            ownership = return_values.method_ownership_note(m)
+            if ownership:
+                doc += '\n# Ownership: ' + ownership
             self.emit_effect(m["bend_name"], params, m["return"], operation, has_self=has_self,
                              alias=previous['bend_name'] if previous else None,
-                             doc=overload_names.signature_comment(m))
+                             doc=doc)
         url_handlers.emit(self)
         custom_signals.emit(self)
         # After the Signal template they use (see signals.descriptor).
@@ -1313,9 +1328,12 @@ class Generator:
             out += [f"type {name} is Data:", f"  {name}{{{field}: U32}}", "",
                     f"def {name}.word(value: {name}) -> U32:", "  match value:",
                     f"    case {name}{{word}}:", "      word", "",
+                    *([return_values.DECODED_HANDLE] if field == 'handle' else []),
                     f"def {name}.wrap(result: {result_type('U32')}) -> {result_type(name)}:",
                     "  match result:", "    case Fail{error}:", "      Fail{error}",
                     "    case Done{value}:", f"      Done{{{name}{{value}}}}", ""]
+        if 'F64' in self.types:
+            out += [(HERE / 'templates/int32-to-f64.bend').read_text(), ""]
         out += ["def Int32.neg(magnitude: U32) -> Int32:", "  Int32{(0 - magnitude : U32)}", "",
                 "def bool_word(value: Bool) -> U32:", "  match value:", "    case False{}:", "      0",
                 "    case True{}:", "      1", "",
@@ -1332,7 +1350,8 @@ class Generator:
                     namespace = name.split('::', 1)[0] + '::'
                     if base.startswith(namespace):
                         cast_base = base[len(namespace):]
-                out += [f"def {ident(name)}.as_{c_ident(cast_base)}(self: {ident(name)}) -> {ident(base)}:",
+                out += ['# Ownership: ' + return_values.ALIAS,
+                        f"def {ident(name)}.as_{c_ident(cast_base)}(self: {ident(name)}) -> {ident(base)}:",
                         f"  {ident(base)}{{{ident(name)}.word(self)}}", ""]
         for name, enum in sorted(self.enums.items()):
             if ident(name) not in self.types: continue

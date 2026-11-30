@@ -120,6 +120,22 @@ def synthetic():
            ['arg0_2', 'arg0', 'arg2', 'a_b', 'a_b_3', 'a_b_2', 'state_', 'result_', 'QSize_',
             'qoutputrange_', 'element_'], safe)
     cases = []
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / 'names.lock.json'
+        path.write_text(json.dumps({
+            'schema': 2,
+            'names': {'QFoo': {'setValue(int)': ['set_value', '(Int32) -> Unit', 'setValue'],
+                               'size()': ['size', '() -> Int32']}},
+            'removed': {'QFoo': {'oldValue()': {'name': 'old_value', 'allocator_name': 'oldValue',
+                                               'shape': '() -> Int32', 'acknowledged': True}}},
+        }))
+        restored = names.NameLock.load(path)
+        restored.write()
+        restored = names.NameLock.load(path)
+        expect(restored.pinned('QFoo', 'setValue(int)') == 'QFoo.setValue', restored.names)
+        expect(restored.pinned('QFoo', 'size()') == 'QFoo.size', restored.names)
+        expect(restored.reserved('QFoo') == {'QFoo.oldValue'}, restored.removed)
+        cases.append('pre-release lock restores original live and retired names')
     # Bare name, suffixed overloads, zero-argument entry and default variant.
     size = fn('QFoo', 'size', [])
     resize = fn('QFoo', 'resize', [('int', 'int', 0, 'Int32', ''), ('int', 'int', 0, 'Int32', '0')])
@@ -371,10 +387,29 @@ def package():
     coverage = json.loads((ROOT / 'packages/qt612/coverage.json').read_text())
     lock = names.NameLock.load(ROOT / 'generator/qt612/names.lock.json')
     generated = coverage['generated']
-    public = [m['bend_name'] for m in generated]
-    expect(len(public) == len(set(public)), 'Duplicate generated names')
+    public = {m['bend_name'] for m in generated}
+    expect(len(public) == len(generated), 'Duplicate generated names')
     # Every top-level definition, including callback families and adapters.
-    defined = re.findall(r'^def ([A-Za-z0-9_.]+)', (ROOT / 'packages/qt612/qt.bend').read_text(), re.M)
+    source = (ROOT / 'packages/qt612/qt.bend').read_text()
+    defined = set(re.findall(r'^def ([A-Za-z0-9_.]+)', source, re.M))
+    for method, fields in {
+            'QColor.getRgb': ['red', 'green', 'blue', 'alpha'],
+            'QColor.getHsv': ['hue', 'saturation', 'value', 'alpha'],
+            'QColor.getHsl': ['hue', 'saturation', 'lightness', 'alpha'],
+            'QStylePainter.drawText__QRect_Int32_String': ['br'],
+            'QTransform.inverted': ['returnValue', 'invertible'],
+    }.items():
+        record = method + '.Result'
+        expect(any(row['bend_name'] == method and row['return'] == record for row in generated),
+               'Incorrect nominal result type for ' + method)
+        expect(all(record + '.' + field in defined for field in fields), 'Missing named output field of ' + record)
+    clone = re.search(r'^def QEvent\.Virtual\.clone\.handle\((.*)$', source, re.M)
+    expect(clone and '~f: S -> Action(QChildEvent)' in clone[1], 'Unexpected event clone handler result')
+    expect({'QObject.setObjectName', 'QPushButton.resize__Int32_Int32', 'QPushButton.resize__QSize',
+            'QPainter.drawLine__QLine', 'QPainter.drawLine__QLineF', 'QUrl.port__Int32'} <= public,
+           'Missing original method or overload names')
+    expect(defined.isdisjoint({'QObject.set_object_name', 'QPainter.draw_linef', 'QUrl.port_or',
+                               'QPushButton.resize__q_size'}), 'Unexpected pre-release aliases')
     internal_painters = [name for name in defined
                          if name.endswith('.sharedPainter') or '.Virtual.sharedPainter' in name]
     expect(not internal_painters, f'Qt-internal sharedPainter API remains: {internal_painters[:5]}')
@@ -393,7 +428,7 @@ def package():
     flag_types = sorted(set(re.findall(r'\bFlags_[A-Za-z0-9_]+', (ROOT / 'packages/qt612/qt.bend').read_text())))
     expect(not flag_types, f'QFlags types must use their enum type: {flag_types[:5]}')
     locked = {name for rows in lock.names.values() for name, _ in rows.values()}
-    expect(set(public) <= locked, f'Unlocked names: {sorted(set(public) - locked)[:5]}')
+    expect(public <= locked, f'Unlocked names: {sorted(public - locked)[:5]}')
     callbacks = coverage['callbacks']
     families = ([m['bend_name'] for m in callbacks['virtual_methods']] +
                 [m['bend_name'] for m in callbacks['function_callbacks']] +
@@ -405,7 +440,7 @@ def package():
     families = [n for n in families if re.search(r'\.(Virtual|Handler)\.|WithHandler', n)]  # not MessageHandler.message
     expect(families and set(families) <= locked, f'Unlocked callback names: {sorted(set(families) - locked)[:5]}')
     merged = coverage['merged_overloads']
-    expect(all(m['bend_name'] in set(public) for m in merged), 'A merged overload names a missing binding')
+    expect(all(m['bend_name'] in public for m in merged), 'A merged overload names a missing binding')
     unacknowledged = lock.unacknowledged()
     expect(not unacknowledged, 'Removed public names need --acknowledge-removed-names before publication: '
            + ', '.join(name for _, name in unacknowledged[:20]))

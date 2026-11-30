@@ -137,9 +137,9 @@ def load_source(engine: Qt.QQmlApplicationEngine, source: String, path: String) 
   Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8(source), data =>
     Qt.QUrl.with(Unit, Qt.QUrl.new__String(path), url => Qt.QQmlApplicationEngine.loadData__QByteArray_QUrl(engine, data, url)))
 
-def describe_object(value: Maybe<&2, Qt.QObject>) -> Qt.Action(String):
-  match value:
-    case None{}: Qt.Action.pure(String, "0|null")
+def describe_object(object: Maybe<&2, Qt.QObject>) -> Qt.Action(String):
+  match object:
+    case None{}: Qt.Action.pure(String, "absent")
     case Some{+object}:
       do Qt.Action<String>:
         name: String <- Qt.QObject.objectName(object)
@@ -179,7 +179,7 @@ def qml_events(+engine: Qt.QQmlApplicationEngine, +probe: Qt.QObject, connection
     name: String <- Qt.QObject.objectName(root)
     require(String.eq(name, "Object signal🎵"), "Argument cleanup destroyed the borrowed object")
     load_source(engine, "import QtQml\nQtObject { notAProperty: true }", "file:///bend-bad-object-signal.qml")
-    recorded(probe, "0|null|file:///bend-bad-object-signal.qml", "Null object argument was not preserved")
+    recorded(probe, "absent|file:///bend-bad-object-signal.qml", "Failed QML creation did not deliver None")
     same_count(baseline, "Null mixed arguments leaked a value")
 
 def qml_probe(+engine: Qt.QQmlApplicationEngine, +probe: Qt.QObject) -> Qt.Action(Unit):
@@ -209,7 +209,30 @@ def stale_qml_probe(+engine: Qt.QQmlApplicationEngine, +probe: Qt.QObject) -> Qt
 def stale_qml_case(+engine: Qt.QQmlApplicationEngine) -> Qt.Action(Unit):
   Qt.QObject.with(Unit, Qt.QObject.new(), probe => stale_qml_probe(engine, probe))
 
-def demo() -> Qt.Action(Unit):
+def focus_name(widget: Maybe<&2, Qt.QWidget>) -> Qt.Action(String):
+  match widget:
+    case None{}: Qt.Action.pure(String, "none")
+    case Some{widget}: Qt.QWidget.objectName(widget)
+
+def focus_changed(probe: Qt.QObject, old: Maybe<&2, Qt.QWidget>, now: Maybe<&2, Qt.QWidget>) -> Qt.Action(Unit):
+  do Qt.Action<Unit>:
+    old_name: String <- focus_name(old)
+    now_name: String <- focus_name(now)
+    Qt.QObject.setObjectName(probe, old_name ++ "|" ++ now_name)
+
+def emit_focus(+app: Qt.QApplication, +probe: Qt.QObject, +widget: Qt.QWidget) -> Qt.Action(Unit):
+  do Qt.Action<Unit>:
+    Qt.QWidget.setObjectName(widget, "focused")
+    Qt.Signal.emit(~Qt.QApplication.focusChanged(), app, None{}, Some{widget})
+    recorded(probe, "none|focused", "Focus gain lost an optional signal argument")
+    Qt.Signal.emit(~Qt.QApplication.focusChanged(), app, Some{widget}, None{})
+    recorded(probe, "focused|none", "Focus loss lost an optional signal argument")
+
+def focus_case(+app: Qt.QApplication, +probe: Qt.QObject) -> Qt.Action(Unit):
+  Qt.Connection.with(Unit, Qt.Signal.connect(~Qt.QApplication.focusChanged(), ~Qt.QObject, ~focus_changed, app, probe),
+    connection => Qt.QWidget.with(Unit, Qt.QWidget.new(), widget => emit_focus(app, probe, widget)))
+
+def demo(app: Qt.QApplication) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QActionGroup.with(Unit, Qt.QActionGroup.new(None{}), group => action_group_case(group))
     empty()
@@ -217,7 +240,9 @@ def demo() -> Qt.Action(Unit):
     empty()
     Qt.QQmlApplicationEngine.with(Unit, Qt.QQmlApplicationEngine.new(), engine => stale_qml_case(engine))
     empty()
+    Qt.QObject.with(Unit, Qt.QObject.new(), probe => focus_case(app, probe))
+    empty()
     Qt.Action.lift(Unit, IO.print("QT612_OBJECT_SIGNALS_OK borrowed_identity=1 generation_reuse=1 burst=1 disconnect=1 scope_end=1 mixed_value=1 null=1 argument_cleanup=1 stale_object=1 objects=0 connections=0 retentions=0"))
 
 def main() -> IO(Unit):
-  IO.try(Unit, Qt.run(Unit, Qt.QApplication.with(Unit, Qt.QApplication.new(), application => demo())))
+  IO.try(Unit, Qt.run(Unit, Qt.QApplication.with(Unit, Qt.QApplication.new(), demo)))

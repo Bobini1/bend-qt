@@ -54,12 +54,15 @@ def merged_lock(parts, original):
     missing = set(original.names) - set(result.names)
     if missing:
         raise ValueError('Native module selection lost locked owners: ' + ', '.join(sorted(missing)))
-    # A restored entry must not remain retired in a different partition. A
-    # class whose members span groups (see member_assignments) retires the
-    # other group's members in each group's own lock.
-    for owner, rows in result.names.items():
-        for key in rows:
-            result.removed.get(owner, {}).pop(key, None)
+    # A partial class can appear to lose the methods exported by another
+    # partition. Keep these out of both the package lock and each coverage
+    # report. Otherwise a report can retain the previous build's return type.
+    for lock in [result, *(part.generator.name_lock for part in parts)]:
+        for owner, rows in list(lock.removed.items()):
+            for key in rows.keys() & result.names.get(owner, {}):
+                del rows[key]
+            if not rows:
+                del lock.removed[owner]
     current = {(owner, name) for owner, rows in result.names.items() for name, _ in rows.values()}
     result.tombstoned = [row for row in result.tombstoned if (row[0], row[1]) not in current]
     return result

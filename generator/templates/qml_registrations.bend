@@ -32,10 +32,12 @@ def Qml.Registration.release(~object: ObjectType, value: Qml.Registration(object
 def Qml.Registration.destroy(~object: ObjectType, value: Qml.Registration(object)) -> Action(Unit):
   QObject.destroy(Internal.Qml.registrationObject(~object, value))
 
+# Ownership: The parent scope takes over cleanup of this handle.
 def Qml.Registration.moveToParentScope(~object: ObjectType, value: Qml.Registration(object)) -> Action(Qml.Registration(object)):
   Internal.Qml.registrationResult(ObjectType.name(object),
     QObject.moveToParentScope(Internal.Qml.registrationObject(~object, value)))
 
+# Ownership: The caller takes over cleanup of this handle.
 def Qml.Registration.detachFromScope(~object: ObjectType, value: Qml.Registration(object)) -> Action(Qml.Registration(object)):
   Internal.Qml.registrationResult(ObjectType.name(object),
     QObject.detachFromScope(Internal.Qml.registrationObject(~object, value)))
@@ -59,9 +61,11 @@ def Qml.RegistrationHandle.release(value: Qml.RegistrationHandle) -> Action(Unit
 def Qml.RegistrationHandle.destroy(value: Qml.RegistrationHandle) -> Action(Unit):
   QObject.destroy(QObject{Qml.RegistrationHandle.word(value)})
 
+# Ownership: The parent scope takes over cleanup of this handle.
 def Qml.RegistrationHandle.moveToParentScope(value: Qml.RegistrationHandle) -> Action(Qml.RegistrationHandle):
   Internal.Qml.registrationHandleResult(QObject.moveToParentScope(QObject{Qml.RegistrationHandle.word(value)}))
 
+# Ownership: The caller takes over cleanup of this handle.
 def Qml.RegistrationHandle.detachFromScope(value: Qml.RegistrationHandle) -> Action(Qml.RegistrationHandle):
   Internal.Qml.registrationHandleResult(QObject.detachFromScope(QObject{Qml.RegistrationHandle.word(value)}))
 

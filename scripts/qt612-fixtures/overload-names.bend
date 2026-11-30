@@ -1,0 +1,55 @@
+import Base
+import ../../packages/qt612/qt.bend as Qt
+
+def require(ok: Bool, message: String) -> Qt.Action(Unit):
+  match ok:
+    case True{}: Qt.Action.pure(Unit, Unit{})
+    case False{}: Qt.Action.fail(Unit, 1, message)
+
+def check_overloads() -> Qt.Action(Unit):
+  do Qt.Action<Unit>:
+    app: Qt.QApplication <- Qt.QApplication.new()
+    +button: Qt.QPushButton <- Qt.QPushButton.new__String("Resize")
+    Qt.QPushButton.resize__Int32_Int32(button, Qt.Int32{80}, Qt.Int32{30})
+    width: Qt.Int32 <- Qt.QPushButton.width(button)
+    require(U32.is_eq(Qt.Int32.word(width), 80), "wrong width after resizing by dimensions")
+    size: Qt.QSize <- Qt.QSize.new__Int32_Int32(Qt.Int32{100}, Qt.Int32{50})
+    Qt.QPushButton.resize__QSize(button, size)
+    height: Qt.Int32 <- Qt.QPushButton.height(button)
+    require(U32.is_eq(Qt.Int32.word(height), 50), "wrong height after resizing by QSize")
+    url: Qt.QUrl <- Qt.QUrl.new__String("https://example.org/path")
+    port: Qt.Int32 <- Qt.QUrl.port__Int32(url, Qt.Int32{443})
+    require(U32.is_eq(Qt.Int32.word(port), 443), "wrong port fallback")
+    value: Qt.QJsonValue <- Qt.QJsonValue.new__Bool(True{})
+    fallback: Qt.Int32 <- Qt.QJsonValue.toInt__Int32(value, Qt.Int32{57})
+    require(U32.is_eq(Qt.Int32.word(fallback), 57), "wrong JSON fallback")
+    left: Qt.QPoint <- Qt.QPoint.new__Int32_Int32(Qt.Int32{1}, Qt.Int32{2})
+    right: Qt.QPoint <- Qt.QPoint.new__Int32_Int32(Qt.Int32{4}, Qt.Int32{8})
+    sum: Qt.QPoint <- Qt.QPoint.op_add__QPoint(left, right)
+    x: Qt.Int32 <- Qt.QPoint.x(sum)
+    require(U32.is_eq(Qt.Int32.word(x), 5), "wrong point addition")
+    +img: Qt.QImage <- Qt.QImage.new__Int32_Int32_QImage_Format(Qt.Int32{8}, Qt.Int32{8}, Qt.QImage.Format.Format_ARGB32())
+    white: Qt.QColor <- Qt.QColor.fromRgb__Int32_Int32_Int32(Qt.Int32{255}, Qt.Int32{255}, Qt.Int32{255})
+    Qt.QImage.fill__QColor(img, white)
+    device: Qt.QPaintDevice <- Qt.QImage.as_QPaintDevice(img)
+    +painter: Qt.QPainter <- Qt.QPainter.new__QPaintDevice(device)
+    +line: Qt.QLine <- Qt.QLine.new__Int32_Int32_Int32_Int32(Qt.Int32{1}, Qt.Int32{1}, Qt.Int32{4}, Qt.Int32{1})
+    Qt.QPainter.drawLine__QLine(painter, line)
+    second: Qt.QLine <- Qt.QLine.new__Int32_Int32_Int32_Int32(Qt.Int32{1}, Qt.Int32{4}, Qt.Int32{4}, Qt.Int32{4})
+    fractional: Qt.QLineF <- Qt.QLineF.new__QLine(second)
+    Qt.QPainter.drawLine__QLineF(painter, fractional)
+    ended: Bool <- Qt.QPainter.end(painter)
+    require(ended, "painter failed")
+    color: Qt.QColor <- Qt.QImage.pixelColor__Int32_Int32(img, Qt.Int32{2}, Qt.Int32{1})
+    red: Qt.Int32 <- Qt.QColor.red(color)
+    require(U32.is_eq(Qt.Int32.word(red), 0), "wrong line pixel")
+    second_color: Qt.QColor <- Qt.QImage.pixelColor__Int32_Int32(img, Qt.Int32{2}, Qt.Int32{4})
+    second_red: Qt.Int32 <- Qt.QColor.red(second_color)
+    require(U32.is_eq(Qt.Int32.word(second_red), 0), "wrong floating-point line pixel")
+    packed: Qt.QColor <- Qt.QColor.fromRgba(4278256131)
+    blue: Qt.Int32 <- Qt.QColor.blue(packed)
+    require(U32.is_eq(Qt.Int32.word(blue), 3), "wrong packed RGBA overload")
+    Qt.Action.lift(Unit, IO.print("QT612_OVERLOAD_NAMES_OK"))
+
+def main() -> IO(Unit):
+  IO.try(Unit, Qt.run(Unit, check_overloads()))

@@ -16,10 +16,12 @@ def color_result(value: Qt.QColor.getRgb.Result) -> Qt.Action(Unit):
     case Qt.QColor.getRgb.Result{red, green, blue, alpha}:
       require(U32.is_eq(Qt.Int32.word(red), 17) && U32.is_eq(Qt.Int32.word(green), 41) && U32.is_eq(Qt.Int32.word(blue), 93) && U32.is_eq(Qt.Int32.word(alpha), 127), "RGB output lost a color channel")
 
-def color(value: Qt.QColor) -> Qt.Action(Unit):
+def color(+value: Qt.QColor) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     channels: Qt.QColor.getRgb.Result <- Qt.QColor.getRgb(value)
     color_result(channels)
+    hsv: Qt.QColor.getHsv.Result <- Qt.QColor.getHsv(value)
+    require(U32.is_eq(Qt.Int32.word(Qt.QColor.getHsv.Result.v(hsv)), 93), "HSV value changed")
 
 def rect_result(value: Qt.QRect.getRect.Result) -> Qt.Action(Unit):
   match value:
@@ -153,9 +155,9 @@ def temporary_copy(+value: Qt.QTemporaryFile) -> Qt.Action(String):
     exists: Bool <- Qt.QFile.exists__String(path)
     size: Qt.Int64 <- Qt.QTemporaryFile.size(value)
     require(automatic && exists && U32.is_ne(Qt.Int64.lo(size), 0), "Native file copy is absent, empty or not automatically removed")
-    # The same public mutable-reference overload must return null for an
-    # already-native input. A null result creates no owned resource.
     Qt.QFile.with(Unit, Qt.QFile.new__String(path), native_file)
+    other: Maybe<&2, Qt.QTemporaryFile> <- Qt.QTemporaryFile.createNativeFile__String(path)
+    require(Maybe.is_none(&2, Qt.QTemporaryFile, other), "Already-native path unexpectedly needed a copy")
     return path
 
 def resource_file(+source: Qt.QFile) -> Qt.Action(Unit):
@@ -174,12 +176,12 @@ def resource_factory() -> Qt.Action(Unit):
     path: String <- Qt.QTemporaryFile.with(String, Qt.Action.requireSome(Qt.QTemporaryFile, Qt.QTemporaryFile.createNativeFile__String(resource)), value => temporary_copy(value))
     copied: Bool <- Qt.QFile.exists__String(path)
     require(Bool.not(copied), "String factory overload leaked its owned temporary file")
-    invalid: Result<&1, &1, U32 & String, Qt.QTemporaryFile> <- Qt.Action.attempt(Qt.QTemporaryFile, Qt.Action.requireSome(Qt.QTemporaryFile, Qt.QTemporaryFile.createNativeFile__QFile(Qt.QFile{0})))
-    expect_error(Qt.QTemporaryFile, invalid, 116)
+    invalid: Result<&1, &1, U32 & String, Maybe<&2, Qt.QTemporaryFile>> <- Qt.Action.attempt(Maybe<&2, Qt.QTemporaryFile>, Qt.QTemporaryFile.createNativeFile__QFile(Qt.QFile{0}))
+    expect_error(Maybe<&2, Qt.QTemporaryFile>, invalid, 116)
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QColor.with(Unit, Qt.QColor.new__Int32_Int32_Int32_Int32(Qt.Int32{17}, Qt.Int32{41}, Qt.Int32{93}, Qt.Int32{127}), color)
+    Qt.QColor.with(Unit, Qt.QColor.new__Int32_Int32_Int32_Int32(Qt.Int32{17}, Qt.Int32{41}, Qt.Int32{93}, Qt.Int32{127}), value => color(value))
     Qt.QRect.with(Unit, Qt.QRect.new__Int32_Int32_Int32_Int32(Qt.Int32.neg(3), Qt.Int32{9}, Qt.Int32{20}, Qt.Int32{30}), rect)
     Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8("42"), number)
     Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8("not a number"), invalid_number)

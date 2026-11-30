@@ -294,7 +294,8 @@ def emit(g):
     if (!r->result.word && !r->error) return fail(r, ENODEV, "Unable to initialize Qt RHI Null backend");
     return true;
 }}''')
-    g.emit_effect('QRhi.newNull', [], dict(kind='object', name='QRhi', bend='QRhi', raw='U32', owned=True), operation)
+    g.emit_effect('QRhi.newNull', [], dict(kind='object', name='QRhi', bend='QRhi', raw='U32', owned=True), operation,
+                  doc='# Ownership: the current scope owns the RHI.')
     emit_backend_creation(g)
     root = dict(kind='object', name='QRhi', bend='QRhi', raw='U32')
     import signals
@@ -314,8 +315,10 @@ def emit(g):
     return true;
 }}''')
     import effect_transport
+    from signals import CONNECTION_OWNERSHIP
     g.emit_effect('QRhi.onDestroyed', [('self', root), ('state', effect_transport.handler(destroyed, 'Internal.QRhi.Destroyed.invoke'))],
-                  dict(kind='connection', bend='Connection', raw='U32'), operation, has_self=True)
+                  dict(kind='connection', bend='Connection', raw='U32'), operation, has_self=True,
+                  doc=CONNECTION_OWNERSHIP)
     for name, result, body in [
         ('QRhi.beginOffscreen', dict(kind='object', name='QRhiCommandBuffer', bend='QRhiCommandBuffer', raw='U32'), f'''
     NativeCallScope scope;
@@ -345,8 +348,10 @@ def emit(g):
         operation = g.next_id
         g.next_id += 1
         g.cases.append(f'case {operation}: {{\n{body}\n}}')
-        g.emit_effect(name, [('self', root)], result, operation, has_self=True)
-    g.bend += ['def QRhi.withOffscreenFrame(-A: Type, +self: QRhi, body: QRhiCommandBuffer -> Action(A)) -> Action(A):',
+        doc = '# Ownership: borrowed command buffer for the active offscreen frame.' if name == 'QRhi.beginOffscreen' else None
+        g.emit_effect(name, [('self', root)], result, operation, has_self=True, doc=doc)
+    g.bend += ['# Ownership: the body borrows the command buffer until the offscreen frame ends.',
+               'def QRhi.withOffscreenFrame(-A: Type, +self: QRhi, body: QRhiCommandBuffer -> Action(A)) -> Action(A):',
                '  Action.bind(QRhiCommandBuffer, A, QRhi.beginOffscreen(self),',
                '    commands => Action.finally(A, body(commands), QRhi.endOffscreen(self)))', '']
     if 'QRhiReadbackResult' in g.ids:
@@ -445,7 +450,8 @@ def emit_backend_creation(g):
                 result = dict(kind='object', name='QRhi', bend='QRhi', raw='U32', owned=True)
             operation = g.next_id; g.next_id += 1
             g.cases.append(f'case {operation}: {{\n' + '\n'.join('    ' + line for line in lines) + '\n    return true;\n}')
-            g.emit_effect('QRhi.' + method, arguments, result, operation)
+            g.emit_effect('QRhi.' + method, arguments, result, operation,
+                          doc=None if probe else '# Ownership: the current scope owns the RHI.')
         if hasattr(g, 'rhi_adapter_list'):
             operation = g.next_id; g.next_id += 1
             lines = ['NativeCallScope scope;', f'auto *parameters = get<{name}>(r, r->arguments[0].word, {g.ids[name]}, false, false);',
@@ -455,7 +461,8 @@ def emit_backend_creation(g):
             import rhi_native_handles
             lines += rhi_native_handles.enumerate_lines(g, f'QRhi::enumerateAdapters(QRhi::{implementation}, parameters)')
             g.cases.append(f'case {operation}: {{\n' + '\n'.join('    ' + line for line in lines) + '\n    return true;\n}')
-            g.emit_effect('QRhi.enumerateWith' + backend, [('parameters', parameters)], g.rhi_adapter_list, operation)
+            g.emit_effect('QRhi.enumerateWith' + backend, [('parameters', parameters)], g.rhi_adapter_list, operation,
+                          doc=rhi_native_handles.ADAPTER_OWNERSHIP)
         if handles in g.ids:
             operation = g.next_id; g.next_id += 1
             g.cases.append(f'''case {operation}: {{
@@ -474,7 +481,8 @@ def emit_backend_creation(g):
     return true;
 }}''')
             g.emit_effect('QRhi.native' + backend + 'Handles', [('self', dict(bend='QRhi', raw='U32'))],
-                          dict(kind='value', name=handles, bend=handles, raw='U32'), operation, has_self=True)
+                          dict(kind='value', name=handles, bend=handles, raw='U32'), operation, has_self=True,
+                          doc='# Ownership: the current scope owns the copied record. It retains the RHI that supplies its native handles.')
 
 
 def annotate(g):

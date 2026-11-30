@@ -152,7 +152,7 @@ def main():
     (work / 'qt.bend').write_text(bend); (work / 'qt.c').write_text(c)
     spec = importlib.util.spec_from_file_location('checks', ROOT / 'scripts/check-qt612.py')
     checks = importlib.util.module_from_spec(spec); spec.loader.exec_module(checks)
-    programs = [(name, (ROOT / 'examples/qt612' / (name + '.bend')).read_text(), marker)
+    programs = [(name, (ROOT / 'scripts/qt612-fixtures' / (name + '.bend')).read_text(), marker)
                 for name, marker in [('metatypes', 'QT612_METATYPES_OK'), ('variants', 'QT612_VARIANTS_OK'),
                                      ('metatype-gadget', 'QT612_METATYPE_GADGET_OK'),
                                      ('remote-properties', 'QT612_REMOTE_PROPERTIES_OK'),

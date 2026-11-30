@@ -22,7 +22,7 @@ def main():
     parser.add_argument('--cursor-guards', action='store_true')
     args = parser.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)
-    source = ROOT / 'examples/qt612' / ('cursor-guards-native.cpp' if args.cursor_guards else 'mutex-lockers-native.cpp')
+    source = ROOT / 'scripts/qt612-fixtures' / ('cursor-guards-native.cpp' if args.cursor_guards else 'mutex-lockers-native.cpp')
     runtime = ROOT / 'generator/templates/mutex_lockers.cpp'
     generated = mutex_lockers.cpp(SimpleNamespace(ids={'QMutex': 1, 'QRecursiveMutex': 2},
         mutex_locker_slot=1, mutex_locker_operations={'test': 1}))
@@ -52,7 +52,7 @@ def main():
         sanitizers=args.sanitize, helper_sha256=digest(runtime),
         generator_sha256=digest(ROOT / 'generator/mutex_lockers.py'), fixture_sha256=digest(source))
     if args.cursor_guards: receipt.update(cursor_guard_sha256=digest(cursor_runtime),
-        registry_fixture_sha256=digest(ROOT / 'examples/qt612/mutex-lockers-native.cpp'))
+        registry_fixture_sha256=digest(ROOT / 'scripts/qt612-fixtures/mutex-lockers-native.cpp'))
     (args.work / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
     print(checked.stdout, end='')
 

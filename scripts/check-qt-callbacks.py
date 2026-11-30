@@ -159,7 +159,7 @@ def runtime_programs(only=(), modules=(), rhi=False, examples=True):
     available = set(modules) | ({'rhi'} if rhi else set())
     programs = []
     if examples:
-        programs += [(name, (ROOT / 'examples/qt612' / (name + '.bend')).read_text(), marker)
+        programs += [(name, (ROOT / 'scripts/qt612-fixtures' / (name + '.bend')).read_text(), marker)
                      for name, marker in EXAMPLES if not only or name in only]
     programs += [(name, (ROOT / 'scripts/fixtures' / (name + '.bend')).read_text(), marker)
                  for name, marker, needs in FIXTURES
@@ -1770,7 +1770,7 @@ def main():
     parser.add_argument('--skip-runtime', action='store_true')
     parser.add_argument('--runtime-only', action='store_true')
     parser.add_argument('--only', action='append', default=[], help='Run only the named fixture; may be repeated')
-    parser.add_argument('--skip-examples', action='store_true', help='Leave out the handler examples from examples/qt612')
+    parser.add_argument('--skip-examples', action='store_true', help='Leave out the handler examples from scripts/qt612-fixtures')
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--sql-signals', action='store_true', help='Add the QtSql module for mutable reference signals')
     parser.add_argument('--module', action='append', default=[], help='Add a whole module from the production extraction')

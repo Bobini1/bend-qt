@@ -117,7 +117,8 @@ def emit(g):
         operation = g.next_id
         g.next_id += 1
         g.cases.append(f'case {operation}: {{\n' + '\n'.join('    ' + line for line in lines + ['return true;']) + '\n}')
-        g.emit_effect('RoleDataBuffer.' + name, args, result, operation, has_self=has_self)
+        doc = '# Ownership: Scoped span backed by the role data buffer.' if name == 'span' else None
+        g.emit_effect('RoleDataBuffer.' + name, args, result, operation, has_self=has_self, doc=doc)
 
 
 def cpp(g):

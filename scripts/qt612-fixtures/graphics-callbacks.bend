@@ -7,10 +7,7 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
     case False{}: Qt.Action.fail(Unit, 1, message)
 
 def bounds(state: Unit) -> Qt.Action(Qt.QRectF):
-  do Qt.Action<Qt.QRectF>:
-    width: Qt.F64 <- Qt.F64.fromString("64")
-    height: Qt.F64 <- Qt.F64.fromString("48")
-    Qt.QRectF.new__F64_F64_F64_F64(Qt.F64{0, 0}, Qt.F64{0, 0}, width, height)
+  Qt.QRectF.new__F64_F64_F64_F64(Qt.F64{0, 0}, Qt.F64{0, 0}, Qt.F64.fromInt32(Qt.Int32{64}), Qt.F64.fromInt32(Qt.Int32{48}))
 
 def paint(state: Unit, painter: Qt.QPainter, option: Qt.QStyleOptionGraphicsItem, widget: Maybe<&2, Qt.QWidget>) -> Qt.Action(Unit):
   Qt.Action.pure(Unit, Unit{})
@@ -18,7 +15,7 @@ def paint(state: Unit, painter: Qt.QPainter, option: Qt.QStyleOptionGraphicsItem
 def inspect(rectangle: Qt.QRectF) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +width: Qt.F64 <- Qt.QRectF.width(rectangle)
-    +expected: Qt.F64 <- Qt.F64.fromString("64")
+    +expected: Qt.F64 = Qt.F64.fromInt32(Qt.Int32{64})
     require(U32.is_eq(Qt.F64.hi(width), Qt.F64.hi(expected)) && U32.is_eq(Qt.F64.lo(width), Qt.F64.lo(expected)), "Native item virtual result was not returned")
 
 # The scene takes ownership of the item and deletes it with itself.

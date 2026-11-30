@@ -73,7 +73,7 @@ def failed_handler(+object: Qt.QObject) -> Qt.Action(Unit):
     Qt.Signal.connect(~progressChanged(), ~U32, ~refused, object, 44),
     connection => rejected_emit(object))
 
-def primitive_values(state: Unit, flag: Bool, number: U32, value: Qt.F64, text: String) -> Qt.Action(Unit):
+def primitive_values(flag: Bool, number: U32, value: Qt.F64, text: String) -> Qt.Action(Unit):
   +bits = value
   do Qt.Action<Unit>:
     require(flag && U32.is_eq(number, 4294967295) && U32.is_eq(Qt.F64.lo(bits), 0)
@@ -82,7 +82,7 @@ def primitive_values(state: Unit, flag: Bool, number: U32, value: Qt.F64, text: 
 
 def primitive_demo(+object: Qt.QObject) -> Qt.Action(Unit):
   Qt.Connection.with(Unit,
-    Qt.Signal.connect(~valuesChanged(), ~Unit, ~primitive_values, object, Unit{}),
+    Qt.Signal.connectStateless(~valuesChanged(), ~primitive_values, object),
     connection => Qt.Signal.emit(~valuesChanged(), object, True{}, 4294967295, Qt.F64{0, 1072693248}, "音符🎵"))
 
 def record(probe: Qt.QObject, value: Qt.Int32, text: String) -> Qt.Action(Unit):
@@ -109,11 +109,11 @@ def destroy_connected(+object: Qt.QObject) -> Qt.Action(Unit):
   Qt.Connection.with(Unit, Qt.Signal.connect(~finished(), ~Unit, ~noop, object, Unit{}),
     connection => Qt.QObject.destroy(object))
 
-def self_removed(state: Unit) -> Qt.Action(Unit):
+def self_removed() -> Qt.Action(Unit):
   Qt.CallbackProbe.customDisconnectSaved()
 
 def disconnect_inside(+object: Qt.QObject) -> Qt.Action(Unit):
-  Qt.Connection.with(Unit, Qt.Signal.connect(~finished(), ~Unit, ~self_removed, object, Unit{}),
+  Qt.Connection.with(Unit, Qt.Signal.connectStateless(~finished(), ~self_removed(), object),
     connection => do Qt.Action<Unit>:
       Qt.CallbackProbe.customRememberConnection(connection)
       Qt.Signal.emit(~finished(), object)
@@ -136,7 +136,7 @@ def worker_demo(+object: Qt.QObject, +probe: Qt.QObject) -> Qt.Action(Unit):
 def malformed(+object: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     missing: Result<&1, &1, U32 & String, Qt.Connection> <- Qt.Action.attempt(Qt.Connection,
-      Qt.Signal.connect(~valuesChanged(), ~Unit, ~primitive_values, object, Unit{}))
+      Qt.Signal.connectStateless(~valuesChanged(), ~primitive_values, object))
     expect_error(Qt.Connection, missing, 2)
     schema: Qt.Wire <- Qt.Signal.schema(progressChanged())
     bad_arity: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit,

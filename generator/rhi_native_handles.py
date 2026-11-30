@@ -2,6 +2,8 @@
 from pathlib import Path
 from adapters import nullable_handle
 
+ADAPTER_OWNERSHIP = '# Ownership: the current scope owns each returned adapter.'
+
 
 def full_update(f):
     return f['declaring_class'] == 'QRhiBuffer' and f['name'] == 'fullDynamicBufferUpdateForCurrentFrame'
@@ -69,10 +71,11 @@ def emit(g):
     if 'QRhi' not in g.ids:
         return
     g.rhi_native_alternatives = {}
-    def emit_one(owner, name, arguments, result, lines, native_name=None):
+    def emit_one(owner, name, arguments, result, lines, native_name=None, doc=None):
         operation = g.next_id; g.next_id += 1
         g.cases.append(f'case {operation}: {{\n' + '\n'.join('    ' + line for line in lines) + '\n    return true;\n}')
-        g.emit_effect(owner + '.' + name, arguments, result, operation, has_self=bool(arguments and arguments[0][0] == 'self'))
+        g.emit_effect(owner + '.' + name, arguments, result, operation,
+                      has_self=bool(arguments and arguments[0][0] == 'self'), doc=doc)
         if native_name:
             g.rhi_native_alternatives.setdefault((owner, native_name), []).append(owner + '.' + name)
     for params, backend, enum in backends(g):
@@ -87,7 +90,7 @@ def emit(g):
             lines += enumerate_lines(g, f'QRhi::enumerateAdapters(QRhi::{enum}, parameters, device)')
             emit_one('QRhi', 'enumerateWith' + backend + 'Imported',
                 [('parameters', dict(bend=params, raw='U32')), ('device', dict(bend=record, raw='U32'))],
-                g.rhi_adapter_list, lines, 'enumerateAdapters')
+                g.rhi_adapter_list, lines, 'enumerateAdapters', doc=ADAPTER_OWNERSHIP)
         for owner, suffix in (('QRhiCommandBuffer', 'CommandBufferNativeHandles'), ('QRhiRenderPassDescriptor', 'RenderPassNativeHandles')):
             record = 'QRhi' + backend + suffix
             if record not in g.ids:
@@ -106,8 +109,10 @@ def emit(g):
                 'r->result.owned_handle = r->result.word;',
                 'if (!r->error && !dependencies.finish(r, r->result.word, true)) return true;',
                 f'if (!r->error) rhi_record_origin(r, r->result.word, r->self, {str(frame).lower()});']
+            doc = ('# Ownership: the current scope owns the copied record. Native command handles expire with the frame.' if frame else
+                   '# Ownership: the current scope owns the copied record. It retains the source render pass descriptor.')
             emit_one(owner, 'native' + backend + 'Handles', [('self', dict(bend=owner, raw='U32'))],
-                dict(kind='value', name=record, bend=record, raw='U32'), lines, 'nativeHandles')
+                dict(kind='value', name=record, bend=record, raw='U32'), lines, 'nativeHandles', doc=doc)
     for owner in ('QRhi', 'QRhiCommandBuffer', 'QRhiRenderPassDescriptor'):
         if owner not in g.ids:
             continue

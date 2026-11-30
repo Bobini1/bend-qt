@@ -108,14 +108,14 @@ def wrong_type(button: Qt.QPushButton) -> Qt.Action(Unit):
 
 # A handler's failure has no caller of its own: the Qt call during which Qt
 # ran it fails with it.
-def refuse_click(code: U32, checked: Bool) -> Qt.Action(Unit):
-  Qt.Action.fail(Unit, code, "handler")
+def refuse_click(checked: Bool) -> Qt.Action(Unit):
+  Qt.Action.fail(Unit, 44, "handler")
 
 def refused_click(+button: Qt.QPushButton, connection: Qt.Connection) -> Qt.Action(Unit):
   Qt.QPushButton.click(button)
 
 def refusing_button(+button: Qt.QPushButton) -> Qt.Action(Unit):
-  Qt.Connection.with(Unit, Qt.Signal.connect(~Qt.QPushButton.clicked(), ~U32, ~refuse_click, button, 44),
+  Qt.Connection.with(Unit, Qt.Signal.connectStateless(~Qt.QPushButton.clicked(), ~refuse_click, button),
     connection => refused_click(button, connection))
 
 def checks() -> Qt.Action(Unit):

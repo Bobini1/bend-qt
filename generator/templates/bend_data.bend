@@ -41,6 +41,7 @@ def arg(~A: Data) -> TypeDescriptor:
 
 # @VARIANT@
 
+# Ownership: The current scope releases the new QVariant and its retained Bend data.
 def QVariant.fromData(~A: Data, value: A) -> Action(QVariant):
   Wire.withData(QVariant, TypeDescriptor.encode(arg(~A), value), Internal.Data.variant_raw)
 

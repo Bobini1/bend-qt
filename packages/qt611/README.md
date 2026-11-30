@@ -15,20 +15,33 @@ bend main.bend -o app
 No Qt SDK, generator, companion binding library or separate C++ build is
 required. Bare `bend main.bend` selects Bend's JavaScript backend, which this
 package does not implement. Use the published Hub name or content hash after
-publication. For a local copy, this complete program goes beside `qt.bend`:
+publication. Save this timer example as `main.bend` beside `qt.bend`.
+It prints “Time is up.” and quits.
 
-```python
+```bend
 import Base
 import ./qt.bend as Qt
 
+def finished(message: String) -> Qt.Action(Unit):
+  do Qt.Action<Unit>:
+    Qt.Action.lift(Unit, IO.print(message))
+    Qt.QCoreApplication.quit()
+
+def demo() -> Qt.Action(Unit):
+  do Qt.Action<Unit>:
+    app: Qt.QCoreApplication <- Qt.QCoreApplication.new()
+    Qt.QTimer.singleShotWithHandler__Int32(~String, ~finished, Qt.Int32{250}, "Time is up.")
+    code: Qt.Int32 <- Qt.QCoreApplication.exec()
+    return Unit{}
+
 def main() -> IO(Unit):
-  IO.try(Unit, Qt.run(Unit, Qt.QObject.with(Unit, Qt.QObject.new(), object => Qt.QObject.setObjectName(object, "Bend"))))
+  IO.try(Unit, Qt.run(Unit, demo()))
 ```
 
 Public Qt calls return `Action(A)`. Compose them with Action blocks and handle
 failure at the outer IO boundary. `Type.with` and `Qt.scoped` clean up on both
-success and failure. Qt and Bend share the process main thread; the first Qt
-effect creates the package-owned QApplication. Qt event loops run through
+success and failure. Qt and Bend share the process main thread. Create the
+application first, as the timer example does. Qt event loops run through
 ordinary calls such as `QCoreApplication.exec()`. Call `Render.useGuiThread()`
 before a Quick window when using Bend rendering callbacks.
 
