@@ -7,7 +7,7 @@ def clicked(checked: Bool) -> Qt.Action(Unit):
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     app: Qt.QApplication <- Qt.QApplication.new()
-    +button: Qt.QPushButton <- Qt.QPushButton.new__String("Click to exit")
+    +button: Qt.QPushButton <- Qt.QPushButton.new_1_String("Click to exit")
     connection: Qt.Connection <- Qt.Signal.connectStateless(~Qt.QPushButton.clicked(), ~clicked, button)
     Qt.QPushButton.show(button)
     code: Qt.Int32 <- Qt.QCoreApplication.exec()

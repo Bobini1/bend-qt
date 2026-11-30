@@ -233,7 +233,7 @@ and `QObject.deleteLater` are ordinary Qt methods.
 ## Exit and stopping
 
 A Qt event loop ends the usual way, for example through
-`QCoreApplication.exit__Int32(code)`, which makes `QCoreApplication.exec`
+`QCoreApplication.exit_1(code)`, which makes `QCoreApplication.exec`
 return `code`. A typical program connects a handler that calls it and then
 runs `exec`.
 

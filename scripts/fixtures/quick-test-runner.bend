@@ -31,18 +31,18 @@ def prepared(object: Qt.QObject, engine: Qt.QQmlEngine) -> Qt.Action(Unit):
     mark(object, "E")
     context: Qt.QQmlContext <- Qt.Action.requireSome(Qt.QQmlContext, Qt.QQmlEngine.rootContext(engine))
     answer: Qt.QVariant <- Qt.QVariant.fromValue(~Qt.int32(), Qt.Int32{42})
-    Qt.QQmlContext.setContextProperty__String_QVariant(context, "bendAnswer", answer)
+    Qt.QQmlContext.setContextProperty_3_QVariant(context, "bendAnswer", answer)
 
 def finished(object: Qt.QObject) -> Qt.Action(Unit):
   mark(object, "C")
 
 def write(path: String) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +file: Qt.QFile <- Qt.QFile.new__String(path)
-    opened: Bool <- Qt.QFile.open__QIODeviceBase_OpenModeFlag(file, Qt.QIODeviceBase.OpenModeFlag.WriteOnly())
+    +file: Qt.QFile <- Qt.QFile.new_1_String(path)
+    opened: Bool <- Qt.QFile.open(file, Qt.QIODeviceBase.OpenModeFlag.WriteOnly())
     require(opened, "Quick Test fixture file did not open")
     source: Qt.QByteArray <- Qt.QByteArray.fromUtf8("import QtQuick\nimport QtTest\nTestCase { name: 'BendRunner'; function test_value() { compare(typeof bendAnswer === 'undefined' ? 42 : bendAnswer, 42) } }\n")
-    size: Qt.Int64 <- Qt.QFile.write__QByteArray(file, source)
+    size: Qt.Int64 <- Qt.QFile.write_2_QByteArray(file, source)
     Qt.QFile.close(file)
 
 def values() -> Qt.Action(Unit):

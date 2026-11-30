@@ -27,11 +27,11 @@ def check_bytes(expected: List<&2, U32>, value: Qt.QByteArray) -> Qt.Action(Unit
 
 def copied(+source: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QByteArray.with(Unit, Qt.QByteArray.new__QByteArray_Int64(source, Qt.Int64{3, 0}), value => check_bytes(0 <> 255 <> 65 <> Nil{}, value))
-    Qt.QByteArray.with(Unit, Qt.QByteArray.new__QByteArray_Int64(source, Qt.Int64{0, 0}), value => check_bytes(Nil{}, value))
-    too_large: Result<&1, &1, U32 & String, Qt.QByteArray> <- Qt.Action.attempt(Qt.QByteArray, Qt.QByteArray.new__QByteArray_Int64(source, Qt.Int64{5, 0}))
+    Qt.QByteArray.with(Unit, Qt.QByteArray.new_2_QByteArray(source, Qt.Int64{3, 0}), value => check_bytes(0 <> 255 <> 65 <> Nil{}, value))
+    Qt.QByteArray.with(Unit, Qt.QByteArray.new_2_QByteArray(source, Qt.Int64{0, 0}), value => check_bytes(Nil{}, value))
+    too_large: Result<&1, &1, U32 & String, Qt.QByteArray> <- Qt.Action.attempt(Qt.QByteArray, Qt.QByteArray.new_2_QByteArray(source, Qt.Int64{5, 0}))
     expect_error(Qt.QByteArray, too_large, 34)
-    negative: Result<&1, &1, U32 & String, Qt.QByteArray> <- Qt.Action.attempt(Qt.QByteArray, Qt.QByteArray.new__QByteArray_Int64(source, Qt.Int64{4294967295, 4294967295}))
+    negative: Result<&1, &1, U32 & String, Qt.QByteArray> <- Qt.Action.attempt(Qt.QByteArray, Qt.QByteArray.new_2_QByteArray(source, Qt.Int64{4294967295, 4294967295}))
     expect_error(Qt.QByteArray, negative, 34)
     item: Qt.Int32 <- Qt.QByteArray.op_at(source, Qt.Int64{2, 0})
     require(U32.is_eq(Qt.Int32.word(item), 65), "Subscript operator changed a byte")
@@ -41,7 +41,7 @@ def copied(+source: Qt.QByteArray) -> Qt.Action(Unit):
 
 def aliased(+value: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QByteArray.with(Unit, Qt.QByteArray.append__QByteArray_Int64(value, value, Qt.Int64{2, 0}), result => check_bytes(0 <> 255 <> 65 <> 0 <> 0 <> 255 <> Nil{}, result))
+    Qt.QByteArray.with(Unit, Qt.QByteArray.append_3_QByteArray(value, value, Qt.Int64{2, 0}), result => check_bytes(0 <> 255 <> 65 <> 0 <> 0 <> 255 <> Nil{}, result))
     check_bytes(0 <> 255 <> 65 <> 0 <> 0 <> 255 <> Nil{}, value)
 
 def nul_name(+object: Qt.QObject, value: Qt.QByteArray) -> Qt.Action(Unit):
@@ -70,17 +70,17 @@ def stream(value: Qt.QDataStream) -> Qt.Action(Unit):
 def stream_acquire() -> Qt.Action(Qt.QDataStream):
   # This overload copies its const QByteArray argument. The source scope ends
   # before the stream is used, which also verifies its native copy contract.
-  Qt.QByteArray.with(Qt.QDataStream, Qt.QByteArray.fromBytes(binary()), Qt.QDataStream.new__QByteArray)
+  Qt.QByteArray.with(Qt.QDataStream, Qt.QByteArray.fromBytes(binary()), Qt.QDataStream.new_1_QByteArray)
 
 def line_output(+buffer: Qt.QBuffer, +output: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    read: Bool <- Qt.QBuffer.readLineInto__QByteArray_Int64(buffer, Some{output}, Qt.Int64{0, 0})
+    read: Bool <- Qt.QBuffer.readLineInto_3(buffer, Some{output}, Qt.Int64{0, 0})
     require(read, "Byte-array output pointer did not read")
     check_bytes(65 <> 0 <> 255 <> 10 <> Nil{}, output)
 
 def line_source(+buffer: Qt.QBuffer, source: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QBuffer.setData__QByteArray(buffer, source)
+    Qt.QBuffer.setData(buffer, source)
     opened: Bool <- Qt.QBuffer.open(buffer, Qt.QIODeviceBase.OpenModeFlag.ReadOnly())
     require(opened, "Cannot open in-memory device")
     Qt.QByteArray.with(Unit, Qt.QByteArray.new(), output => line_output(buffer, output))

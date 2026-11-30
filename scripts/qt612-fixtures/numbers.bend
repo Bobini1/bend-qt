@@ -27,7 +27,7 @@ def tag_value(value: Qt.QCborValue) -> Qt.Action(Unit):
     require(U32.is_eq(Qt.QCborTag.lo(tag), 7) && U32.is_eq(Qt.QCborTag.hi(tag), 1), "64-bit enum was truncated")
 
 def tagged(value: Qt.QCborValue) -> Qt.Action(Unit):
-  Qt.QCborValue.with(Unit, Qt.QCborValue.new__QCborTag_QCborValue(Qt.QCborTag{7, 1}, value), tag_value)
+  Qt.QCborValue.with(Unit, Qt.QCborValue.new_2_QCborTag(Qt.QCborTag{7, 1}, value), tag_value)
 
 def port_error(result: Result<&1, &1, U32 & String, Unit>) -> Qt.Action(Unit):
   match result:
@@ -66,11 +66,11 @@ def demo() -> Qt.Action(Unit):
     +days: Qt.Int64 <- Qt.QDate.with(Qt.Int64, Qt.QDate.fromJulianDay(Qt.Int64{1, 1}), Qt.QDate.toJulianDay)
     require(U32.is_eq(Qt.Int64.lo(days), 1) && U32.is_eq(Qt.Int64.hi(days), 1), "64-bit integer was truncated")
     Qt.QVariant.with(Unit, Qt.QVariant.fromBool(True{}), invalid_conversion)
-    byte: Result<&1, &1, U32 & String, Qt.QByteArray> <- Qt.Action.attempt(Qt.QByteArray, Qt.QByteArray.new__Int64_Int32(Qt.Int64{1, 0}, Qt.Int32{300}))
+    byte: Result<&1, &1, U32 & String, Qt.QByteArray> <- Qt.Action.attempt(Qt.QByteArray, Qt.QByteArray.new_2_Int64(Qt.Int64{1, 0}, Qt.Int32{300}))
     invalid_byte(byte)
-    Qt.QCborValue.with(Unit, Qt.QCborValue.new__Bool(True{}), tagged)
+    Qt.QCborValue.with(Unit, Qt.QCborValue.new_1_Bool(True{}), tagged)
     Qt.QNetworkProxy.with(Unit, Qt.QNetworkProxy.new(), value => proxy(value))
-    Qt.QUrl.with(Unit, Qt.QUrl.new__String("https://example.org/score"), default_url)
+    Qt.QUrl.with(Unit, Qt.QUrl.new_1_String("https://example.org/score"), default_url)
     objects: U32 <- Qt.Runtime.liveObjects()
     require(U32.is_eq(objects, 0), "Numeric adapters leaked handles")
     Qt.Action.lift(Unit, IO.print("QT612_NUMBERS_OK f64_precision=1 arithmetic=1 int64=1 invalid_input=1 variant_type=1 integer_range=1 enum64=1 aliases=1 defaults=1 objects=0"))

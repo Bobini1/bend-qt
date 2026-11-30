@@ -130,8 +130,6 @@ def synthetic():
                                                'shape': '() -> Int32', 'acknowledged': True}}},
         }))
         restored = names.NameLock.load(path)
-        restored.write()
-        restored = names.NameLock.load(path)
         expect(restored.pinned('QFoo', 'setValue(int)') == 'QFoo.setValue', restored.names)
         expect(restored.pinned('QFoo', 'size()') == 'QFoo.size', restored.names)
         expect(restored.reserved('QFoo') == {'QFoo.oldValue'}, restored.removed)
@@ -145,9 +143,9 @@ def synthetic():
     _, _, got = run([entry('QFoo', size, 'Int32'), entry('QFoo', resize), entry('QFoo', resize, count=1),
                      entry('QFoo', find, 'Bool'), entry('QFoo', find_char, 'Bool'), entry('QFoo', find_none, 'Bool')])
     expect(got['size()'] == 'QFoo.size', got)
-    expect(got['resize(int, int)'] == 'QFoo.resize__Int32_Int32' and got['resize(int, int) /1'] == 'QFoo.resize__Int32', got)
-    expect(got['find(const QString &)'] == 'QFoo.find__String' and got['find()'] == 'QFoo.find', got)
-    cases.append('bare, Bend-typed and own-argument variant names')
+    expect(got['resize(int, int)'] == 'QFoo.resize_3' and got['resize(int, int) /1'] == 'QFoo.resize', got)
+    expect(got['find(const QString &)'] == 'QFoo.find_2_String' and got['find()'] == 'QFoo.find', got)
+    cases.append('bare names and arities of full and defaulted calls')
 
     # A native signal is a Signal declaration named like the signal, with its
     # own lock identity. Overloads spell their Bend arguments; connectors of
@@ -167,7 +165,7 @@ def synthetic():
     activated = [fn('QCompleter', 'activated', STRING, signal=True),
                  fn('QCompleter', 'activated', [('const QModelIndex &', 'QModelIndex', 0, 'QModelIndex', '')], signal=True)]
     _, _, got = run([declaration('QCompleter', f) for f in activated])
-    expect(set(got.values()) == {'QCompleter.activated__String', 'QCompleter.activated__QModelIndex'}, got)
+    expect(set(got.values()) == {'QCompleter.activated_0_String', 'QCompleter.activated_0_QModelIndex'}, got)
     cases.append('signal declarations: names, overloads and replaced connectors')
 
     # QFlags<E> and E share E's Bend type. A name spelling the retired flags
@@ -215,7 +213,7 @@ def synthetic():
     derived = fn('QBase', 'update', [('const QRect &', 'QRect', 0, 'QRect', 'QRect()')], impl='QDerived')
     g, _, got = run([entry('QDerived', inherited), entry('QDerived', derived), entry('QDerived', derived, count=0)],
                     bases={'QDerived': ['QBase']})
-    expect(got == {'update(const QRect &)': 'QDerived.update__QRect', 'update(const QRect &) /0': 'QDerived.update'}, got)
+    expect(got == {'update(const QRect &)': 'QDerived.update_2', 'update(const QRect &) /0': 'QDerived.update'}, got)
     expect(g.merged_overloads[0]['reason'].startswith('Hidden'), g.merged_overloads)
     cases.append('derived declarations hide base overloads')
 
@@ -229,22 +227,22 @@ def synthetic():
     PARAMS[id(wide_out)] = PARAMS[id(narrow_out)] = []
     g, _, got = run([entry('QDoc', full, 'Outputs'), entry('QDoc', newer, 'Result'), entry('QDoc', newer, 'Result', count=1),
                      entry('QStream', wide_out, 'Int64'), entry('QStream', narrow_out, 'U32')])
-    expect(got['setContent(const QString &, QString *)'] == 'QDoc.setContent__String', got)
-    expect(got['setContent(const QString &, ParseOptions)'] == 'QDoc.setContent__String_Flags', got)
+    expect(got['setContent(const QString &, QString *)'] == 'QDoc.setContent', got)
+    expect(got['setContent(const QString &, ParseOptions)'] == 'QDoc.setContent_3', got)
     expect('setContent(const QString &, ParseOptions) /1' not in got, got)
-    expect(got['readBytes(qint64 &)'] == 'QStream.readBytes__qint64' and got['readBytes(uint &)'] == 'QStream.readBytes__uint', got)
+    expect(got['readBytes(qint64 &)'] == 'QStream.readBytes_1_qint64' and got['readBytes(uint &)'] == 'QStream.readBytes_1_uint', got)
     cases.append('default variants yield; remaining collisions spell C++ types')
 
     published = fn('QHeader', 'resize', [('int', 'int', 0, 'Int32', '')])
     added = fn('QHeader', 'resize', [])
     _, pinned, _ = run([entry('QHeader', published)])
     _, pinned, got = run([entry('QHeader', published), entry('QHeader', added)], lock=pinned)
-    expect(got['resize(int)'] == 'QHeader.resize' and got['resize()'] == 'QHeader.resize__NoArgs', got)
+    expect(got['resize(int)'] == 'QHeader.resize' and got['resize()'] == 'QHeader.resize_1', got)
     # A locked one-argument form must not erase a newly usable default call.
     defaulted = fn('QDefault', 'resize', [('int', 'int', 0, 'Int32', '1')])
     _, pinned, _ = run([entry('QDefault', defaulted)])
     _, _, got = run([entry('QDefault', defaulted), entry('QDefault', defaulted, count=0)], lock=pinned)
-    expect(got['resize(int) /0'] == 'QDefault.resize__NoArgs', got)
+    expect(got['resize(int) /0'] == 'QDefault.resize_1', got)
     cases.append('new parameterless calls preserve published overload names')
 
     array = fn('QEngine', 'draw', [('const QRect *', 'QRect', 1, 'QRect', '')])
@@ -257,11 +255,11 @@ def synthetic():
     expect(len(pinned.reshaped) == 1, pinned.reshaped)
     cases.append('corrected conversions refresh locked shapes while preserving native names')
 
-    # An overload awaiting a conversion keeps the bound one suffixed.
+    # Arity is counted among callable overloads; an unavailable conversion adds no callable input.
     one = fn('QFoo', 'load', STRING)
     _, _, got = run([entry('QFoo', one)], unbound={('QFoo', 'load'): 1})
-    expect(got == {'load(const QString &)': 'QFoo.load__String'}, got)
-    cases.append('unbound overloads keep names suffixed')
+    expect(got == {'load(const QString &)': 'QFoo.load'}, got)
+    cases.append('unbound overloads do not increase the shortest callable arity')
 
     # Lock: stable rerun, carry-over, tombstones, reservation, round trip.
     copy_old = fn('QFile', 'copy', STRING)
@@ -276,7 +274,7 @@ def synthetic():
         copy_new = fn('QFile', 'copy', STRING + [('std::optional<Permissions>', 'optional', 0, 'Maybe', 'std::nullopt')])
         _, lock, got = run([entry('QFile', copy_new, 'Bool'), entry('QFile', copy_new, 'Bool', count=1)], lock)
         expect(got['copy(const QString &, std::optional<Permissions>) /1'] == 'QFile.copy', got)
-        expect(got['copy(const QString &, std::optional<Permissions>)'] == 'QFile.copy__String_Maybe', got)
+        expect(got['copy(const QString &, std::optional<Permissions>)'] == 'QFile.copy_3', got)
         expect(len(lock.carried) == 1, lock.carried)
         expect([row['name'] for row in lock.removed['QFile'].values()] == ['QFile.rename'], lock.removed)
         expect(lock.unacknowledged() == [('QFile', 'QFile.rename')], lock.unacknowledged())
@@ -285,7 +283,7 @@ def synthetic():
         renamed = fn('QFile', 'rename', [('int', 'int', 0, 'Int32', '')])
         _, lock2, got = run([entry('QFile', copy_new, 'Bool'), entry('QFile', copy_new, 'Bool', count=1),
                              entry('QFile', renamed, 'Bool')], lock)
-        expect(got['rename(int)'] == 'QFile.rename__int', got)
+        expect(got['rename(int)'] == 'QFile.rename_2', got)
         lock.write()
         reloaded = names.NameLock.load(path)
         expect(reloaded.names == lock.names and reloaded.removed == lock.removed, 'lock round trip changed rows')
@@ -309,23 +307,199 @@ def synthetic():
         part = SimpleNamespace(lock_owners={'QZulu'}, generator=SimpleNamespace(name_lock=names.NameLock(),
             excluded_identities={('QZulu', 'moved()'): 'implemented in another module'}))
         local = distribution_modules.partition_removed_names(part, retired)
-        expect(list(local) == ['QZulu'] and list(local['QZulu']) == ['a()', 'moved()', 'z()'], local)
-        expect(local['QZulu']['a()']['acknowledged'] and local['QZulu']['moved()'] ==
-               dict(name='QZulu.moved', shape='() -> Int32', reason='implemented in another module',
-                    acknowledged=False), local)
+        expect(list(local) == ['QZulu'] and list(local['QZulu']) == ['a()', 'z()'], local)
+        expect(all(row['acknowledged'] for row in local['QZulu'].values()), local)
         expect(json.dumps(local) == json.dumps(distribution_modules.partition_removed_names(part, persisted)),
                'partition removals changed after writing the lock')
-        cases.append('acknowledged removals and partition omissions survive a lock round trip byte-for-byte')
+        cases.append('partition coverage preserves the published retirements across lock round trips')
     corrupt = names.NameLock(names={'QFoo': {'size()': ('QFoo.size', 'self () -> Int32'),
                                              'find()': ('QFoo.size', 'self () -> Bool')}})
     raises(lambda: run([entry('QFoo', size, 'Int32'), entry('QFoo', find_none, 'Bool')], corrupt), ValueError, 'Duplicate public name')
     cases.append('a lock cannot give two C++ functions one name')
+    cases += arities_and_positions()
+    cases += migrate_lock()
+    cases += shortest_lock_history()
+    cases += callback_arities()
     cases += families()
     return cases
 
 
+def arities_and_positions():
+    integer = ('int', 'int', 0, 'Int32', '')
+    real = ('double', 'double', 0, 'F64', '')
+    text = STRING[0]
+    widget = ('QWidget *', 'QWidget', 1, 'QWidget', '')
+    align = ('Qt::Alignment', 'Qt::Alignment', 0, 'Qt.AlignmentFlag', 'Qt::Alignment()')
+    grid = fn('QGridLayout', 'addWidget', [widget, integer, integer, align])
+    single = fn('QGridLayout', 'addWidget', [widget])
+    num = [fn('QLabel', 'setNum', [t]) for t in (integer, real)]
+    ctor = fn('QSize', 'QSize', [], constructor=True)
+    ctor_xy = fn('QSize', 'QSize', [integer, integer], constructor=True)
+    static = [fn('QPoint', 'make', p, static=True) for p in ([], [integer])]
+    _, _, got = run([entry('QGridLayout', single), entry('QGridLayout', grid), entry('QGridLayout', grid, count=3),
+                     *(entry('QLabel', f) for f in num), entry('QSize', ctor), entry('QSize', ctor_xy),
+                     *(entry('QPoint', f) for f in static)])
+    expect(set(got.values()) == {'QGridLayout.addWidget', 'QGridLayout.addWidget_4', 'QGridLayout.addWidget_5',
+                                 'QLabel.setNum_2_Int32', 'QLabel.setNum_2_F64', 'QSize.new', 'QSize.new_2',
+                                 'QPoint.make', 'QPoint.make_1'}, got)
+
+    # The distinguishing position can be inside a call. A common prefix,
+    # common suffix or receiver contributes to arity, never to the suffix.
+    setters = [fn('QGrid', 'place', [widget, t, text]) for t in (integer, real)]
+    # Both positions distinguish these; equal-size choices prefer the
+    # earliest. Neither String nor F64 is needed in the name.
+    copies = [fn('QGrid', 'copy', [integer, text]), fn('QGrid', 'copy', [widget, real])]
+    # Here two shapes each contain a unique String at a different position.
+    # They need the second type to preserve which argument accepts String.
+    matrix = [fn('QGrid', 'offset', [widget, a, b, widget]) for a, b in
+              ((integer, integer), (integer, text), (text, integer))]
+    inherit = fn('QBase', 'move', [widget, integer])
+    specialize = fn('QDerived', 'move', [widget, real])
+    rows = [*(entry('QGrid', f) for f in setters + copies + matrix),
+            entry('QDerived', inherit), entry('QDerived', specialize)]
+    bases = {'QDerived': ['QBase']}
+    _, _, got = run(rows, bases=bases)
+    for f, expected in zip(setters + copies + matrix + [inherit, specialize],
+                           ['QGrid.place_4_Int32', 'QGrid.place_4_F64', 'QGrid.copy_3_Int32', 'QGrid.copy_3_QWidget',
+                            'QGrid.offset_5_Int32_Int32', 'QGrid.offset_5_Int32_String', 'QGrid.offset_5_String_Int32',
+                            'QDerived.move_3_Int32', 'QDerived.move_3_F64']):
+        expect(got[f['signature']] == expected, (expected, got))
+    # Distinct outputs can retain two native const overloads with the same
+    # input type. Their names carry just the distinguishing native qualifier.
+    mut = fn('QGrid', 'access', [integer])
+    const = fn('QGrid', 'access', [integer], const=True)
+    pair = [entry('QGrid', mut, 'QMutable'), entry('QGrid', const, 'QReadOnly')]
+    _, _, native = run(pair)
+    expect(native == {'access(int)': 'QGrid.access_2_int',
+                      'access(int) const': 'QGrid.access_2_int_const'}, native)
+    _, _, reverse = run(list(reversed(rows)), bases=bases)
+    expect(reverse == got, (reverse, got))
+    return ['visible instance, constructor, static and default arities',
+            'minimum distinguishing positions, positional collisions and deterministic inherited names']
+
+
+def migrate_lock():
+    # Preserve the live native identities while removing legacy allocator
+    # spellings. Shiboken can now merge float and double into one Bend shape,
+    # but both native declarations in this pre-existing lock were public.
+    owner = 'QPaint'
+    methods = [fn(owner, 'draw', [(cpp, cpp, 0, 'F64', '')]) for cpp in ('float', 'double')]
+    retired = dict(name='removed', shape='self () -> Unit', reason='upstream removal', acknowledged=True)
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / 'names.lock.json'
+        for schema in (1, 2):
+            rows = {}
+            for f in methods:
+                old = 'draw__' + f['arguments'][0]['type']['cpp']
+                rows[names.key(entry(owner, f))] = ([old, 'self (F64) -> Unit'] if schema == 1 else
+                                                    [old.replace('__', '_'), 'self (F64) -> Unit', old])
+            removal = retired if schema == 1 else dict(retired, name='old_spelling', allocator_name='removed')
+            path.write_text(json.dumps(dict(schema=schema, names={owner: rows}, removed={owner: {'removed()': removal}})))
+            lock = names.NameLock.load(path)
+            _, lock, got = run([entry(owner, f) for f in methods], lock)
+            expect(got == {'draw(float)': 'QPaint.draw_2_float', 'draw(double)': 'QPaint.draw_2_double'}, got)
+            expect(lock.removed[owner]['removed()'] == dict(retired, name=owner + '.removed'), lock.removed)
+            lock.write()
+            expected = path.read_bytes()
+            expect(json.loads(expected)['schema'] == names.SCHEMA and names.SCHEMA > 2, 'Lock was not migrated')
+            _, stable, repeated = run([entry(owner, f) for f in reversed(methods)], names.NameLock.load(path))
+            stable.write()
+            expect(repeated == got and expected == path.read_bytes(), 'Second generation changed migrated lock')
+    parts = []
+    split = [fn(owner, 'scale', [(cpp, cpp, 0, bend, '')]) for cpp, bend in [('int', 'Int32'), ('double', 'F64')]]
+    for f in split:
+        g = FakeGenerator([entry(owner, f)])
+        g.classes[owner] = {}
+        g.family_entries = []
+        parts.append(SimpleNamespace(generator=g))
+    plan = names.plan_partition_migration(parts, names.NameLock(migrate=True))
+    reverse = names.plan_partition_migration(list(reversed(parts)), names.NameLock(migrate=True))
+    expect(plan == reverse, (plan, reverse))
+    for part, expected in zip(parts, ('QPaint.scale_2_Int32', 'QPaint.scale_2_F64')):
+        _, _, scoped = run(part.generator.methods, lock=names.NameLock(migrate=True, planned=plan))
+        expect(list(scoped.values()) == [expected], scoped)
+    return ['schema 1 and pre-release schema 2 migrate both native identities and preserve acknowledged removals',
+            'overloads split across native partitions receive the same names as the complete family']
+
+
+def shortest_lock_history():
+    owner = 'QReader'
+    text = STRING[0]
+    integer = ('int', 'int', 0, 'Int32', '')
+    short = fn(owner, 'read', [integer])
+    long = fn(owner, 'read', [integer, text])
+    zero = fn(owner, 'read', [])
+    tied = fn(owner, 'read', [text])
+    group = [entry(owner, f) for f in (short, long)]
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / 'names.lock.json'
+        # A pre-existing bare name on the longer native declaration cannot
+        # silently change what a published call does during the migration.
+        for old, expected in [(short, 'QReader.read'), (long, 'QReader.read_2')]:
+            path.write_text(json.dumps({'schema': 1, 'names': {owner: {
+                names.key(entry(owner, old)): ['read', names.shape(entry(owner, old))]}}, 'removed': {}}))
+            _, migrated, got = run(group, names.NameLock.load(path))
+            expect(got == {short['signature']: expected, long['signature']: 'QReader.read_3'}, got)
+            if old is long:
+                expect('QReader.read' in migrated.reserved(owner), migrated.removed)
+            migrated.write()
+            _, _, again = run(group, names.NameLock.load(path))
+            expect(got == again, (got, again))
+        # Once the new shortest rule is published, a future still-shorter
+        # call does not claim the existing bare spelling.
+        _, lock, published = run(group)
+        lock.path = path
+        lock.write()
+        _, _, future = run([entry(owner, zero), *group], names.NameLock.load(path))
+        expect(future == {**published, zero['signature']: 'QReader.read_1'}, future)
+
+    # With tied shortest arities, every callable gets its count and the ties
+    # receive distinguishing types. An earlier retirement also reserves its
+    # spelling if the next generation has just one shortest callable.
+    with_tie = [*group, entry(owner, tied)]
+    _, _, got = run(with_tie)
+    expect(got == {short['signature']: 'QReader.read_2_Int32', tied['signature']: 'QReader.read_2_String',
+                   long['signature']: 'QReader.read_3'}, got)
+    removed = dict(name='QReader.read', shape='self (QDevice) -> Bool', reason='upstream removal', acknowledged=True)
+    _, lock, got = run(group, names.NameLock(removed={owner: {'read(QDevice)': removed}}))
+    expect(got == {short['signature']: 'QReader.read_2', long['signature']: 'QReader.read_3'}
+           and lock.reserved(owner) == {'QReader.read'}, (got, lock.removed))
+    return ['shortest-call selection respects old bare identities, equal arities, reserved names and future overloads']
+
+
+def callback_arities():
+    import callback_names
+    g = FakeGenerator([])
+    g.name_lock = names.NameLock()
+    g.classes = {'QHost': {'qobject': True}}
+    g.inherited = lambda owner: []
+    ctors = [fn('QHost', 'QHost', params, constructor=True) for params in ([], STRING)]
+    g.callback_classes = [dict(name='QHost', virtuals=[], constructors=[
+        dict(function=f, default=not f['arguments'], args=entry('QHost', f)['args']) for f in ctors])]
+    g.callback_methods, g.callback_functions = {}, []
+    for i, (cpp, bend, static) in enumerate([('int', 'Int32', False), ('double', 'F64', False),
+                                              ('bool', 'Bool', True)]):
+        # Registering a callback exposes state, S and f. The runtime invocation
+        # uses the stored function's own payload to distinguish its type.
+        callback = f'std::function<void({cpp})>'
+        forward = [] if static else STRING
+        f = fn('QHost', 'watch', [*forward, (callback, callback, 0, 'Handler', '')], static=static)
+        method = dict(public=f'QHost.Handler.watch_{i}', function=f, args=[dict(bend=bend)], result=dict(bend='Unit'))
+        g.callback_methods[i] = method
+        g.callback_functions.append(dict(owner='QHost', public=f'QHost.watchWithHandler_{i}', method=method,
+                                         forward=[dict(bend=t[3]) for t in forward], callback_position=len(forward),
+                                         return_=dict(bend='Unit'), function=f))
+    callback_names.assign(g)
+    public = {e['name'] for e in g.family_entries}
+    expect(public == {'QHost.newOverride', 'QHost.newOverride_1', 'QHost.newAs', 'QHost.newAs_2',
+                      'QHost.watchWithHandler_5_Int32', 'QHost.watchWithHandler_5_F64', 'QHost.watchWithHandler',
+                      'QHost.Handler.watch_3_Int32', 'QHost.Handler.watch_3_F64', 'QHost.Handler.watch_3_Bool'}, public)
+    return ['schema constructors and stored handler arities follow their generated signatures']
+
+
 def family(owner, base, k, inputs, result='Unit', cpp=None):
     return dict(owner=owner, base=base, key=k, inputs=tuple(inputs), result=result,
+                naming_arity=4 if k.startswith('virtual ') else len(inputs),
                 cpp=[dict(cpp=c) for c in cpp] if cpp is not None else None)
 
 
@@ -349,20 +523,20 @@ def families():
                family('QPaint', 'Virtual.draw', 'virtual draw(double)', ['F64'], cpp=['double'])]
     lock, got = run_family(entries)
     expect(got['virtual event(QEvent*)'] == 'QObject.Virtual.event', got)
-    expect(got['virtual polish(QWidget*)'] == 'QStyle.Virtual.polish__QWidget' and
-           got['virtual polish(QPalette&)'] == 'QStyle.Virtual.polish__QPalette', got)
-    expect(got['override /0'] == 'QObject.newOverride' and got['override QObject(QObject*)'] == 'QObject.newOverride__QObject', got)
+    expect(got['virtual polish(QWidget*)'] == 'QStyle.Virtual.polish_4_QWidget' and
+           got['virtual polish(QPalette&)'] == 'QStyle.Virtual.polish_4_QPalette', got)
+    expect(got['override /0'] == 'QObject.newOverride' and got['override QObject(QObject*)'] == 'QObject.newOverride_1', got)
     expect(got['override QTimer(QObject*)'] == 'QTimer.newOverride', got)
     # Virtual overloads are never merged: each one needs its own override.
-    expect(got['virtual draw(float)'] == 'QPaint.Virtual.draw__float' and
-           got['virtual draw(double)'] == 'QPaint.Virtual.draw__double', got)
+    expect(got['virtual draw(float)'] == 'QPaint.Virtual.draw_4_float' and
+           got['virtual draw(double)'] == 'QPaint.Virtual.draw_4_double', got)
     cases.append('callback families: bare virtuals and overrides, Bend-typed overloads, C++ spelling for collisions')
     # A newly bound overload keeps the published bare name and is suffixed itself.
     added = entries[:1] + [family('QObject', 'Virtual.event', 'virtual event(QEvent*,int)', ['QEvent', 'Int32'], 'Bool', ['QEvent*', 'int'])]
     lock2, got = run_family(added, names.NameLock(names={o: dict(r) for o, r in lock.names.items()}))
     expect(got['virtual event(QEvent*)'] == 'QObject.Virtual.event', got)
-    expect(got['virtual event(QEvent*,int)'] == 'QObject.Virtual.event__QEvent_Int32', got)
-    expect(('QStyle', 'QStyle.Virtual.polish__QWidget') in lock2.unacknowledged(), lock2.unacknowledged())
+    expect(got['virtual event(QEvent*,int)'] == 'QObject.Virtual.event_4_Int32', got)
+    expect(('QStyle', 'QStyle.Virtual.polish_4_QWidget') in lock2.unacknowledged(), lock2.unacknowledged())
     cases.append('callback family names are locked and removals are tombstoned')
     # Modules can see different covariant returns on a shared virtual.
     # The public registration and its internal wire decoder must agree.
@@ -370,7 +544,7 @@ def families():
     key = 'virtual clone()const'
     records = [names.NameLock(names={'QEvent': {key: (public, shape)}})
                for shape in ('() -> QActionEvent', '() -> QChildEvent')]
-    parts = [SimpleNamespace(generator=SimpleNamespace(name_lock=record)) for record in records]
+    parts = [SimpleNamespace(generator=SimpleNamespace(name_lock=record, classes={})) for record in records]
     module_partitions.family_preferences(parts, records[1])
     code = module_partitions.merge_bend([
         f'def {public}.handle() -> U32:\n  {i}\n\ndef Internal.{public}.invoke() -> U32:\n  {i}\n'
@@ -393,29 +567,31 @@ def package():
     source = (ROOT / 'packages/qt612/qt.bend').read_text()
     defined = set(re.findall(r'^def ([A-Za-z0-9_.]+)', source, re.M))
     for method, fields in {
-            'QColor.getRgb': ['red', 'green', 'blue', 'alpha'],
-            'QColor.getHsv': ['hue', 'saturation', 'value', 'alpha'],
-            'QColor.getHsl': ['hue', 'saturation', 'lightness', 'alpha'],
-            'QStylePainter.drawText__QRect_Int32_String': ['br'],
-            'QTransform.inverted': ['returnValue', 'invertible'],
+            'QColor.getRgb': ['r', 'g', 'b', 'a'],
+            'QColor.getHsv': ['h', 's', 'v', 'a'],
+            'QColor.getHsl': ['h', 's', 'l', 'a'],
+            'QTransform.inverted': ['result', 'invertible'],
     }.items():
         record = method + '.Result'
         expect(any(row['bend_name'] == method and row['return'] == record for row in generated),
                'Incorrect nominal result type for ' + method)
         expect(all(record + '.' + field in defined for field in fields), 'Missing named output field of ' + record)
+    expect(any(row['bend_name'] == 'QStylePainter.drawText_4_QRect' and row['return'] == 'QRect'
+               for row in generated), 'Single-output drawText must return QRect')
     clone = re.search(r'^def QEvent\.Virtual\.clone\.handle\((.*)$', source, re.M)
-    expect(clone and '~f: S -> Action(QChildEvent)' in clone[1], 'Unexpected event clone handler result')
-    expect({'QObject.setObjectName', 'QPushButton.resize__Int32_Int32', 'QPushButton.resize__QSize',
-            'QPainter.drawLine__QLine', 'QPainter.drawLine__QLineF', 'QUrl.port__Int32'} <= public,
+    expect(clone and '~f: S -> Action(Maybe<&2, QChildEvent>)' in clone[1], 'Unexpected event clone handler result')
+    expect({'QObject.setObjectName', 'QPushButton.resize_3', 'QPushButton.resize',
+            'QPainter.drawLine_2_QLine', 'QPainter.drawLine_2_QLineF', 'QUrl.port_2'} <= public,
            'Missing original method or overload names')
     expect(defined.isdisjoint({'QObject.set_object_name', 'QPainter.draw_linef', 'QUrl.port_or',
-                               'QPushButton.resize__q_size'}), 'Unexpected pre-release aliases')
+                               'QPushButton.resize__q_size', 'QPushButton.resize__QSize', 'QPushButton.resize__Int32_Int32',
+                               'QPainter.drawLine__QLine', 'QUrl.port__Int32'}), 'Unexpected pre-release aliases')
     internal_painters = [name for name in defined
                          if name.endswith('.sharedPainter') or '.Virtual.sharedPainter' in name]
     expect(not internal_painters, f'Qt-internal sharedPainter API remains: {internal_painters[:5]}')
     # Native signals are Signal declarations named like the signal, as in PySide.
     signals = {m['bend_name'] for m in generated if 'signal' in m}
-    expect({'QAbstractSlider.rangeChanged', 'QObject.destroyed', 'QCompleter.activated__String'} <= signals
+    expect({'QAbstractSlider.rangeChanged', 'QObject.destroyed', 'QCompleter.activated_0_String'} <= signals
            and all(m['return'] == 'Signal' for m in generated if 'signal' in m),
            f'Native signal declarations are missing or misnamed: {sorted(signals)[:5]}')
     connectors = sorted(n for n in defined if re.search(r'\.(connect|emit)_[A-Za-z]', n)

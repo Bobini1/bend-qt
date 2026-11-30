@@ -142,7 +142,7 @@ def metadata() -> Qt.Action(Unit):
     named(name)
     +replacement: Qt.QVariant <- Qt.QVariant.fromValue(~Qt.int32(), Qt.Int32{9})
     Qt.QVariant.assign(variant, replacement)
-    Qt.QQmlPropertyMap.insert__String_QVariant(map, "newAfterSnapshot", replacement)
+    Qt.QQmlPropertyMap.insert_3(map, "newAfterSnapshot", replacement)
     stale: Result<&1, &1, U32 & String, Maybe<&2, String>> <- Qt.Action.attempt(Maybe<&2, String>, Qt.QMetaProperty.name(property))
     expected(Maybe<&2, String>, stale, 116)
     stale: Result<&1, &1, U32 & String, Maybe<&2, String>> <- Qt.Action.attempt(Maybe<&2, String>, Qt.QMetaProperty.name(nested))
@@ -154,7 +154,7 @@ def metadata() -> Qt.Action(Unit):
 
 def values() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +size: Qt.QSize <- Qt.QSize.new__Int32_Int32(Qt.Int32{123}, Qt.Int32{456})
+    +size: Qt.QSize <- Qt.QSize.new_2(Qt.Int32{123}, Qt.Int32{456})
     value: Qt.QVariant <- Qt.QVariant.fromValue(~Qt.QSize.arg(), size)
     Qt.QSize.destroy(size)
     +restored: Qt.QSize <- Qt.QVariant.toValue(~Qt.QSize.arg(), value)

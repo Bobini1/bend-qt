@@ -114,7 +114,7 @@ def failed_scope(+view: Qt.QListView) -> Qt.Action(Unit):
     stale(model)
 
 def child_model(view: Qt.QListView, parent: Qt.QObject) -> Qt.Action(Qt.QStringListModel):
-  Qt.QStringListModel.with(Qt.QStringListModel, Qt.QStringListModel.new__QObject(Some{parent}), value => attach(view, value))
+  Qt.QStringListModel.with(Qt.QStringListModel, Qt.QStringListModel.new_1_Maybe_QObject(Some{parent}), value => attach(view, value))
 
 def ancestor(+view: Qt.QListView) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -229,12 +229,12 @@ def rejected_selection(+view: Qt.QListView, original: Qt.QItemSelectionModel, in
     pins(4)
 
 def incompatible_selection(view: Qt.QListView, original: Qt.QItemSelectionModel, other: Qt.QStringListModel) -> Qt.Action(Unit):
-  Qt.QItemSelectionModel.with(Unit, Qt.QItemSelectionModel.new__QAbstractItemModel_QObject(Qt.QStringListModel.as_QAbstractItemModel(other), None{}), invalid => rejected_selection(view, original, invalid))
+  Qt.QItemSelectionModel.with(Unit, Qt.QItemSelectionModel.new_2(Qt.QStringListModel.as_QAbstractItemModel(other), None{}), invalid => rejected_selection(view, original, invalid))
 
 def selection_model(+view: Qt.QListView, +model: Qt.QStringListModel) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QListView.setModel(view, Some{Qt.QStringListModel.as_QAbstractItemModel(model)})
-    +original: Qt.QItemSelectionModel <- Qt.QItemSelectionModel.with(Qt.QItemSelectionModel, Qt.QItemSelectionModel.new__QAbstractItemModel_QObject(Qt.QStringListModel.as_QAbstractItemModel(model), None{}), value => attach_selection(view, value))
+    +original: Qt.QItemSelectionModel <- Qt.QItemSelectionModel.with(Qt.QItemSelectionModel, Qt.QItemSelectionModel.new_2(Qt.QStringListModel.as_QAbstractItemModel(model), None{}), value => attach_selection(view, value))
     pins(3)
     Qt.QStringListModel.with(Unit, Qt.QStringListModel.new(), other => incompatible_selection(view, original, other))
     # setModel also replaces selectionModel. Its old retention must disappear

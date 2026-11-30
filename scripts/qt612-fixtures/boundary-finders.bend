@@ -20,7 +20,7 @@ def copied(+original: Qt.QTextBoundaryFinder, +copy: Qt.QTextBoundaryFinder) -> 
     text(copy, "hello world")
 
 def original(+finder: Qt.QTextBoundaryFinder) -> Qt.Action(Unit):
-  Qt.QTextBoundaryFinder.with(Unit, Qt.QTextBoundaryFinder.new__QTextBoundaryFinder(finder), copy => copied(finder, copy))
+  Qt.QTextBoundaryFinder.with(Unit, Qt.QTextBoundaryFinder.new_1(finder), copy => copied(finder, copy))
 
 def assignment_result(+source: Qt.QTextBoundaryFinder, +destination: Qt.QTextBoundaryFinder, result: Qt.QTextBoundaryFinder) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -42,7 +42,7 @@ def swapped(+first: Qt.QTextBoundaryFinder, +second: Qt.QTextBoundaryFinder) -> 
     text(second, "hello world")
 
 def swap_first(+first: Qt.QTextBoundaryFinder) -> Qt.Action(Unit):
-  Qt.QTextBoundaryFinder.with(Unit, Qt.QTextBoundaryFinder.withWorkingBuffer__QTextBoundaryFinder_BoundaryType_String_UInt64(Qt.QTextBoundaryFinder.BoundaryType.Word(), "other string", Qt.UInt64{64, 0}), second => swapped(first, second))
+  Qt.QTextBoundaryFinder.with(Unit, Qt.QTextBoundaryFinder.withWorkingBuffer_3_UInt64(Qt.QTextBoundaryFinder.BoundaryType.Word(), "other string", Qt.UInt64{64, 0}), second => swapped(first, second))
 
 def raw_prefix(+finder: Qt.QTextBoundaryFinder) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -55,10 +55,10 @@ def raw_prefix(+finder: Qt.QTextBoundaryFinder) -> Qt.Action(Unit):
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QTextBoundaryFinder.with(Unit, Qt.QTextBoundaryFinder.withWorkingBuffer__QTextBoundaryFinder_BoundaryType_String_UInt64(Qt.QTextBoundaryFinder.BoundaryType.Word(), "hello world", Qt.UInt64{64, 0}), finder => original(finder))
-    Qt.QTextBoundaryFinder.with(Unit, Qt.QTextBoundaryFinder.withWorkingBuffer__QTextBoundaryFinder_BoundaryType_String_UInt64(Qt.QTextBoundaryFinder.BoundaryType.Word(), "hello source", Qt.UInt64{64, 0}), finder => assignment(finder))
-    Qt.QTextBoundaryFinder.with(Unit, Qt.QTextBoundaryFinder.withWorkingBuffer__QTextBoundaryFinder_BoundaryType_String(Qt.QTextBoundaryFinder.BoundaryType.Word(), "hello world"), finder => swap_first(finder))
-    Qt.QTextBoundaryFinder.with(Unit, Qt.QTextBoundaryFinder.withWorkingBuffer__QTextBoundaryFinder_BoundaryType_String_Int64_UInt64(Qt.QTextBoundaryFinder.BoundaryType.Grapheme(), "a😀z", Qt.Int64{3, 0}, Qt.UInt64{16, 0}), finder => raw_prefix(finder))
+    Qt.QTextBoundaryFinder.with(Unit, Qt.QTextBoundaryFinder.withWorkingBuffer_3_UInt64(Qt.QTextBoundaryFinder.BoundaryType.Word(), "hello world", Qt.UInt64{64, 0}), finder => original(finder))
+    Qt.QTextBoundaryFinder.with(Unit, Qt.QTextBoundaryFinder.withWorkingBuffer_3_UInt64(Qt.QTextBoundaryFinder.BoundaryType.Word(), "hello source", Qt.UInt64{64, 0}), finder => assignment(finder))
+    Qt.QTextBoundaryFinder.with(Unit, Qt.QTextBoundaryFinder.withWorkingBuffer(Qt.QTextBoundaryFinder.BoundaryType.Word(), "hello world"), finder => swap_first(finder))
+    Qt.QTextBoundaryFinder.with(Unit, Qt.QTextBoundaryFinder.withWorkingBuffer_4(Qt.QTextBoundaryFinder.BoundaryType.Grapheme(), "a😀z", Qt.Int64{3, 0}, Qt.UInt64{16, 0}), finder => raw_prefix(finder))
     objects: U32 <- Qt.Runtime.liveObjects()
     require(U32.is_eq(objects, 0), "Boundary finder backing leaked handles")
     Qt.Action.lift(Unit, IO.print("QT612_BOUNDARY_FINDERS_OK working_buffer=1 text=1 copy=1 assignment=1 swap=1 cleanup=1"))

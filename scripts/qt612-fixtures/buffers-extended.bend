@@ -25,10 +25,10 @@ def check_bytes(expected: List<&2, U32>, value: Qt.QByteArray) -> Qt.Action(Unit
 def compressed(+value: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     size: Qt.Int64 <- Qt.QByteArray.size(value)
-    Qt.QByteArray.with(Unit, Qt.Global.qUncompress__QByteArray_Int64(value, size), decoded => check_bytes(0 <> 255 <> 65 <> 0 <> Nil{}, decoded))
+    Qt.QByteArray.with(Unit, Qt.Global.qUncompress_2(value, size), decoded => check_bytes(0 <> 255 <> 65 <> 0 <> Nil{}, decoded))
 
 def compression(value: Qt.QByteArray) -> Qt.Action(Unit):
-  Qt.QByteArray.with(Unit, Qt.Global.qCompress__QByteArray_Int64_Int32(value, Qt.Int64{4, 0}, Qt.Int32.neg(1)), encoded => compressed(encoded))
+  Qt.QByteArray.with(Unit, Qt.Global.qCompress_3(value, Qt.Int64{4, 0}, Qt.Int32.neg(1)), encoded => compressed(encoded))
 
 def read_alias(+source: Qt.QByteArray, +device: Qt.QBuffer) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -36,14 +36,14 @@ def read_alias(+source: Qt.QByteArray, +device: Qt.QBuffer) -> Qt.Action(Unit):
     require(opened, "Could not open retained input buffer")
     seeked: Bool <- Qt.QBuffer.seek(device, Qt.Int64{1, 0})
     require(seeked, "Could not seek retained input buffer")
-    bad: Result<&1, &1, U32 & String, Qt.Int64> <- Qt.Action.attempt(Qt.Int64, Qt.QBuffer.read__QByteArray_Int64(device, source, Qt.Int64{5, 0}))
+    bad: Result<&1, &1, U32 & String, Qt.Int64> <- Qt.Action.attempt(Qt.Int64, Qt.QBuffer.read_3(device, source, Qt.Int64{5, 0}))
     error(Qt.Int64, bad, 34)
-    count: Qt.Int64 <- Qt.QBuffer.read__QByteArray_Int64(device, source, Qt.Int64{3, 0})
+    count: Qt.Int64 <- Qt.QBuffer.read_3(device, source, Qt.Int64{3, 0})
     require(U32.is_eq(Qt.Int64.lo(count), 3), "Mutable output did not read all available bytes")
     check_bytes(66 <> 67 <> 68 <> 68 <> Nil{}, source)
 
 def aliased(+source: Qt.QByteArray) -> Qt.Action(Unit):
-  Qt.QBuffer.with(Unit, Qt.QBuffer.new__QByteArray_QObject(Some{source}, None{}), device => read_alias(source, device))
+  Qt.QBuffer.with(Unit, Qt.QBuffer.new_2(Some{source}, None{}), device => read_alias(source, device))
 
 def matrix_result(result: List<&2, Qt.F64>) -> Qt.Action(Unit):
   match result:
@@ -65,12 +65,12 @@ def matrix(+value: Qt.QMatrix2x2) -> Qt.Action(Unit):
 
 def connected(+source: Qt.QObject, +target: Qt.QTimer, connection: Qt.QMetaObject.Connection) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QTimer.setInterval__Int32(target, Qt.Int32{10000})
+    Qt.QTimer.setInterval_2_Int32(target, Qt.Int32{10000})
     Qt.QTimer.setSingleShot(target, True{})
     Qt.QObject.setObjectName(source, "Native slot 🎵")
     active: Bool <- Qt.QTimer.isActive(target)
     require(active, "Native string-signature connection did not invoke its slot")
-    disconnected: Bool <- Qt.QObject.disconnect__QMetaObject_Connection(connection)
+    disconnected: Bool <- Qt.QObject.disconnect_1_QMetaObject_Connection(connection)
     require(disconnected, "Native connection handle did not disconnect")
     Qt.QTimer.stop(target)
     Qt.QObject.setObjectName(source, "Disconnected")
@@ -78,7 +78,7 @@ def connected(+source: Qt.QObject, +target: Qt.QTimer, connection: Qt.QMetaObjec
     require(Bool.not(last), "Native slot remained connected")
 
 def connect(+source: Qt.QObject, +target: Qt.QTimer) -> Qt.Action(Unit):
-  Qt.QMetaObject.Connection.with(Unit, Qt.QObject.connect__QObject_String_QObject_String_Qt_ConnectionType(source, "2objectNameChanged(QString)", Qt.QTimer.as_QObject(target), "1start()", Qt.Qt.ConnectionType.AutoConnection()), connection => connected(source, target, connection))
+  Qt.QMetaObject.Connection.with(Unit, Qt.QObject.connect_5_String(source, "2objectNameChanged(QString)", Qt.QTimer.as_QObject(target), "1start()", Qt.Qt.ConnectionType.AutoConnection()), connection => connected(source, target, connection))
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

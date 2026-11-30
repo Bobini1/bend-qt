@@ -17,7 +17,7 @@ def matrix(+stream: Qt.QDataStream, +values: Qt.ArrayView_float, indices: List<&
 
 def uniforms(+state: Qt.QSGMaterialShader.RenderState, +bytes: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +stream: Qt.QDataStream <- Qt.QDataStream.new__QByteArray_QIODeviceBase_OpenModeFlag(Some{bytes}, Qt.QIODeviceBase.OpenModeFlag.WriteOnly())
+    +stream: Qt.QDataStream <- Qt.QDataStream.new_2(Some{bytes}, Qt.QIODeviceBase.OpenModeFlag.WriteOnly())
     Qt.QDataStream.setByteOrder(stream, Qt.QDataStream.ByteOrder.LittleEndian())
     Qt.QDataStream.setFloatingPointPrecision(stream, Qt.QDataStream.FloatingPointPrecision.SinglePrecision())
     +transform: Qt.QMatrix4x4 <- Qt.QSGMaterialShader.RenderState.combinedMatrix(state)
@@ -69,7 +69,7 @@ def shader(unit: Unit, mode: Qt.QSGRendererInterface.RenderMode) -> Qt.Action(Ma
     +prefix: String <- Qt.CallbackProbe.materialShaderPrefix()
     Qt.QSGMaterialShader.configureShaderFile(value, Qt.QSGMaterialShader.Stage.VertexStage(), prefix ++ ".vert.qsb")
     Qt.QSGMaterialShader.configureShaderFile(value, Qt.QSGMaterialShader.Stage.FragmentStage(), prefix ++ ".frag.qsb")
-    Qt.QSGMaterialShader.setFlag__QSGMaterialShader_Flag(value, Qt.QSGMaterialShader.Flag.UpdatesGraphicsPipelineState())
+    Qt.QSGMaterialShader.setFlag(value, Qt.QSGMaterialShader.Flag.UpdatesGraphicsPipelineState())
     Qt.QSGMaterialShader.Virtual.updateUniformData.handle(~Unit, ~update_uniforms, value, Unit{})
     Qt.QSGMaterialShader.Virtual.updateGraphicsPipelineState.handle(~Unit, ~pipeline, value, Unit{})
     return Some{value}
@@ -81,17 +81,17 @@ def identity(unit: Unit) -> Qt.Action(Maybe<&2, Qt.QSGMaterialType>):
 
 def node(+rectangle: Qt.QRectF, +attributes: Qt.QSGGeometry.AttributeSet) -> Qt.Action(Qt.QSGNode):
   do Qt.Action<Qt.QSGNode>:
-    +geometry: Qt.QSGGeometry <- Qt.QSGGeometry.new__QSGGeometry_AttributeSet_Int32(attributes, Qt.Int32{4})
+    +geometry: Qt.QSGGeometry <- Qt.QSGGeometry.new(attributes, Qt.Int32{4})
     Qt.QSGGeometry.updateRectGeometry(geometry, rectangle)
     +material: Qt.QSGMaterial <- Qt.QSGMaterial.newOverride()
-    Qt.QSGMaterial.setFlag__QSGMaterial_Flag(material, Qt.QSGMaterial.Flag.Blending())
+    Qt.QSGMaterial.setFlag(material, Qt.QSGMaterial.Flag.Blending())
     Qt.QSGMaterial.Virtual.type.handle(~Unit, ~identity, material, Unit{})
     Qt.QSGMaterial.Virtual.createShader.handle(~Unit, ~shader, material, Unit{})
     +value: Qt.QSGGeometryNode <- Qt.QSGGeometryNode.new()
     Qt.QSGGeometryNode.setGeometry(value, geometry)
     Qt.QSGGeometryNode.setMaterial(value, material)
-    Qt.QSGGeometryNode.setFlag(value, Qt.QSGNode.Flag.OwnsGeometry(), True{})
-    Qt.QSGGeometryNode.setFlag(value, Qt.QSGNode.Flag.OwnsMaterial(), True{})
+    Qt.QSGGeometryNode.setFlag_3(value, Qt.QSGNode.Flag.OwnsGeometry(), True{})
+    Qt.QSGGeometryNode.setFlag_3(value, Qt.QSGNode.Flag.OwnsMaterial(), True{})
     return Qt.QSGGeometryNode.as_QSGNode(value)
 
 def painted_node(old: Maybe<&2, Qt.QSGNode>) -> Qt.Action(Maybe<&2, Qt.QSGNode>):
@@ -100,7 +100,7 @@ def painted_node(old: Maybe<&2, Qt.QSGNode>) -> Qt.Action(Maybe<&2, Qt.QSGNode>)
     case None{}:
       do Qt.Action<Maybe<&2, Qt.QSGNode>>:
         +width: Qt.F64 <- Qt.F64.fromString("32")
-        +rectangle: Qt.QRectF <- Qt.QRectF.new__F64_F64_F64_F64(Qt.F64{0, 0}, Qt.F64{0, 0}, width, width)
+        +rectangle: Qt.QRectF <- Qt.QRectF.new_4(Qt.F64{0, 0}, Qt.F64{0, 0}, width, width)
         +attributes: Qt.QSGGeometry.AttributeSet <- Qt.QSGGeometry.defaultAttributes_Point2D()
         created: Qt.QSGNode <- node(rectangle, attributes)
         return Some{created}
@@ -116,7 +116,7 @@ def pixel(+color: Qt.QColor) -> Qt.Action(Unit):
     require(Bool.not(U32.is_lt(Qt.Int32.word(red), 127)) && U32.is_lt(Qt.Int32.word(red), 130) && U32.is_eq(Qt.Int32.word(green), 0) && Bool.not(U32.is_lt(Qt.Int32.word(blue), 63)) && U32.is_lt(Qt.Int32.word(blue), 66), "Custom material uniform or additive pipeline pixels changed")
 
 def image(value: Qt.QImage) -> Qt.Action(Unit):
-  Qt.QColor.with(Unit, Qt.QImage.pixelColor__Int32_Int32(value, Qt.Int32{10}, Qt.Int32{10}), color => pixel(color))
+  Qt.QColor.with(Unit, Qt.QImage.pixelColor_3(value, Qt.Int32{10}, Qt.Int32{10}), color => pixel(color))
 
 def item(+window: Qt.QQuickWindow, +value: Qt.QQuickItem) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -124,7 +124,7 @@ def item(+window: Qt.QQuickWindow, +value: Qt.QQuickItem) -> Qt.Action(Unit):
     +width: Qt.F64 <- Qt.F64.fromString("32")
     Qt.QQuickItem.setWidth(value, width)
     Qt.QQuickItem.setHeight(value, width)
-    Qt.QQuickItem.setFlag__QQuickItem_Flag_Bool(value, Qt.QQuickItem.Flag.ItemHasContents(), True{})
+    Qt.QQuickItem.setFlag_3(value, Qt.QQuickItem.Flag.ItemHasContents(), True{})
     Qt.QQuickWindow.show(window)
     Qt.QImage.with(Unit, Qt.QQuickWindow.grabWindow(window), image)
     Qt.QQuickItem.update(value)
@@ -133,10 +133,10 @@ def item(+window: Qt.QQuickWindow, +value: Qt.QQuickItem) -> Qt.Action(Unit):
 
 def window(+value: Qt.QQuickWindow) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QQuickWindow.resize__Int32_Int32(value, Qt.Int32{32}, Qt.Int32{32})
+    Qt.QQuickWindow.resize_3(value, Qt.Int32{32}, Qt.Int32{32})
     Qt.QColor.with(Unit, Qt.QColor.fromString("#000040"), color => Qt.QQuickWindow.setColor(value, color))
-    content: Qt.QQuickItem <- Qt.Action.requireSome(Qt.QQuickItem, Qt.QQuickWindow.contentItem(value))
-    Qt.QQuickItem.with(Unit, Qt.QQuickItem.newOverride__QQuickItem(Some{content}), child => item(value, child))
+    content: Qt.QQuickItem <- Qt.QQuickWindow.contentItem(value)
+    Qt.QQuickItem.with(Unit, Qt.QQuickItem.newOverride_1(Some{content}), child => item(value, child))
 
 def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

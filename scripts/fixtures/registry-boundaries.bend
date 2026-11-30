@@ -25,7 +25,7 @@ def consume(urls: List<&2, Qt.QUrl>) -> Qt.Action(Unit):
 def outputs() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +mime: Qt.QMimeData <- Qt.QMimeData.new()
-    +url: Qt.QUrl <- Qt.QUrl.new__String_QUrl_ParsingMode("https://example.org/limit", Qt.QUrl.ParsingMode.TolerantMode())
+    +url: Qt.QUrl <- Qt.QUrl.new_2("https://example.org/limit", Qt.QUrl.ParsingMode.TolerantMode())
     Qt.QMimeData.setUrls(mime, [url, url])
     Qt.List_QUrl.with(Unit, Qt.QMimeData.urls(mime), consume)
     rolled_back: Bool <- Qt.CallbackProbe.outputRollbackAtLimit(mime)

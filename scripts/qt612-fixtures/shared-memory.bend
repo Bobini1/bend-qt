@@ -25,7 +25,7 @@ def readonly(+view: Qt.MemoryView) -> Qt.Action(Unit):
 def attachment(+memory: Qt.QSharedMemory, key: String) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QSharedMemory.setKey(memory, key)
-    attached: Bool <- Qt.QSharedMemory.attach__QSharedMemory_AccessMode(memory, Qt.QSharedMemory.AccessMode.ReadOnly())
+    attached: Bool <- Qt.QSharedMemory.attach_2(memory, Qt.QSharedMemory.AccessMode.ReadOnly())
     require(attached, "Read-only shared-memory attachment failed")
     Qt.MemoryView.with(Unit, Qt.QSharedMemory.data(memory), view => readonly(view))
 
@@ -39,7 +39,7 @@ def mapped(+view: Qt.MemoryView, +memory: Qt.QSharedMemory, key: String) -> Qt.A
 def memory(+value: Qt.QSharedMemory, +key: String) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QSharedMemory.setKey(value, key)
-    created: Bool <- Qt.QSharedMemory.create__Int64(value, Qt.Int64{4, 0})
+    created: Bool <- Qt.QSharedMemory.create(value, Qt.Int64{4, 0})
     require(created, "Shared-memory segment creation failed")
     Qt.MemoryView.with(Unit, Qt.QSharedMemory.data(value), view => mapped(view, value, key))
     detached: Bool <- Qt.QSharedMemory.detach(value)

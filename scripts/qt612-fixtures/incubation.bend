@@ -36,7 +36,7 @@ def root(value: Qt.QObject) -> Qt.Action(Unit):
 def changed_controller(+engine: Qt.QQmlEngine, +controller: Qt.QQmlIncubationController, +flag: Qt.IncubationFlag) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.IncubationFlag.store(flag, True{})
-    waiting: Chan(Result<&1, &1, U32 & String, Unit>) <- Qt.Action.lift(Chan(Result<&1, &1, U32 & String, Unit>), IO.fork(Result<&1, &1, U32 & String, Unit>, Qt.run(Unit, Qt.QQmlIncubationController.incubateWhile__IncubationFlag(controller, flag))))
+    waiting: Chan(Result<&1, &1, U32 & String, Unit>) <- Qt.Action.lift(Chan(Result<&1, &1, U32 & String, Unit>), IO.fork(Result<&1, &1, U32 & String, Unit>, Qt.run(Unit, Qt.QQmlIncubationController.incubateWhile(controller, flag))))
     Qt.Action.lift(Unit, IO.sleep(2))
     Qt.QQmlEngine.setIncubationController(engine, None{})
     detached: Maybe<&2, Qt.QQmlEngine> <- Qt.QQmlIncubationController.engine(controller)
@@ -47,7 +47,7 @@ def changed_controller(+engine: Qt.QQmlEngine, +controller: Qt.QQmlIncubationCon
 
 def canceled(+engine: Qt.QQmlEngine, +controller: Qt.QQmlIncubationController, +incubator: Qt.QQmlIncubator, +flag: Qt.IncubationFlag) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    waiting: Chan(Result<&1, &1, U32 & String, Unit>) <- Qt.Action.lift(Chan(Result<&1, &1, U32 & String, Unit>), IO.fork(Result<&1, &1, U32 & String, Unit>, Qt.run(Unit, Qt.QQmlIncubationController.incubateWhile__IncubationFlag_Int32(controller, flag, Qt.Int32{4294967295}))))
+    waiting: Chan(Result<&1, &1, U32 & String, Unit>) <- Qt.Action.lift(Chan(Result<&1, &1, U32 & String, Unit>), IO.fork(Result<&1, &1, U32 & String, Unit>, Qt.run(Unit, Qt.QQmlIncubationController.incubateWhile_3(controller, flag, Qt.Int32{4294967295}))))
     Qt.Action.lift(Unit, IO.sleep(2))
     busy_engine: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QQmlEngine.destroy(engine))
     expected(16, busy_engine)
@@ -59,7 +59,7 @@ def canceled(+engine: Qt.QQmlEngine, +controller: Qt.QQmlIncubationController, +
     loading: Bool <- Qt.QQmlIncubator.isLoading(incubator)
     require(loading, "Cancellation did not interrupt pending incubation")
     changed_controller(engine, controller, flag)
-    Qt.QQmlIncubationController.incubateWhile__IncubationFlag(controller, flag)
+    Qt.QQmlIncubationController.incubateWhile(controller, flag)
     ready: Bool <- Qt.QQmlIncubator.isReady(incubator)
     require(ready, "Incubation did not resume to Ready")
     Qt.QObject.with(Unit, Qt.Action.requireSome(Qt.QObject, Qt.QQmlIncubator.object(incubator)), root)
@@ -67,7 +67,7 @@ def canceled(+engine: Qt.QQmlEngine, +controller: Qt.QQmlIncubationController, +
 
 def flag(+engine: Qt.QQmlEngine, +controller: Qt.QQmlIncubationController, +incubator: Qt.QQmlIncubator, +flag: Qt.IncubationFlag) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QQmlIncubationController.incubateWhile__IncubationFlag_Int32(controller, flag, Qt.Int32{1})
+    Qt.QQmlIncubationController.incubateWhile_3(controller, flag, Qt.Int32{1})
     loading: Bool <- Qt.QQmlIncubator.isLoading(incubator)
     ready: Bool <- Qt.QQmlIncubator.isReady(incubator)
     require(loading, loading_message(ready))
@@ -75,7 +75,7 @@ def flag(+engine: Qt.QQmlEngine, +controller: Qt.QQmlIncubationController, +incu
 
 def incubator(engine: Qt.QQmlEngine, controller: Qt.QQmlIncubationController, component: Qt.QQmlComponent, +incubator: Qt.QQmlIncubator) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QQmlComponent.create__QQmlIncubator_QQmlContext_QQmlContext(component, incubator, None{}, None{})
+    Qt.QQmlComponent.create_4(component, incubator, None{}, None{})
     loading: Bool <- Qt.QQmlIncubator.isLoading(incubator)
     require(loading, "QML creation unexpectedly ran synchronously")
     Qt.IncubationFlag.with(Unit, Qt.IncubationFlag.new(True{}), value => flag(engine, controller, incubator, value))
@@ -96,7 +96,7 @@ def controller(+engine: Qt.QQmlEngine, +controller: Qt.QQmlIncubationController)
     Qt.QQmlEngine.setIncubationController(engine, Some{controller})
     attached: Qt.QQmlEngine <- Qt.Action.requireSome(Qt.QQmlEngine, Qt.QQmlIncubationController.engine(controller))
     require(U32.is_eq(Qt.QQmlEngine.word(attached), Qt.QQmlEngine.word(engine)), "Idle controller lost its engine association")
-    Qt.QQmlComponent.with(Unit, Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{}), value => component(engine, controller, value))
+    Qt.QQmlComponent.with(Unit, Qt.QQmlComponent.new_2_Maybe_QObject(engine, None{}), value => component(engine, controller, value))
 
 def engine(+engine: Qt.QQmlEngine) -> Qt.Action(Unit):
   Qt.QQmlIncubationController.with(Unit, Qt.QQmlIncubationController.new(), value => controller(engine, value))

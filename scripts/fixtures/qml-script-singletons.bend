@@ -36,21 +36,21 @@ def image_factory(state: Unit, engine: Qt.QQmlEngine) -> Qt.Action(Qt.QJSValue):
 
 def qml_text(+engine: Qt.QQmlEngine) -> Qt.Action(String):
   do Qt.Action<String>:
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new_2_Maybe_QObject(engine, None{})
     data: Qt.QByteArray <- Qt.QByteArray.fromUtf8("import QtQml\nimport Bend.ScriptSingletons 1.0\nQtObject { property string text: Data.answer + ':' + Data.answer }")
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, data, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "Script singleton QML did not compile")
-    root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{}))
-    value: Qt.QVariant <- Qt.QQmlProperty.read__QObject_String(root, "text")
+    root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create_2_Maybe_QQmlContext(component, None{}))
+    value: Qt.QVariant <- Qt.QQmlProperty.read_2(root, "text")
     Qt.QVariant.toString(value)
 
 def one_engine(+registration: Qt.Qml.RegistrationHandle) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +engine: Qt.QQmlEngine <- Qt.QQmlEngine.new()
     +value: Qt.QJSValue <- Qt.QQmlEngine.singletonInstance(~Qt.QJSValue.arg(), engine, "Bend.ScriptSingletons", "Data")
-    +answer: Qt.QJSValue <- Qt.QJSValue.property__String(value, "answer")
+    +answer: Qt.QJSValue <- Qt.QJSValue.property_2_String(value, "answer")
     number: Qt.Int32 <- Qt.QJSValue.toInt(answer)
     require(U32.is_eq(Qt.Int32.word(number), 42), "Script singleton lost its JavaScript object")
     held: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.Qml.RegistrationHandle.destroy(registration))
@@ -108,7 +108,7 @@ def external_data() -> Qt.Action(Unit):
     +value: Qt.QJSValue <- Qt.QQmlEngine.singletonInstance(~Qt.QJSValue.arg(), engine, "Bend.ScriptImage", "Data")
     +boxed: Qt.QVariant <- Qt.QJSValue.toVariant(value)
     +image: Qt.QImage <- Qt.QVariant.toValue(~Qt.QImage.arg(), boxed)
-    +color: Qt.QColor <- Qt.QImage.pixelColor__Int32_Int32(image, Qt.Int32{0}, Qt.Int32{0})
+    +color: Qt.QColor <- Qt.QImage.pixelColor_3(image, Qt.Int32{0}, Qt.Int32{0})
     red: Qt.Int32 <- Qt.QColor.red(color)
     require(U32.is_eq(Qt.Int32.word(red), 255), "Script singleton lost external image backing after its callback returned")
     Qt.QColor.destroy(color)

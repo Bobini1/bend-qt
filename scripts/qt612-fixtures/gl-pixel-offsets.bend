@@ -18,12 +18,12 @@ def verify(bytes: Qt.QByteArray) -> Qt.Action(Unit):
 
 def read(+functions: Qt.QOpenGLFunctions_3_2_Core, +bytes: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QOpenGLFunctions_3_2_Core.glGetTexImage(functions, 3553, Qt.Int32{0}, 6408, 5121, bytes)
+    Qt.QOpenGLFunctions_3_2_Core.glGetTexImage_6_QByteArray(functions, 3553, Qt.Int32{0}, 6408, 5121, bytes)
     verify(bytes)
 
 def upload(functions: Qt.QOpenGLFunctions_3_2_Core, pixels: Maybe<&2, Qt.QByteArray>) -> Qt.Action(Unit):
   # GL_TEXTURE_2D, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE
-  Qt.QOpenGLFunctions_3_2_Core.glTexImage2D(functions, 3553, Qt.Int32{0}, Qt.Int32{32856}, Qt.Int32{1}, Qt.Int32{1}, Qt.Int32{0}, 6408, 5121, pixels)
+  Qt.QOpenGLFunctions_3_2_Core.glTexImage2D_10_Maybe_QByteArray(functions, 3553, Qt.Int32{0}, Qt.Int32{32856}, Qt.Int32{1}, Qt.Int32{1}, Qt.Int32{0}, 6408, 5121, pixels)
 
 def missing_unpack_buffer(result: Result<&1, &1, U32 & String, Unit>) -> Qt.Action(Unit):
   match result:
@@ -35,7 +35,7 @@ def host_pixels(+functions: Qt.QOpenGLFunctions_3_2_Core) -> Qt.Action(Unit):
     upload(functions, None{})
     width: Qt.Int32 <- Qt.QOpenGLFunctions_3_2_Core.glGetTexLevelParameteriv(functions, 3553, Qt.Int32{0}, 4096)
     require(U32.is_eq(Qt.Int32.word(width), 1), "Absent host pixels did not allocate a texture level")
-    offset: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QOpenGLFunctions_3_2_Core.glTexImage2D_bufferOffset(functions, 3553, Qt.Int32{0}, Qt.Int32{32856}, Qt.Int32{1}, Qt.Int32{1}, Qt.Int32{0}, 6408, 5121, Qt.GLBufferOffset{0, 0}))
+    offset: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QOpenGLFunctions_3_2_Core.glTexImage2D_10_GLBufferOffset(functions, 3553, Qt.Int32{0}, Qt.Int32{32856}, Qt.Int32{1}, Qt.Int32{1}, Qt.Int32{0}, 6408, 5121, Qt.GLBufferOffset{0, 0}))
     missing_unpack_buffer(offset)
     Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8("abcd"), source => upload(functions, Some{source}))
     Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8("0000"), destination => read(functions, destination))
@@ -49,10 +49,10 @@ def host_texture(+value: Qt.QOpenGLTexture) -> Qt.Action(Unit):
 
 def texture(+buffer: Qt.QOpenGLBuffer, +value: Qt.QOpenGLTexture) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QOpenGLTexture.setSize__Int32_Int32(value, Qt.Int32{1}, Qt.Int32{1})
+    Qt.QOpenGLTexture.setSize_3(value, Qt.Int32{1}, Qt.Int32{1})
     Qt.QOpenGLTexture.setFormat(value, Qt.QOpenGLTexture.TextureFormat.RGBA8_UNorm())
     Qt.QOpenGLTexture.allocateStorage(value)
-    Qt.QOpenGLTexture.setData__QOpenGLTexture_PixelFormat_QOpenGLTexture_PixelType_QByteArray_QOpenGLPixelTransferOptions_bufferOffset(value, Qt.QOpenGLTexture.PixelFormat.RGBA(), Qt.QOpenGLTexture.PixelType.UInt8(), Qt.GLBufferOffset{4, 0}, None{})
+    Qt.QOpenGLTexture.setData_5_GLBufferOffset(value, Qt.QOpenGLTexture.PixelFormat.RGBA(), Qt.QOpenGLTexture.PixelType.UInt8(), Qt.GLBufferOffset{4, 0}, None{})
     Qt.QOpenGLBuffer.release(buffer)
     Qt.QOpenGLTexture.bind(value)
     Qt.QOpenGLFunctions_3_2_Core.with(Unit, Qt.QOpenGLFunctions_3_2_Core.new(), functions =>
@@ -64,8 +64,8 @@ def buffer(+value: Qt.QOpenGLBuffer) -> Qt.Action(Unit):
     require(created, "Pixel buffer creation failed")
     bound: Bool <- Qt.QOpenGLBuffer.bind(value)
     require(bound, "Pixel buffer binding failed")
-    Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8("xxxxabcd"), bytes => Qt.QOpenGLBuffer.allocate__QByteArray_Int32(value, bytes, Qt.Int32{8}))
-    Qt.QOpenGLTexture.with(Unit, Qt.QOpenGLTexture.new__QOpenGLTexture_Target(Qt.QOpenGLTexture.Target.Target2D()), native => texture(value, native))
+    Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8("xxxxabcd"), bytes => Qt.QOpenGLBuffer.allocate_3(value, bytes, Qt.Int32{8}))
+    Qt.QOpenGLTexture.with(Unit, Qt.QOpenGLTexture.new_1_QOpenGLTexture_Target(Qt.QOpenGLTexture.Target.Target2D()), native => texture(value, native))
 
 def context(+value: Qt.QOpenGLContext, surface: Qt.QSurface) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -73,8 +73,8 @@ def context(+value: Qt.QOpenGLContext, surface: Qt.QSurface) -> Qt.Action(Unit):
     require(created, "GL context creation failed")
     current: Bool <- Qt.QOpenGLContext.makeCurrent(value, surface)
     require(current, "GL context could not become current")
-    Qt.QOpenGLTexture.with(Unit, Qt.QOpenGLTexture.new__QOpenGLTexture_Target(Qt.QOpenGLTexture.Target.Target2D()), native => host_texture(native))
-    Qt.QOpenGLBuffer.with(Unit, Qt.QOpenGLBuffer.new__QOpenGLBuffer_Type(Qt.QOpenGLBuffer.Type.PixelUnpackBuffer()), native => buffer(native))
+    Qt.QOpenGLTexture.with(Unit, Qt.QOpenGLTexture.new_1_QOpenGLTexture_Target(Qt.QOpenGLTexture.Target.Target2D()), native => host_texture(native))
+    Qt.QOpenGLBuffer.with(Unit, Qt.QOpenGLBuffer.new_1_QOpenGLBuffer_Type(Qt.QOpenGLBuffer.Type.PixelUnpackBuffer()), native => buffer(native))
     Qt.QOpenGLContext.doneCurrent(value)
 
 def surface(+value: Qt.QOffscreenSurface) -> Qt.Action(Unit):

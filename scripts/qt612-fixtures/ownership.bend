@@ -62,7 +62,7 @@ def born_child(+parent: Qt.QObject, +child: Qt.QObject) -> Qt.Action(Qt.QObject)
 
 def constructor_parent(+parent: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +child: Qt.QObject <- Qt.QObject.with(Qt.QObject, Qt.QObject.new__QObject(Some{parent}), value => born_child(parent, value))
+    +child: Qt.QObject <- Qt.QObject.with(Qt.QObject, Qt.QObject.new_1(Some{parent}), value => born_child(parent, value))
     Qt.QObject.setObjectName(child, "Constructor-owned child")
     Qt.QObject.setParent(child, None{})
     Qt.QObject.destroy(child)
@@ -112,7 +112,7 @@ def main_window(+window: Qt.QMainWindow) -> Qt.Action(Unit):
 
 def preparented_window(+window: Qt.QMainWindow) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +child: Qt.QWidget <- Qt.QWidget.with(Qt.QWidget, Qt.QWidget.new__QWidget(Some{Qt.QMainWindow.as_QWidget(window)}), value => give_widget(window, value))
+    +child: Qt.QWidget <- Qt.QWidget.with(Qt.QWidget, Qt.QWidget.new_1(Some{Qt.QMainWindow.as_QWidget(window)}), value => give_widget(window, value))
     text: String <- Qt.QWidget.objectName(child)
     require(String.eq(text, "Central🎵"), "Adopting a preparented central widget restored scope ownership")
     +taken: Qt.QWidget <- Qt.Action.requireSome(Qt.QWidget, Qt.QMainWindow.takeCentralWidget(window))
@@ -143,7 +143,7 @@ def editor_delegate(parent: Maybe<&2, Qt.QWidget>, index: Qt.QModelIndex, delega
 
 def editor_value(model: Qt.QStandardItemModel, index: Qt.QModelIndex, value: Qt.QVariant) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    accepted: Bool <- Qt.QStandardItemModel.setData__QModelIndex_QVariant(model, index, value)
+    accepted: Bool <- Qt.QStandardItemModel.setData(model, index, value)
     require(accepted, "Could not initialize editor model")
 
 def editor_index(parent: Maybe<&2, Qt.QWidget>, model: Qt.QStandardItemModel, +index: Qt.QModelIndex) -> Qt.Action(Qt.QWidget):
@@ -153,10 +153,10 @@ def editor_index(parent: Maybe<&2, Qt.QWidget>, model: Qt.QStandardItemModel, +i
     return editor
 
 def editor_model(parent: Maybe<&2, Qt.QWidget>, +model: Qt.QStandardItemModel) -> Qt.Action(Qt.QWidget):
-  Qt.QModelIndex.with(Qt.QWidget, Qt.QStandardItemModel.index__Int32_Int32(model, Qt.Int32{0}, Qt.Int32{0}), index => editor_index(parent, model, index))
+  Qt.QModelIndex.with(Qt.QWidget, Qt.QStandardItemModel.index(model, Qt.Int32{0}, Qt.Int32{0}), index => editor_index(parent, model, index))
 
 def create_editor(parent: Maybe<&2, Qt.QWidget>) -> Qt.Action(Qt.QWidget):
-  Qt.QStandardItemModel.with(Qt.QWidget, Qt.QStandardItemModel.new__Int32_Int32(Qt.Int32{1}, Qt.Int32{1}), model => editor_model(parent, model))
+  Qt.QStandardItemModel.with(Qt.QWidget, Qt.QStandardItemModel.new_2(Qt.Int32{1}, Qt.Int32{1}), model => editor_model(parent, model))
 
 def parented_editor(+editor: Qt.QWidget) -> Qt.Action(Qt.QWidget):
   do Qt.Action<Qt.QWidget>:

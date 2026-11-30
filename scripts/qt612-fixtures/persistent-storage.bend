@@ -25,31 +25,31 @@ def content(value: Qt.QByteArray) -> Qt.Action(Unit):
 
 def retained_readers(+source: Qt.QByteArray, +resource: Qt.QResource, +file: Qt.QFile) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    opened: Bool <- Qt.QFile.open__QIODeviceBase_OpenModeFlag(file, Qt.QIODeviceBase.OpenModeFlag.ReadOnly())
+    opened: Bool <- Qt.QFile.open(file, Qt.QIODeviceBase.OpenModeFlag.ReadOnly())
     require(opened, "Resource file did not open")
     valid: Bool <- Qt.QResource.isValid(resource)
     require(valid, "Registered resource was not visible")
     Qt.QByteArray.clear(source)
-    unloaded: Bool <- Qt.QResource.unregisterResource__QByteArray_String(source, "")
+    unloaded: Bool <- Qt.QResource.unregisterResource_2_QByteArray(source, "")
     require(Bool.not(unloaded), "Qt failed to report the outstanding resource reader")
     Qt.QByteArray.with(Unit, Qt.QResource.uncompressedData(resource), content)
     Qt.QByteArray.with(Unit, Qt.QFile.readAll(file), content)
 
 def retained_resource(+source: Qt.QByteArray, +resource: Qt.QResource) -> Qt.Action(Unit):
-  Qt.QFile.with(Unit, Qt.QFile.new__String(":/lifetime/message.txt"), file => retained_readers(source, resource, file))
+  Qt.QFile.with(Unit, Qt.QFile.new_1_String(":/lifetime/message.txt"), file => retained_readers(source, resource, file))
 
 def resource(+source: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    loaded: Bool <- Qt.QResource.registerResource__QByteArray_String(source, "")
+    loaded: Bool <- Qt.QResource.registerResource_2_QByteArray(source, "")
     require(loaded, "Validated RCC registration failed")
-    Qt.QResource.with(Unit, Qt.QResource.new__String(":/lifetime/message.txt"), value => retained_resource(source, value))
+    Qt.QResource.with(Unit, Qt.QResource.new_1(":/lifetime/message.txt"), value => retained_resource(source, value))
 
 def translation(+source: Qt.QByteArray, +translator: Qt.QTranslator) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    loaded: Bool <- Qt.QTranslator.load__QByteArray_Int32(translator, source, Qt.Int32{134})
+    loaded: Bool <- Qt.QTranslator.load_3_QByteArray(translator, source, Qt.Int32{134})
     require(loaded, "Owned translation snapshot failed to load")
     Qt.QByteArray.clear(source)
-    text: String <- Qt.QTranslator.translate__String_String(translator, "Lifetime", "Source")
+    text: String <- Qt.QTranslator.translate(translator, "Lifetime", "Source")
     require(String.eq(text, "Retained translation"), "Translator read mutated or released input data")
 
 def logging_name(name: Maybe<&2, String>) -> Qt.Action(Unit):
@@ -64,7 +64,7 @@ def logging(value: Qt.QLoggingCategory) -> Qt.Action(Unit):
 
 def malformed(source: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    loaded: Bool <- Qt.QResource.registerResource__QByteArray_String(source, "")
+    loaded: Bool <- Qt.QResource.registerResource_2_QByteArray(source, "")
     require(Bool.not(loaded), "Malformed RCC data reached Qt's unchecked reader")
 
 def optional_text(value: Maybe<&2, String>, expected: String) -> Qt.Action(Unit):
@@ -94,13 +94,13 @@ def context(+value: Qt.QMessageLogContext) -> Qt.Action(Unit):
     null_text(missing)
 
 def logger(+value: Qt.QMessageLogger) -> Qt.Action(Unit):
-  Qt.QMessageLogger.info__String(value, "QT612_LOGGER_STORAGE_OK")
+  Qt.QMessageLogger.info(value, "QT612_LOGGER_STORAGE_OK")
 
 def contexts() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.Global.qSetMessagePattern("%{file}|%{line}|%{function}|%{category}|%{message}")
-    Qt.QMessageLogContext.with(Unit, Qt.QMessageLogContext.new__String_Int32_String_String("sample." ++ "cpp", Qt.Int32{42}, "sample", "bend.context"), value => context(value))
-    Qt.QMessageLogger.with(Unit, Qt.QMessageLogger.new__String_Int32_String_String("logger." ++ "cpp", Qt.Int32{9}, "logger", "bend.logger"), value => logger(value))
+    Qt.QMessageLogContext.with(Unit, Qt.QMessageLogContext.new_4("sample." ++ "cpp", Qt.Int32{42}, "sample", "bend.context"), value => context(value))
+    Qt.QMessageLogger.with(Unit, Qt.QMessageLogger.new_4("logger." ++ "cpp", Qt.Int32{9}, "logger", "bend.logger"), value => logger(value))
     Qt.Global.qSetMessagePattern("%{if-category}%{category}: %{endif}%{message}")
 
 def demo() -> Qt.Action(Unit):
@@ -110,7 +110,7 @@ def demo() -> Qt.Action(Unit):
     Qt.QByteArray.with(Unit, Qt.QByteArray.fromBytes(113 <> 114 <> 101 <> 115 <> Nil{}), malformed)
     Qt.QByteArray.with(Unit, Qt.QByteArray.fromBytes(translation_bytes()), source =>
       Qt.QTranslator.with(Unit, Qt.QTranslator.new(), value => translation(source, value)))
-    Qt.QLoggingCategory.with(Unit, Qt.QLoggingCategory.new__String("bend.retained." ++ "category"), logging)
+    Qt.QLoggingCategory.with(Unit, Qt.QLoggingCategory.new("bend.retained." ++ "category"), logging)
     contexts()
     objects: U32 <- Qt.Runtime.liveObjects()
     pins: U32 <- Qt.Runtime.liveRetentions()

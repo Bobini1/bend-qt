@@ -12,7 +12,7 @@ def check_interface(+widget: Qt.QWidget, value: Qt.QAccessibleWidget, mode: Bool
     Qt.CallbackProbe.accessibleOwnership(value, mode)
 
 def widget(+widget: Qt.QWidget, mode: Bool) -> Qt.Action(Unit):
-  Qt.QAccessibleWidget.with(Unit, Qt.QAccessibleWidget.new__QWidget(widget), value => check_interface(widget, value, mode))
+  Qt.QAccessibleWidget.with(Unit, Qt.QAccessibleWidget.new(widget), value => check_interface(widget, value, mode))
 
 def stale(result: Result<&1, &1, U32 & String, Bool>) -> Qt.Action(Unit):
   match result:
@@ -34,14 +34,14 @@ def moved_base(+value: Qt.QStringConverter, source: Qt.QStringDecoder) -> Qt.Act
     stale(gone)
 
 def move_base(+source: Qt.QStringDecoder) -> Qt.Action(Unit):
-  Qt.QStringConverter.with(Unit, Qt.QStringConverter.new(Qt.QStringDecoder.as_QStringConverter(source)), value => moved_base(value, source))
+  Qt.QStringConverter.with(Unit, Qt.QStringConverter.new_1(Qt.QStringDecoder.as_QStringConverter(source)), value => moved_base(value, source))
 
 def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QWidget.with(Unit, Qt.QWidget.new(), value => widget(value, False{}))
     Qt.QWidget.with(Unit, Qt.QWidget.new(), value => widget(value, True{}))
     Qt.QIODeviceBase.with(Unit, Qt.QIODeviceBase.new(), value => Qt.Action.pure(Unit, Unit{}))
-    Qt.QStringDecoder.with(Unit, Qt.QStringDecoder.new__String("UTF-8"), source => move_base(source))
+    Qt.QStringDecoder.with(Unit, Qt.QStringDecoder.new_1_String("UTF-8"), source => move_base(source))
     objects: U32 <- Qt.Runtime.liveObjects()
     edges: U32 <- Qt.Runtime.liveRetentions()
     require(U32.is_eq(objects, 0) && U32.is_eq(edges, 0), "Protected destructor construction leaked native objects")

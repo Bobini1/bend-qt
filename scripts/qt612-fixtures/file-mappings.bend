@@ -20,7 +20,7 @@ def mapping(+view: Qt.MemoryView, +file: Qt.QTemporaryFile) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QByteArray.with(Unit, Qt.MemoryView.read(view, Qt.UInt64{0, 0}, Qt.UInt64{4, 0}), value => bytes(value, "abcd"))
     Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8("XY"), value => Qt.MemoryView.write(view, Qt.UInt64{1, 0}, value))
-    blocked: Result<&1, &1, U32 & String, Bool> <- Qt.Action.attempt(Bool, Qt.QTemporaryFile.resize__Int64(file, Qt.Int64{1, 0}))
+    blocked: Result<&1, &1, U32 & String, Bool> <- Qt.Action.attempt(Bool, Qt.QTemporaryFile.resize_2_QTemporaryFile(file, Qt.Int64{1, 0}))
     error(Bool, 16, blocked)
     Qt.QTemporaryFile.close(file)
     Qt.QByteArray.with(Unit, Qt.MemoryView.read(view, Qt.UInt64{0, 0}, Qt.UInt64{4, 0}), value => bytes(value, "aXYd"))
@@ -33,22 +33,22 @@ def file(+value: Qt.QTemporaryFile) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     opened: Bool <- Qt.QTemporaryFile.open(value)
     require(opened, "Temporary file did not open")
-    written: Qt.Int64 <- Qt.QTemporaryFile.write__String(value, "abcd")
+    written: Qt.Int64 <- Qt.QTemporaryFile.write_2_String(value, "abcd")
     require(U32.is_eq(Qt.Int64.lo(written), 4), "Temporary file write failed")
     flushed: Bool <- Qt.QTemporaryFile.flush(value)
     require(flushed, "Temporary file flush failed")
-    Qt.MemoryView.with(Unit, Qt.QTemporaryFile.map__Int64_Int64(value, Qt.Int64{0, 0}, Qt.Int64{4, 0}), view => mapping(view, value))
+    Qt.MemoryView.with(Unit, Qt.QTemporaryFile.map(value, Qt.Int64{0, 0}, Qt.Int64{4, 0}), view => mapping(view, value))
     reopened: Bool <- Qt.QTemporaryFile.open(value)
     require(reopened, "File mapping retained file storage after cleanup")
-    Qt.MemoryView.with(Unit, Qt.QTemporaryFile.map__Int64_Int64(value, Qt.Int64{0, 0}, Qt.Int64{4, 0}), view => Qt.Action.pure(Unit, Unit{}))
-    resized: Bool <- Qt.QTemporaryFile.resize__Int64(value, Qt.Int64{2, 0})
+    Qt.MemoryView.with(Unit, Qt.QTemporaryFile.map(value, Qt.Int64{0, 0}, Qt.Int64{4, 0}), view => Qt.Action.pure(Unit, Unit{}))
+    resized: Bool <- Qt.QTemporaryFile.resize_2_QTemporaryFile(value, Qt.Int64{2, 0})
     require(resized, "Scoped mapping cleanup did not permit resizing")
 
 def buffer_view(+view: Qt.MemoryView, +array: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8("XY"), value => Qt.MemoryView.write(view, Qt.UInt64{1, 0}, value))
     bytes(array, "aXYd")
-    Qt.QByteArray.resize__Int64(array, Qt.Int64{1, 0})
+    Qt.QByteArray.resize(array, Qt.Int64{1, 0})
     stale: Result<&1, &1, U32 & String, Qt.QByteArray> <- Qt.Action.attempt(Qt.QByteArray, Qt.MemoryView.read(view, Qt.UInt64{0, 0}, Qt.UInt64{1, 0}))
     error(Qt.QByteArray, 116, stale)
 

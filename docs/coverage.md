@@ -202,7 +202,7 @@ error does not affect an outer successful call. ENOSYS (`Qt.Virtual.base`) is
 the reserved request for the C++ base implementation of a nonabstract virtual.
 String and byte arguments own their storage, recursively through containers,
 rather than keeping shallow aliases to external raw storage.
-`QMetaObject.newInstance__QGenericArgument_QGenericArgument_QGenericArgument_QGenericArgument_QGenericArgument_QGenericArgument_QGenericArgument_QGenericArgument_QGenericArgument_QGenericArgument` has checked generic-argument bindings. Constructing an
+`QMetaObject.newInstance_11` has checked generic-argument bindings. Constructing an
 empty raw QMetaObject record and private base-class construction remain
 unavailable. Pending deferred deletions run during application teardown.
 Keyed RHI cleanup handlers use stable native keys and track the cleanup phase

@@ -24,7 +24,7 @@ def red(+color: Qt.QColor) -> Qt.Action(Unit):
     require(U32.is_eq(Qt.Int32.word(r), 255) && U32.is_eq(Qt.Int32.word(g), 0), "Image no longer aliases its live pixels")
 
 def red_image(image: Qt.QImage) -> Qt.Action(Unit):
-  Qt.QColor.with(Unit, Qt.QImage.pixelColor__Int32_Int32(image, Qt.Int32{0}, Qt.Int32{0}), color => red(color))
+  Qt.QColor.with(Unit, Qt.QImage.pixelColor_3(image, Qt.Int32{0}, Qt.Int32{0}), color => red(color))
 
 def write_red(bytes: Qt.QByteArray, view: Qt.MemoryView) -> Qt.Action(Unit):
   Qt.MemoryView.write(view, Qt.UInt64{0, 0}, bytes)
@@ -42,7 +42,7 @@ def alias_image(+buffer: Qt.ImageBuffer, +image: Qt.QImage) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.MemoryView.with(Unit, Qt.ImageBuffer.bytes(buffer), paint_buffer)
     red_image(image)
-    Qt.QImage.with(Unit, Qt.QImage.new__QImage(image), copy => retained_copy(buffer, image, copy))
+    Qt.QImage.with(Unit, Qt.QImage.new_1_QImage(image), copy => retained_copy(buffer, image, copy))
 
 def alias_buffer(+buffer: Qt.ImageBuffer) -> Qt.Action(Unit):
   Qt.QImage.with(Unit, Qt.QImage.fromBuffer(buffer, Qt.Int32{2}, Qt.Int32{1}, Qt.QImage.Format.Format_RGBA8888()), image => alias_image(buffer, image))

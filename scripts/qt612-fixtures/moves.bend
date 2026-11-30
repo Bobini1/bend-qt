@@ -17,14 +17,14 @@ def moved_directory(+value: Qt.QTemporaryDir, source: Qt.QTemporaryDir, +path: S
     require(String.eq(actual, path), "Move changed the temporary directory")
     stale: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QTemporaryDir.path(source))
     error(String, 116, stale)
-    exists: Bool <- Qt.QFileInfo.exists__String(path)
+    exists: Bool <- Qt.QFileInfo.exists_1_String(path)
     require(exists, "Moved-from cleanup removed the directory")
 
 def directory(+source: Qt.QTemporaryDir) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +path: String <- Qt.QTemporaryDir.path(source)
-    Qt.QTemporaryDir.with(Unit, Qt.QTemporaryDir.new__QTemporaryDir(source), value => moved_directory(value, source, path))
-    exists: Bool <- Qt.QFileInfo.exists__String(path)
+    Qt.QTemporaryDir.with(Unit, Qt.QTemporaryDir.new_1_QTemporaryDir(source), value => moved_directory(value, source, path))
+    exists: Bool <- Qt.QFileInfo.exists_1_String(path)
     require(Bool.not(exists), "Moved directory was not removed on cleanup")
 
 def moved_blocker(+value: Qt.QSignalBlocker, source: Qt.QSignalBlocker, +object: Qt.QObject) -> Qt.Action(Unit):
@@ -42,7 +42,7 @@ def moved_blocker(+value: Qt.QSignalBlocker, source: Qt.QSignalBlocker, +object:
 
 def blocker(+source: Qt.QSignalBlocker, +object: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QSignalBlocker.with(Unit, Qt.QSignalBlocker.new__QSignalBlocker(source), value => moved_blocker(value, source, object))
+    Qt.QSignalBlocker.with(Unit, Qt.QSignalBlocker.new_1_QSignalBlocker(source), value => moved_blocker(value, source, object))
     blocked: Bool <- Qt.QObject.signalsBlocked(object)
     require(Bool.not(blocked), "Moved blocker cleanup did not restore signals")
 
@@ -59,8 +59,8 @@ def assigned_blocker(+target: Qt.QSignalBlocker, +source: Qt.QSignalBlocker, +fi
 
 def assignment(+first: Qt.QObject, +second: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QSignalBlocker.with(Unit, Qt.QSignalBlocker.new__QObject(first), target =>
-      Qt.QSignalBlocker.with(Unit, Qt.QSignalBlocker.new__QObject(second), source => assigned_blocker(target, source, first, second)))
+    Qt.QSignalBlocker.with(Unit, Qt.QSignalBlocker.new_1_QObject(first), target =>
+      Qt.QSignalBlocker.with(Unit, Qt.QSignalBlocker.new_1_QObject(second), source => assigned_blocker(target, source, first, second)))
     blocked: Bool <- Qt.QObject.signalsBlocked(second)
     require(Bool.not(blocked), "Assigned blocker cleanup did not restore signals")
 
@@ -68,7 +68,7 @@ def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QTemporaryDir.with(Unit, Qt.QTemporaryDir.new(), value => directory(value))
     Qt.QObject.with(Unit, Qt.QObject.new(), +object =>
-      Qt.QSignalBlocker.with(Unit, Qt.QSignalBlocker.new__QObject(object), source => blocker(source, object)))
+      Qt.QSignalBlocker.with(Unit, Qt.QSignalBlocker.new_1_QObject(object), source => blocker(source, object)))
     Qt.QObject.with(Unit, Qt.QObject.new(), first =>
       Qt.QObject.with(Unit, Qt.QObject.new(), second => assignment(first, second)))
     objects: U32 <- Qt.Runtime.liveObjects()

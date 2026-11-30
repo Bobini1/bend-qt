@@ -22,8 +22,8 @@ def equal(state: Unit, other: Qt.Qt3DRender.QTextureImageDataGenerator) -> Qt.Ac
 
 def installed(+generator: Qt.Qt3DRender.QTextureImageDataGenerator) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.Qt3DRender.QTextureImageDataGenerator.Virtual.operator__.handle(~Unit, ~image, generator, Unit{})
-    Qt.Qt3DRender.QTextureImageDataGenerator.Virtual.operator____Qt3DRender_QTextureImageDataGenerator.handle(~Unit, ~equal, generator, Unit{})
+    Qt.Qt3DRender.QTextureImageDataGenerator.Virtual.operator___4_NoArgs.handle(~Unit, ~image, generator, Unit{})
+    Qt.Qt3DRender.QTextureImageDataGenerator.Virtual.operator___4_Qt3DRender_QTextureImageDataGenerator.handle(~Unit, ~equal, generator, Unit{})
 
 # Qt calls the operators on its own thread too: the handlers then run on the
 # main thread while the probe runs a Qt event loop.

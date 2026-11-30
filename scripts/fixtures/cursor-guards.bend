@@ -44,8 +44,8 @@ def refused(guard: Qt.QOverrideCursorGuard) -> Qt.Action(Unit):
 def cases() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     empty()
-    +wait: Qt.QCursor <- Qt.QCursor.new__Qt_CursorShape(Qt.Qt.CursorShape.WaitCursor())
-    +busy: Qt.QCursor <- Qt.QCursor.new__Qt_CursorShape(Qt.Qt.CursorShape.BusyCursor())
+    +wait: Qt.QCursor <- Qt.QCursor.new_1_Qt_CursorShape(Qt.Qt.CursorShape.WaitCursor())
+    +busy: Qt.QCursor <- Qt.QCursor.new_1_Qt_CursorShape(Qt.Qt.CursorShape.BusyCursor())
     +outer: Qt.QOverrideCursorGuard <- Qt.QOverrideCursorGuard.new(wait)
     Qt.scoped(Unit, nested(busy))
     active: Bool <- Qt.QOverrideCursorGuard.isActive(outer)
@@ -70,7 +70,7 @@ def escaped(+cursor: Qt.QCursor) -> Qt.Action(Qt.QOverrideCursorGuard):
 
 def kept() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +cursor: Qt.QCursor <- Qt.QCursor.new__Qt_CursorShape(Qt.Qt.CursorShape.WaitCursor())
+    +cursor: Qt.QCursor <- Qt.QCursor.new_1_Qt_CursorShape(Qt.Qt.CursorShape.WaitCursor())
     +guard: Qt.QOverrideCursorGuard <- Qt.scoped(Qt.QOverrideCursorGuard, escaped(cursor))
     current: U32 <- shape()
     require(U32.is_eq(current, Qt.Qt.CursorShape.word(Qt.Qt.CursorShape.WaitCursor())), "Keeping a cursor guard restored it too early")

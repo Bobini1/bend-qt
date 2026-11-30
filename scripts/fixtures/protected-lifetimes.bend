@@ -140,12 +140,12 @@ def default_printer_engines() -> Qt.Action(Unit):
 
 def image_engine() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +image: Qt.QImage <- Qt.QImage.new__Int32_Int32_QImage_Format(Qt.Int32{2}, Qt.Int32{2}, Qt.QImage.Format.Format_ARGB32())
+    +image: Qt.QImage <- Qt.QImage.new_3(Qt.Int32{2}, Qt.Int32{2}, Qt.QImage.Format.Format_ARGB32())
     +engine: Qt.QPaintEngine <- Qt.Action.requireSome(Qt.QPaintEngine, Qt.QImage.paintEngine(image))
     kind: Qt.QPaintEngine.Type <- Qt.QPaintEngine.type(engine)
     require(U32.is_eq(Qt.QPaintEngine.Type.word(kind), Qt.QPaintEngine.Type.word(Qt.QPaintEngine.Type.Raster())), "Native image paint engine was not usable")
-    +copy: Qt.QImage <- Qt.QImage.new__QImage(image)
-    Qt.QImage.fill__U32(image, 4278190335)
+    +copy: Qt.QImage <- Qt.QImage.new_1_QImage(image)
+    Qt.QImage.fill_2_U32(image, 4278190335)
     stale: Result<&1, &1, U32 & String, Qt.QPaintEngine.Type> <- Qt.Action.attempt(Qt.QPaintEngine.Type, Qt.QPaintEngine.type(engine))
     expected(Qt.QPaintEngine.Type, stale, 116)
     +current: Qt.QPaintEngine <- Qt.Action.requireSome(Qt.QPaintEngine, Qt.QImage.paintEngine(image))
@@ -156,9 +156,9 @@ def image_engine() -> Qt.Action(Unit):
 
 def painter_engine() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    image: Qt.QImage <- Qt.QImage.new__Int32_Int32_QImage_Format(Qt.Int32{2}, Qt.Int32{2}, Qt.QImage.Format.Format_ARGB32())
+    image: Qt.QImage <- Qt.QImage.new_3(Qt.Int32{2}, Qt.Int32{2}, Qt.QImage.Format.Format_ARGB32())
     device: Qt.QPaintDevice <- Qt.QImage.as_QPaintDevice(image)
-    +painter: Qt.QPainter <- Qt.QPainter.new__QPaintDevice(device)
+    +painter: Qt.QPainter <- Qt.QPainter.new_1(device)
     +engine: Qt.QPaintEngine <- Qt.Action.requireSome(Qt.QPaintEngine, Qt.QPainter.paintEngine(painter))
     kind: Qt.QPaintEngine.Type <- Qt.QPaintEngine.type(engine)
     require(U32.is_eq(Qt.QPaintEngine.Type.word(kind), Qt.QPaintEngine.Type.word(Qt.QPaintEngine.Type.Raster())), "Native painter engine was not usable")

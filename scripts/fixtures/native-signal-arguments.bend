@@ -64,7 +64,7 @@ def emitted(+object: Qt.QObject, +button: Qt.QPushButton, color: Qt.QColor, +tit
     require(expired, "Native argument copies outlived their callback scope")
 
 def emit_values(+object: Qt.QObject, button: Qt.QPushButton) -> Qt.Action(Unit):
-  Qt.QColor.with(Unit, Qt.QColor.new__String("red"), color =>
+  Qt.QColor.with(Unit, Qt.QColor.new_1_String("red"), color =>
     Qt.QVariant.with(Unit, Qt.QVariant.fromString("Map"), title =>
       Qt.QVariant.with(Unit, Qt.QVariant.fromInt32(Qt.Int32{42}),
         count => emitted(object, button, color, title, count))))

@@ -64,7 +64,7 @@ def connection(+value: Qt.QDBusConnection) -> Qt.Action(Qt.QDBusConnectionInterf
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QDBusConnectionInterface.with(Unit,
-      Qt.QDBusConnection.with(Qt.QDBusConnectionInterface, Qt.QDBusConnection.connectToBus__QDBusConnection_BusType_String(Qt.QDBusConnection.BusType.SessionBus(), "bend-qt-replies"), value => connection(value)), value => interface(value))
+      Qt.QDBusConnection.with(Qt.QDBusConnectionInterface, Qt.QDBusConnection.connectToBus_2_QDBusConnection_BusType(Qt.QDBusConnection.BusType.SessionBus(), "bend-qt-replies"), value => connection(value)), value => interface(value))
     pins: U32 <- Qt.Runtime.liveRetentions()
     objects: U32 <- Qt.Runtime.liveObjects()
     require(U32.is_eq(pins, 0) && U32.is_eq(objects, 0), "DBus reply scopes leaked leases")

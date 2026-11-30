@@ -159,7 +159,7 @@ def raw_received(self: Qt.QObject, text: String, bytes: Qt.QByteArray,
     require(String.eq(text, "Raw") && String.eq(byte_text, "Raw"), "Signal retained fromRawData storage")
     raw_mapping(mapping)
     document: Qt.QJsonDocument <- Qt.QJsonDocument.fromVariant(value)
-    encoded: Qt.QByteArray <- Qt.QJsonDocument.toJson__QJsonDocument_JsonFormat(document, Qt.QJsonDocument.JsonFormat.Compact())
+    encoded: Qt.QByteArray <- Qt.QJsonDocument.toJson_2(document, Qt.QJsonDocument.JsonFormat.Compact())
     text: String <- Qt.QByteArray.utf8(encoded)
     require(String.eq(text, "{\"values\":[\"Raw\",\"Raw\"]}"), "Nested QVariant retained fromRawData storage")
     bump(self, True{})

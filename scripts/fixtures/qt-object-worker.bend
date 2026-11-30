@@ -64,8 +64,8 @@ def objects() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +value: Qt.ObjectType.Instance(WorkerObject()) <- Qt.ObjectType.new(~WorkerObject())
     +self: Qt.QObject = Qt.ObjectType.as_QObject(~WorkerObject(), value)
-    +setter_probe: Qt.QObject <- Qt.QObject.new__QObject(None{})
-    +notify_probe: Qt.QObject <- Qt.QObject.new__QObject(None{})
+    +setter_probe: Qt.QObject <- Qt.QObject.new_1(None{})
+    +notify_probe: Qt.QObject <- Qt.QObject.new_1(None{})
     Qt.Property.set(~stored(), self, Qt.Int32{5})
     Qt.Property.handleGetter(~computed(), ~Unit, ~getter, self, Unit{})
     Qt.Property.handleSetter(~written(), ~Qt.QObject, ~setter, self, setter_probe)

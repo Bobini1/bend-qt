@@ -19,7 +19,7 @@ def format_reply(mode: U32, format: Qt.QVideoFrameFormat) -> Qt.Action(Qt.QVideo
   match mode:
     case 1: Qt.Action.fail(Qt.QVideoFrameFormat, 41, "Intentional format handler failure")
     case 2: Qt.QVideoFrameFormat.new()
-    case _: Qt.QVideoFrameFormat.new__QVideoFrameFormat(format)
+    case _: Qt.QVideoFrameFormat.new_1(format)
 
 def frame_format(state: Video) -> Qt.Action(Qt.QVideoFrameFormat):
   match state:
@@ -34,7 +34,7 @@ def map_reply(buffer: Qt.QAbstractVideoBuffer, planes: Qt.QAbstractVideoBuffer.M
   do Qt.Action<Qt.QAbstractVideoBuffer.MapData>:
     nested: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QAbstractVideoBuffer.unmap(buffer))
     reentrant_rejected(nested)
-    Qt.QAbstractVideoBuffer.MapData.new__QAbstractVideoBuffer_MapData(planes)
+    Qt.QAbstractVideoBuffer.MapData.new_1(planes)
 
 def mapped_planes(state: Video, mode: Qt.QVideoFrame.MapMode) -> Qt.Action(Qt.QAbstractVideoBuffer.MapData):
   match state:
@@ -81,7 +81,7 @@ def mapped_copy(buffer: Qt.QAbstractVideoBuffer, +copy: Qt.QAbstractVideoBuffer.
     check_view(buffer, copy, values)
 
 def mapped(buffer: Qt.QAbstractVideoBuffer, data: Qt.QAbstractVideoBuffer.MapData) -> Qt.Action(Unit):
-  Qt.QAbstractVideoBuffer.MapData.with(Unit, Qt.QAbstractVideoBuffer.MapData.new__QAbstractVideoBuffer_MapData(data), copy => mapped_copy(buffer, copy))
+  Qt.QAbstractVideoBuffer.MapData.with(Unit, Qt.QAbstractVideoBuffer.MapData.new_1(data), copy => mapped_copy(buffer, copy))
 
 def rendered_frame(image: Qt.QImage) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -103,7 +103,7 @@ def shared_frame(+buffer: Qt.QAbstractVideoBuffer, +frame: Qt.QVideoFrame, +copy
     rejected(Unit, gone, 116)
 
 def frame(buffer: Qt.QAbstractVideoBuffer, +value: Qt.QVideoFrame) -> Qt.Action(Unit):
-  Qt.QVideoFrame.with(Unit, Qt.QVideoFrame.new__QVideoFrame(value), copy => shared_frame(buffer, value, copy))
+  Qt.QVideoFrame.with(Unit, Qt.QVideoFrame.new_1_QVideoFrame(value), copy => shared_frame(buffer, value, copy))
 
 def buffer_checks(+buffer: Qt.QAbstractVideoBuffer) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -198,12 +198,12 @@ def with_format(extent: U32, pitch: U32, format: Qt.QVideoFrameFormat) -> Qt.Act
 
 def with_size(+size: Qt.QSize) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QVideoFrameFormat.with(Unit, Qt.QVideoFrameFormat.new__QSize_QVideoFrameFormat_PixelFormat(size, Qt.QVideoFrameFormat.PixelFormat.Format_RGBA8888()), format => with_format(16, 8, format))
-    Qt.QVideoFrameFormat.with(Unit, Qt.QVideoFrameFormat.new__QSize_QVideoFrameFormat_PixelFormat(size, Qt.QVideoFrameFormat.PixelFormat.Format_YUV420P()), format => with_format(6, 2, format))
+    Qt.QVideoFrameFormat.with(Unit, Qt.QVideoFrameFormat.new_2(size, Qt.QVideoFrameFormat.PixelFormat.Format_RGBA8888()), format => with_format(16, 8, format))
+    Qt.QVideoFrameFormat.with(Unit, Qt.QVideoFrameFormat.new_2(size, Qt.QVideoFrameFormat.PixelFormat.Format_YUV420P()), format => with_format(6, 2, format))
 
 def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QSize.with(Unit, Qt.QSize.new__Int32_Int32(Qt.Int32{2}, Qt.Int32{2}), size => with_size(size))
+    Qt.QSize.with(Unit, Qt.QSize.new_2(Qt.Int32{2}, Qt.Int32{2}), size => with_size(size))
     objects: U32 <- Qt.Runtime.liveObjects()
     pins: U32 <- Qt.Runtime.liveRetentions()
     require(U32.is_eq(objects, 0) && U32.is_eq(pins, 0), "Video mapping leaked handles or leases")

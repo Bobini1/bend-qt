@@ -113,7 +113,7 @@ Use Qt's native touch synthesis inside an Action scope:
 def tap(window: Qt.QWindow) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     device: Qt.QPointingDevice <- Qt.QTest.createTouchDevice()
-    +point: Qt.QPoint <- Qt.QPoint.new__Int32_Int32(Qt.Int32{20}, Qt.Int32{30})
+    +point: Qt.QPoint <- Qt.QPoint.new_2(Qt.Int32{20}, Qt.Int32{30})
     +sequence: Qt.QTest.QTouchEventSequence <- Qt.QTest.touchEvent(window, device)
     Qt.QTest.QTouchEventSequence.press(sequence, Qt.Int32{0}, point)
     accepted: Bool <- Qt.QTest.QTouchEventSequence.commit(sequence)

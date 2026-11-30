@@ -41,7 +41,7 @@ def native_tree_deletion(+tree: Qt.QTreeWidget, +iterator: Qt.QTreeWidgetItemIte
     error(Qt.QTreeWidgetItem, stale, 116)
 
 def tree(+value: Qt.QTreeWidget) -> Qt.Action(Unit):
-  Qt.QTreeWidgetItemIterator.with(Unit, Qt.QTreeWidgetItemIterator.new__QTreeWidget_QTreeWidgetItemIterator_IteratorFlag(value, Qt.QTreeWidgetItemIterator.IteratorFlag.All()), iterator => native_tree_deletion(value, iterator))
+  Qt.QTreeWidgetItemIterator.with(Unit, Qt.QTreeWidgetItemIterator.new_2_QTreeWidget(value, Qt.QTreeWidgetItemIterator.IteratorFlag.All()), iterator => native_tree_deletion(value, iterator))
 
 def native_document_deletion(+document: Qt.QTextDocument, +block: Qt.QTextBlock, +iterator: Qt.QTextBlock.iterator) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -68,7 +68,7 @@ def destroyed_guard(document: Qt.QTextDocument, +blocker: Qt.QSignalBlocker) -> 
     Qt.QSignalBlocker.dismiss(blocker)
 
 def guarded_document(+value: Qt.QTextDocument) -> Qt.Action(Unit):
-  Qt.QSignalBlocker.with(Unit, Qt.QSignalBlocker.new__QObject(Qt.QTextDocument.as_QObject(value)), blocker => destroyed_guard(value, blocker))
+  Qt.QSignalBlocker.with(Unit, Qt.QSignalBlocker.new_1_QObject(Qt.QTextDocument.as_QObject(value)), blocker => destroyed_guard(value, blocker))
 
 def registration(stage: U32, derived: Bool) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -91,7 +91,7 @@ def inspect_region(region: Qt.QRegion, reject: Bool) -> Qt.Action(Unit):
     region_body(reject)
 
 def scroll(pixmap: Qt.QPixmap) -> Qt.Action(Qt.QRegion):
-  Qt.QPixmap.scroll__Int32_Int32_Int32_Int32_Int32_Int32(pixmap,
+  Qt.QPixmap.scroll_7(pixmap,
     Qt.Int32{1}, Qt.Int32{0}, Qt.Int32{0}, Qt.Int32{0}, Qt.Int32{8}, Qt.Int32{8})
 
 def singleton_cleanup(+pixmap: Qt.QPixmap) -> Qt.Action(Unit):
@@ -108,13 +108,13 @@ def singleton_cleanup(+pixmap: Qt.QPixmap) -> Qt.Action(Unit):
 
 def record_cleanup(bytes: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +pair: Qt.QCborValue.fromCbor__QByteArray.Result <- Qt.QCborValue.fromCbor__QByteArray(bytes)
-    +value: Qt.QCborValue = Qt.QCborValue.fromCbor__QByteArray.Result.result(pair)
-    detail: Qt.QCborParserError = Qt.QCborValue.fromCbor__QByteArray.Result.error(pair)
+    +pair: Qt.QCborValue.fromCbor_1_QByteArray.Result <- Qt.QCborValue.fromCbor_1_QByteArray(bytes)
+    +value: Qt.QCborValue = Qt.QCborValue.fromCbor_1_QByteArray.Result.result(pair)
+    detail: Qt.QCborParserError = Qt.QCborValue.fromCbor_1_QByteArray.Result.error(pair)
     Qt.Test.failNextRelease(value)
     failed: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit,
-      Qt.QCborValue.fromCbor__QByteArray.Result.with(Unit,
-        Qt.Action.pure(Qt.QCborValue.fromCbor__QByteArray.Result, pair), ignored => Qt.Action.pure(Unit, Unit{})))
+      Qt.QCborValue.fromCbor_1_QByteArray.Result.with(Unit,
+        Qt.Action.pure(Qt.QCborValue.fromCbor_1_QByteArray.Result, pair), ignored => Qt.Action.pure(Unit, Unit{})))
     error(Unit, failed, 5)
     live: Bool <- Qt.QCborValue.isString(value)
     require(live, "The failed first release did not preserve its owned value")
@@ -141,7 +141,7 @@ def demo() -> Qt.Action(Unit):
     Qt.QTreeWidget.with(Unit, Qt.QTreeWidget.new(), value => tree(value))
     Qt.QTextDocument.with(Unit, Qt.QTextDocument.new(), value => document(value))
     Qt.QTextDocument.with(Unit, Qt.QTextDocument.new(), value => guarded_document(value))
-    Qt.QPixmap.with(Unit, Qt.QPixmap.new__Int32_Int32(Qt.Int32{8}, Qt.Int32{8}), pixmap => singleton_cleanup(pixmap))
+    Qt.QPixmap.with(Unit, Qt.QPixmap.new_2_Int32(Qt.Int32{8}, Qt.Int32{8}), pixmap => singleton_cleanup(pixmap))
     Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8("aA"), record_cleanup)
     Qt.Test.failNextOwnedFinalization()
     allocation: Result<&1, &1, U32 & String, Qt.QSize> <- Qt.Action.attempt(Qt.QSize, Qt.QSize.new())

@@ -2,6 +2,7 @@
 import overload_names
 from documented_parameters import source_names
 from public_parameters import identifiers
+from return_values import FIELD_OWNERSHIP, ownership_note
 
 
 def wire(g, native, outputs):
@@ -72,6 +73,8 @@ def bend(g):
         args = ', '.join(f'v{i}' for i in range(len(fields)))
         lines += [f'type {typ} is Data:', f'  {typ}{{{members}}}', '']
         for i, (name, child) in enumerate(zip(fields, children)):
+            if ownership_note(child):
+                lines.append(FIELD_OWNERSHIP)
             lines += [f'def {typ}.{name}(value: {typ}) -> {child["bend"]}:', '  match value:',
                       f'    case {typ}{{{args}}}: v{i}', '']
         lines += [f'def {ret["project"]}(value: {codec}) -> {typ}:', '  match value:',

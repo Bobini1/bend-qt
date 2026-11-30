@@ -355,10 +355,7 @@ def emit(g):
         '    return Connection{word}', '',
         signals.CONNECTION_OWNERSHIP,
         f'def Signal.connectWith(~signal: Signal, ~S: Data, ~handler: {handler_type}, self: Signal.Sender(signal), connectionType: Qt.ConnectionType, state: S) -> Action(Connection):',
-        '  Internal.Signal.connectWith(~signal, ~S, ~handler, QObject{Signal.word(signal, self)}, connectionType, state)', '',
-        signals.CONNECTION_OWNERSHIP,
-        'def Signal.connectStatelessWith(~signal: Signal, ~handler: SignalArguments.Handler(Signal.arguments(signal)), self: Signal.Sender(signal), connectionType: Qt.ConnectionType) -> Action(Connection):',
-        '  Signal.connectWith(~signal, ~Unit, ~(state => handler), self, connectionType, Unit{})', '']
+        '  Internal.Signal.connectWith(~signal, ~S, ~handler, QObject{Signal.word(signal, self)}, connectionType, state)', '']
     g.emit_effect('Signal.connect_member_raw', [('self', OBJECT), ('declaration', WIRE), ('receiver', OBJECT),
                   ('member', WIRE), ('kind', WORD), ('connectionType', WORD)], CONNECTION, connect_member, has_self=True)
 

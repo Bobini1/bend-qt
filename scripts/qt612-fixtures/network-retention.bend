@@ -19,7 +19,7 @@ def held(device: Qt.QBuffer) -> Qt.Action(Unit):
 def copy_source(+source: Qt.QHttpPart, device: Qt.QIODevice) -> Qt.Action(Qt.QHttpPart):
   do Qt.Action<Qt.QHttpPart>:
     Qt.QHttpPart.setBodyDevice(source, Some{device})
-    Qt.QHttpPart.new__QHttpPart(source)
+    Qt.QHttpPart.new_1(source)
 
 def copied(+copy: Qt.QHttpPart, +device: Qt.QBuffer) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -54,7 +54,7 @@ def multipart(+value: Qt.QHttpMultiPart, +device: Qt.QBuffer) -> Qt.Action(Unit)
 
 def post(+manager: Qt.QNetworkAccessManager, +request: Qt.QNetworkRequest, +multipart: Qt.QHttpMultiPart) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    reply: Qt.QNetworkReply <- Qt.Action.requireSome(Qt.QNetworkReply, Qt.QNetworkAccessManager.post__QNetworkRequest_QHttpMultiPart(manager, request, multipart))
+    reply: Qt.QNetworkReply <- Qt.Action.requireSome(Qt.QNetworkReply, Qt.QNetworkAccessManager.post_3_QHttpMultiPart(manager, request, multipart))
     Qt.QNetworkReply.abort(reply)
     denied: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QHttpMultiPart.destroy(multipart))
     error(Unit, denied, 16)
@@ -64,7 +64,7 @@ def post(+manager: Qt.QNetworkAccessManager, +request: Qt.QNetworkRequest, +mult
     error(Qt.QByteArray, stale, 116)
 
 def request(url: Qt.QUrl) -> Qt.Action(Unit):
-  Qt.QNetworkRequest.with(Unit, Qt.QNetworkRequest.new__QUrl(url), request =>
+  Qt.QNetworkRequest.with(Unit, Qt.QNetworkRequest.new_1_QUrl(url), request =>
     Qt.QNetworkAccessManager.with(Unit, Qt.QNetworkAccessManager.new(), manager =>
       Qt.QHttpMultiPart.with(Unit, Qt.QHttpMultiPart.new(), multipart => post(manager, request, multipart))))
 
@@ -79,7 +79,7 @@ def demo() -> Qt.Action(Unit):
         Qt.QHttpPart.with(Unit, Qt.QHttpPart.new(), source => assignment(target, source, device))))
     Qt.QBuffer.with(Unit, Qt.QBuffer.new(), device =>
       Qt.QHttpMultiPart.with(Unit, Qt.QHttpMultiPart.new(), value => multipart(value, device)))
-    Qt.QUrl.with(Unit, Qt.QUrl.new__String_QUrl_ParsingMode("http://127.0.0.1:1/", Qt.QUrl.ParsingMode.TolerantMode()), value => request(value))
+    Qt.QUrl.with(Unit, Qt.QUrl.new_2("http://127.0.0.1:1/", Qt.QUrl.ParsingMode.TolerantMode()), value => request(value))
     objects: U32 <- Qt.Runtime.liveObjects()
     pins: U32 <- Qt.Runtime.liveRetentions()
     require(U32.is_eq(objects, 0) && U32.is_eq(pins, 0), "HTTP multipart dependencies leaked")

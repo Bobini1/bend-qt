@@ -7,7 +7,7 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
     case False{}: Qt.Action.fail(Unit, 1, message)
 
 def set_value(+record: Qt.QSqlRecord, value: Qt.QVariant) -> Qt.Action(Unit):
-  Qt.QSqlRecord.setValue__String_QVariant(record, "score", value)
+  Qt.QSqlRecord.setValue_3_String(record, "score", value)
 
 # The record is Qt's own, passed by reference and borrowed for the call:
 # Qt reads the new value after the signal returns.

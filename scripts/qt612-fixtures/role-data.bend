@@ -34,7 +34,7 @@ def retained(+buffer: Qt.RoleDataBuffer) -> Qt.Action(Qt.QModelRoleDataSpan):
     +span: Qt.QModelRoleDataSpan <- Qt.RoleDataBuffer.span(buffer)
     pinned: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.RoleDataBuffer.destroy(buffer))
     error(Unit, pinned, 16)
-    +copy: Qt.QModelRoleDataSpan <- Qt.QModelRoleDataSpan.new__QModelRoleDataSpan(span)
+    +copy: Qt.QModelRoleDataSpan <- Qt.QModelRoleDataSpan.new_1_QModelRoleDataSpan(span)
     Qt.QModelRoleDataSpan.destroy(span)
     return copy
 
@@ -42,7 +42,7 @@ def copied(+span: Qt.QModelRoleDataSpan) -> Qt.Action(Unit):
   Qt.QVariant.with(Unit, Qt.QVariant.fromString("retained"), value => checked_span(span, value))
 
 def single(+role: Qt.QModelRoleData) -> Qt.Action(Qt.QModelRoleDataSpan):
-  Qt.QModelRoleDataSpan.new__QModelRoleData(role)
+  Qt.QModelRoleDataSpan.new_1_QModelRoleData(role)
 
 def single_check(+span: Qt.QModelRoleDataSpan) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -56,16 +56,16 @@ def single_check_role_zero(span: Qt.QModelRoleDataSpan) -> Qt.Action(Unit):
 
 def bounds(+buffer: Qt.RoleDataBuffer) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    bad: Result<&1, &1, U32 & String, Qt.QModelRoleDataSpan> <- Qt.Action.attempt(Qt.QModelRoleDataSpan, Qt.QModelRoleDataSpan.new__RoleDataBuffer_Int64(buffer, Qt.Int64{3, 0}))
+    bad: Result<&1, &1, U32 & String, Qt.QModelRoleDataSpan> <- Qt.Action.attempt(Qt.QModelRoleDataSpan, Qt.QModelRoleDataSpan.new_2(buffer, Qt.Int64{3, 0}))
     error(Qt.QModelRoleDataSpan, bad, 34)
-    Qt.QModelRoleDataSpan.with(Unit, Qt.QModelRoleDataSpan.new__RoleDataBuffer_Int64(buffer, Qt.Int64{1, 0}), span => single_check_role_zero(span))
+    Qt.QModelRoleDataSpan.with(Unit, Qt.QModelRoleDataSpan.new_2(buffer, Qt.Int64{1, 0}), span => single_check_role_zero(span))
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QModelRoleDataSpan.with(Unit,
       Qt.RoleDataBuffer.with(Qt.QModelRoleDataSpan, Qt.RoleDataBuffer.new(Qt.Int32{0} <> Qt.Int32{1} <> Nil{}), value => retained(value)), value => copied(value))
     Qt.QModelRoleDataSpan.with(Unit,
-      Qt.QModelRoleData.with(Qt.QModelRoleDataSpan, Qt.QModelRoleData.new__Int32(Qt.Int32{7}), value => single(value)), value => single_check(value))
+      Qt.QModelRoleData.with(Qt.QModelRoleDataSpan, Qt.QModelRoleData.new_1_Int32(Qt.Int32{7}), value => single(value)), value => single_check(value))
     Qt.RoleDataBuffer.with(Unit, Qt.RoleDataBuffer.new(Qt.Int32{0} <> Qt.Int32{1} <> Nil{}), value => bounds(value))
     objects: U32 <- Qt.Runtime.liveObjects()
     pins: U32 <- Qt.Runtime.liveRetentions()

@@ -58,14 +58,14 @@ def swapped(+left: Qt.QSemaphoreReleaser, +right: Qt.QSemaphoreReleaser, +first:
     require(U32.is_eq(Qt.Int32.word(released), 1), "Swapped releaser lost its original resource")
 
 def semaphores(+first: Qt.QSemaphore, +second: Qt.QSemaphore) -> Qt.Action(Unit):
-  Qt.QSemaphoreReleaser.with(Unit, Qt.QSemaphoreReleaser.new__QSemaphore_Int32(first, Qt.Int32{1}), left =>
-    Qt.QSemaphoreReleaser.with(Unit, Qt.QSemaphoreReleaser.new__QSemaphore_Int32(second, Qt.Int32{2}), right => swapped(left, right, first, second)))
+  Qt.QSemaphoreReleaser.with(Unit, Qt.QSemaphoreReleaser.new_2(first, Qt.Int32{1}), left =>
+    Qt.QSemaphoreReleaser.with(Unit, Qt.QSemaphoreReleaser.new_2(second, Qt.Int32{2}), right => swapped(left, right, first, second)))
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     arrays()
     Qt.QCborStreamReader.with(Unit,
-      Qt.QByteArray.with(Qt.QCborStreamReader, Qt.QByteArray.fromBytes(24 <> 42 <> Nil{}), bytes => Qt.QCborStreamReader.new__QByteArray_Int64(bytes, Qt.Int64{2, 0})),
+      Qt.QByteArray.with(Qt.QCborStreamReader, Qt.QByteArray.fromBytes(24 <> 42 <> Nil{}), bytes => Qt.QCborStreamReader.new_2(bytes, Qt.Int64{2, 0})),
       value => cbor(value))
     Qt.QSemaphore.with(Unit, Qt.QSemaphore.new(), first =>
       Qt.QSemaphore.with(Unit, Qt.QSemaphore.new(), second => semaphores(first, second)))

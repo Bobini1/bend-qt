@@ -130,14 +130,14 @@ def qml() -> Qt.Action(Unit):
     +registration: Qt.Qml.Registration(Card()) <- Qt.Qml.registerType(~Card(), "Bend.RuntimeEnums", 1, 0, "Card")
     Qt.Qml.handleCreate(~Card(), ~Unit, ~initialize, registration, Unit{})
     +engine: Qt.QQmlEngine <- Qt.QQmlEngine.new()
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new_2_Maybe_QObject(engine, None{})
     data: Qt.QByteArray <- Qt.QByteArray.fromUtf8("import Bend.RuntimeEnums 1.0\nCard { status: Card.Status.Ready; permissions: Card.Read | Card.Write; wide: Card.Wide.Huge; property string result: String(echo(status)) + ':' + String(permissions) + ':' + String(wide) }")
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, data, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "QML could not use Bend enumerations")
-    +root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{}))
-    result: Qt.QVariant <- Qt.QQmlProperty.read__QObject_String(root, "result")
+    +root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create_2_Maybe_QQmlContext(component, None{}))
+    result: Qt.QVariant <- Qt.QQmlProperty.read_2(root, "result")
     +value: String <- Qt.QVariant.toString(result)
     # The moc-generated runtime-enums-native.cpp control has the same QML
     # constant truncation. Native/Bend enum metadata retains all 64 bits.

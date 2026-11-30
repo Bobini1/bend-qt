@@ -65,7 +65,7 @@ def moved(+source: Qt.QStringConverterBase.State, +target: Qt.QStringConverterBa
 def move_source(+state: Qt.QStringConverterBase.State) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     armed(state, False{})
-    Qt.QStringConverterBase.State.with(Unit, Qt.QStringConverterBase.State.new__QStringConverterBase_State(state), target => moved(state, target))
+    Qt.QStringConverterBase.State.with(Unit, Qt.QStringConverterBase.State.new_1_QStringConverterBase_State(state), target => moved(state, target))
 
 def assigned(+source: Qt.QStringConverterBase.State, +target: Qt.QStringConverterBase.State) -> Qt.Action(Unit):
   do Qt.Action<Unit>:

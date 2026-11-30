@@ -22,7 +22,7 @@ def demo() -> Qt.Action(Unit):
     Qt.ObjectType.set(~Greeting(), ~message(), greeting, "Hello from Bend!")
     registration: Qt.Qml.Registration(Greeting()) <- Qt.Qml.registerSingletonInstance(~Greeting(), "Example", 1, 0, "Greeting", greeting)
     +engine: Qt.QQmlApplicationEngine <- Qt.QQmlApplicationEngine.new()
-    Qt.QQmlApplicationEngine.load__String(engine, "Main.qml")
+    Qt.QQmlApplicationEngine.load_2_String(engine, "Main.qml")
     roots: List<&2, Qt.QObject> <- Qt.QQmlApplicationEngine.rootObjects(engine)
     show(roots)
 

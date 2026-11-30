@@ -34,7 +34,7 @@ def failed(-A: Type, code: U32, result: Result<&1, &1, U32 & String, A>) -> Qt.A
 
 def invoke(+method: Qt.QMetaMethod, +gadget: Qt.MetaStorage, input: Qt.QGenericArgument, output: Qt.QGenericReturnArgument) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    called: Bool <- Qt.QMetaMethod.invokeOnGadget__MetaStorage_QGenericReturnArgument_QGenericArgument(method, gadget, output, input)
+    called: Bool <- Qt.QMetaMethod.invokeOnGadget_4_QGenericReturnArgument(method, gadget, output, input)
     require(called, "Typed gadget invocation failed")
 
 def output_argument(+method: Qt.QMetaMethod, +gadget: Qt.MetaStorage, +input: Qt.QGenericArgument, +output: Qt.MetaStorage) -> Qt.Action(Unit):
@@ -51,7 +51,7 @@ def invoke_input(+method: Qt.QMetaMethod, +gadget: Qt.MetaStorage, +input: Qt.QG
 
 def input_storage(+storage: Qt.MetaStorage) -> Qt.Action(Qt.QGenericArgument):
   do Qt.Action<Qt.QGenericArgument>:
-    wrong: Result<&1, &1, U32 & String, Qt.QGenericArgument> <- Qt.Action.attempt(Qt.QGenericArgument, Qt.QGenericArgument.new__String_MetaStorage("int", Some{storage}))
+    wrong: Result<&1, &1, U32 & String, Qt.QGenericArgument> <- Qt.Action.attempt(Qt.QGenericArgument, Qt.QGenericArgument.new_2("int", Some{storage}))
     failed(Qt.QGenericArgument, 22, wrong)
     Qt.QGenericArgument.fromStorage(storage)
 
@@ -59,7 +59,7 @@ def input_variant(value: Qt.QVariant) -> Qt.Action(Qt.QGenericArgument):
   Qt.MetaStorage.with(Qt.QGenericArgument, Qt.MetaStorage.fromVariant(value), storage => input_storage(storage))
 
 def copied_input(value: Qt.QGenericArgument) -> Qt.Action(Qt.QGenericArgument):
-  Qt.QGenericArgument.new__QGenericArgument(value)
+  Qt.QGenericArgument.new_1_QGenericArgument(value)
 
 def make_input() -> Qt.Action(Qt.QGenericArgument):
   Qt.QGenericArgument.with(Qt.QGenericArgument,
@@ -70,12 +70,12 @@ def invoke_method(+method: Qt.QMetaMethod, +gadget: Qt.MetaStorage) -> Qt.Action
 
 def mutable_call(+method: Qt.QMetaMethod, +gadget: Qt.MetaStorage, argument: Qt.QGenericArgument) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    called: Bool <- Qt.QMetaMethod.invokeOnGadget__MetaStorage_QGenericArgument(method, gadget, argument)
+    called: Bool <- Qt.QMetaMethod.invokeOnGadget_3_QGenericArgument(method, gadget, argument)
     require(called, "Mutable reference gadget invocation failed")
 
 def mutable_storage(+method: Qt.QMetaMethod, +gadget: Qt.MetaStorage, +storage: Qt.MetaStorage) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QGenericArgument.with(Unit, Qt.QGenericArgument.new__String_MetaStorage("QString&", Some{storage}), argument => mutable_call(method, gadget, argument))
+    Qt.QGenericArgument.with(Unit, Qt.QGenericArgument.new_2("QString&", Some{storage}), argument => mutable_call(method, gadget, argument))
     text: String <- Qt.QVariant.with(String, Qt.MetaStorage.toVariant(storage), Qt.QVariant.toString)
     require(String.eq(text, "original changed"), "Meta-call lost its mutable reference write")
 
@@ -87,12 +87,12 @@ def mutable_method(+method: Qt.QMetaMethod, +gadget: Qt.MetaStorage) -> Qt.Actio
 
 def throwing_call(+method: Qt.QMetaMethod, +gadget: Qt.MetaStorage, argument: Qt.QGenericArgument) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    caught: Result<&1, &1, U32 & String, Bool> <- Qt.Action.attempt(Bool, Qt.QMetaMethod.invokeOnGadget__MetaStorage_QGenericArgument(method, gadget, argument))
+    caught: Result<&1, &1, U32 & String, Bool> <- Qt.Action.attempt(Bool, Qt.QMetaMethod.invokeOnGadget_3_QGenericArgument(method, gadget, argument))
     failed(Bool, 14, caught)
 
 def throwing_storage(+method: Qt.QMetaMethod, +gadget: Qt.MetaStorage, +storage: Qt.MetaStorage) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QGenericArgument.with(Unit, Qt.QGenericArgument.new__String_MetaStorage("QString&", Some{storage}), argument => throwing_call(method, gadget, argument))
+    Qt.QGenericArgument.with(Unit, Qt.QGenericArgument.new_2("QString&", Some{storage}), argument => throwing_call(method, gadget, argument))
     stale: Result<&1, &1, U32 & String, Qt.QVariant> <- Qt.Action.attempt(Qt.QVariant, Qt.MetaStorage.toVariant(storage))
     failed(Qt.QVariant, 116, stale)
 
@@ -133,7 +133,7 @@ def gadget(+meta: Qt.QMetaType) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +alignment: Qt.Int64 <- Qt.QMetaType.alignOf(meta)
     require(U32.is_eq(Qt.Int64.lo(alignment), 64) && U32.is_eq(Qt.Int64.hi(alignment), 0), "Fixture lost its over-alignment")
-    Qt.MetaStorage.with(Unit, Qt.Action.requireSome(Qt.MetaStorage, Qt.QMetaType.create(meta)), value => storage(meta, value))
+    Qt.MetaStorage.with(Unit, Qt.Action.requireSome(Qt.MetaStorage, Qt.QMetaType.create_1_QMetaType(meta)), value => storage(meta, value))
 
 def lookup(name: Qt.QByteArray) -> Qt.Action(Unit):
   Qt.QMetaType.with(Unit, Qt.QMetaType.fromName(name), meta => gadget(meta))

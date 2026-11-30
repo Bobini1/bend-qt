@@ -69,7 +69,7 @@ def accessibility() -> Qt.Action(Unit):
 def spacer() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +layout: Qt.QHBoxLayout <- Qt.QHBoxLayout.new()
-    Qt.QHBoxLayout.addStretch__Int32(layout, Qt.Int32{1})
+    Qt.QHBoxLayout.addStretch_2(layout, Qt.Int32{1})
     +item: Qt.QLayoutItem <- Qt.Action.requireSome(Qt.QLayoutItem, Qt.QHBoxLayout.itemAt(layout, Qt.Int32{0}))
     +spacer: Qt.QSpacerItem <- Qt.Action.requireSome(Qt.QSpacerItem, Qt.QLayoutItem.spacerItem(item))
     _: Qt.QSize <- Qt.QSpacerItem.sizeHint(spacer)
@@ -95,15 +95,15 @@ def sql_query(+database: Qt.QSqlDatabase) -> Qt.Action(Unit):
     +result: Qt.QSqlResult <- Qt.Action.requireSome(Qt.QSqlResult, Qt.QSqlDriver.createResult(driver))
     active: Bool <- Qt.QSqlResult.isActive(result)
     require(Bool.not(active), "A new driver result was unexpectedly active")
-    +query: Qt.QSqlQuery <- Qt.QSqlQuery.new__QSqlResult(Some{result})
+    +query: Qt.QSqlQuery <- Qt.QSqlQuery.new_1_Maybe_QSqlResult(Some{result})
     denied: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QSqlResult.destroy(result))
     expected(Unit, denied, 1)
-    executed: Bool <- Qt.QSqlQuery.exec__String(query, "select 42")
+    executed: Bool <- Qt.QSqlQuery.exec_2(query, "select 42")
     require(executed, "Could not execute a query built from its driver's result")
     +view: Qt.QSqlResult <- Qt.Action.requireSome(Qt.QSqlResult, Qt.QSqlQuery.result(query))
     text: String <- Qt.QSqlResult.lastQuery(view)
     require(String.eq(text, "select 42"), "The native SQL result was unavailable")
-    +copy: Qt.QSqlQuery <- Qt.QSqlQuery.new__QSqlQuery(query)
+    +copy: Qt.QSqlQuery <- Qt.QSqlQuery.new_1_QSqlQuery(query)
     before: U32 <- Qt.Runtime.liveRetentions()
     Qt.QSqlQuery.destroy(query)
     after: U32 <- Qt.Runtime.liveRetentions()
@@ -119,7 +119,7 @@ def sql_query(+database: Qt.QSqlDatabase) -> Qt.Action(Unit):
 
 def sql() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +database: Qt.QSqlDatabase <- Qt.QSqlDatabase.addDatabase__String_String("QSQLITE", "native-result-views")
+    +database: Qt.QSqlDatabase <- Qt.QSqlDatabase.addDatabase_2_String("QSQLITE", "native-result-views")
     Qt.QSqlDatabase.setDatabaseName(database, ":memory:")
     opened: Bool <- Qt.QSqlDatabase.open(database)
     require(opened, "Could not open SQLite")

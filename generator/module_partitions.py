@@ -463,6 +463,14 @@ def prepare_generators(records, lock, *, selective=False, collect_only=False):
     from generate import Generator
     import callbacks
     import overload_names
+    if lock.migrate and not collect_only:
+        records = list(records)
+        # The migration uses real extracted parameter/result and callback
+        # types; the resulting lock pins future full and focused builds.
+        first = prepare_generators(records, lock, selective=selective, collect_only=True)
+        lock = copy.copy(lock)
+        lock.planned = overload_names.plan_partition_migration(first, lock)
+        del first
     type_ids, argument_ids, layouts, operations, slots = {}, {}, {}, {}, {}
     parts = []
     for index, record in enumerate(records):
@@ -510,7 +518,7 @@ def prepare_generators(records, lock, *, selective=False, collect_only=False):
         part.lock_owners = owners
         generator.name_lock = overload_names.NameLock(names=copy.deepcopy({
             name: rows for name, rows in lock.names.items() if name in owners}), removed=copy.deepcopy({
-            name: rows for name, rows in lock.removed.items() if name in owners}), migrate=lock.migrate)
+            name: rows for name, rows in lock.removed.items() if name in owners}), migrate=lock.migrate, planned=lock.planned)
         # An inherited method can share its published result with a base class
         # exported by another partition (whose method names are outside this lock).
         generator.output_name_lock = lock

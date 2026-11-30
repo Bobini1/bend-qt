@@ -8,7 +8,7 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
 
 def pixel(+image: Qt.QImage) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +color: Qt.QColor <- Qt.QImage.pixelColor__Int32_Int32(image, Qt.Int32{1}, Qt.Int32{1})
+    +color: Qt.QColor <- Qt.QImage.pixelColor_3(image, Qt.Int32{1}, Qt.Int32{1})
     red: Qt.Int32 <- Qt.QColor.red(color)
     green: Qt.Int32 <- Qt.QColor.green(color)
     require(U32.is_eq(Qt.Int32.word(red), 255) && U32.is_eq(Qt.Int32.word(green), 0), "Native image handler pixels changed")
@@ -17,17 +17,17 @@ def reader(+value: Qt.QImageReader) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     accepted: Bool <- Qt.QImageReader.canRead(value)
     require(accepted, "Qt did not discover the native image plugin")
-    Qt.QImage.with(Unit, Qt.QImageReader.read(value), image => pixel(image))
+    Qt.QImage.with(Unit, Qt.QImageReader.read_1_NoArgs(value), image => pixel(image))
 
 def buffer(+value: Qt.QBuffer) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     opened: Bool <- Qt.QBuffer.open(value, Qt.QIODeviceBase.OpenModeFlag.ReadOnly())
     require(opened, "Image input buffer did not open")
     +format: Qt.QByteArray <- Qt.QByteArray.fromUtf8("bqtrg")
-    Qt.QImageReader.with(Unit, Qt.QImageReader.new__QIODevice_QByteArray(Qt.QBuffer.as_QIODevice(value), format), image => reader(image))
+    Qt.QImageReader.with(Unit, Qt.QImageReader.new_2_QIODevice(Qt.QBuffer.as_QIODevice(value), format), image => reader(image))
 
 def decode() -> Qt.Action(Unit):
-  Qt.QByteArray.with(Unit, Qt.QByteArray.fromBytes([66, 81, 84, 49]), bytes => Qt.QBuffer.with(Unit, Qt.QBuffer.new__QByteArray_QObject(Some{bytes}, None{}), value => buffer(value)))
+  Qt.QByteArray.with(Unit, Qt.QByteArray.fromBytes([66, 81, 84, 49]), bytes => Qt.QBuffer.with(Unit, Qt.QBuffer.new_2(Some{bytes}, None{}), value => buffer(value)))
 
 def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

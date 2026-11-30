@@ -16,7 +16,7 @@ def as_model(model: Qt.QAbstractListModel) -> Qt.QAbstractItemModel:
 
 # The data handler's value is copied before its scope ends.
 def read_data(+model: Qt.QAbstractListModel, index: Qt.QModelIndex) -> Qt.Action(Unit):
-  Qt.QVariant.with(Unit, Qt.QAbstractListModel.data__QModelIndex_Int32(model, index, Qt.Int32{0}), value => do Qt.Action<Unit>:
+  Qt.QVariant.with(Unit, Qt.QAbstractListModel.data_3(model, index, Qt.Int32{0}), value => do Qt.Action<Unit>:
     text: String <- Qt.QVariant.toString(value)
     require(String.eq(text, "Bend handler value"), "The data handler value was not returned"))
 
@@ -73,7 +73,7 @@ def fallback(+model: Qt.QAbstractListModel) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     expected_count(model, 38)
     Qt.QAbstractItemModel.Virtual.headerData.handle(~Unit, ~base_header, as_model(model), Unit{})
-    Qt.QVariant.with(Unit, Qt.QAbstractListModel.headerData__Int32_Qt_Orientation(model, Qt.Int32{0}, Qt.Qt.Orientation.Horizontal()), value => do Qt.Action<Unit>:
+    Qt.QVariant.with(Unit, Qt.QAbstractListModel.headerData(model, Qt.Int32{0}, Qt.Qt.Orientation.Horizontal()), value => do Qt.Action<Unit>:
       section: Qt.Int32 <- Qt.QVariant.toInt32(value)
       require(U32.is_eq(Qt.Int32.word(section), 1), "The base implementation did not run"))
 

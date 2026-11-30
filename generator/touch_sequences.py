@@ -34,7 +34,8 @@ def emit(g):
         g.touch_sequence_operations[name] = operation
         g.cases.append(f'case {operation}: {{\n    return NativeTouchSequences::{call};\n}}')
         g.emit_effect('Internal.TouchSequence.' + name, args, result, operation, has_self=self_arg)
-    g.bend += [(HERE / 'templates/touch_sequences.bend').read_text()]
+    default = next((m['bend_name'] for m in g.methods if default_touch_device(m)), 'QTest.createTouchDevice')
+    g.bend += [(HERE / 'templates/touch_sequences.bend').read_text().replace('@DEFAULT_TOUCH_DEVICE@', default)]
 
 
 def cpp(g):
@@ -46,12 +47,16 @@ def cpp(g):
     return result.replace('@RETENTION_SLOT@', str(g.touch_sequence_slot))
 
 
+def default_touch_device(method):
+    return (method['class'] == 'QTest' and method['function']['name'] == 'createTouchDevice'
+            and not method['args'])
+
+
 def public_adapter(g, method):
     # Newer extraction snapshots include the native zero-default overload.
     # The public helper already supplies its defaults through createDevice,
     # which also scopes the observed view of Qt's application-owned device.
-    if (getattr(g, 'touch_sequence_operations', {}) and
-            method['bend_name'] == 'QTest.createTouchDevice' and not method['args']):
+    if getattr(g, 'touch_sequence_operations', {}) and default_touch_device(method):
         method['operation'] = g.touch_sequence_operations['createDevice']
         return True
     return False

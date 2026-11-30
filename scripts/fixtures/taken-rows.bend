@@ -51,13 +51,13 @@ def cloned(+original: Qt.QFormLayout.TakeRowResult, +copy: Qt.QFormLayout.TakeRo
     absent(again)
 
 def taken(+row: Qt.QFormLayout.TakeRowResult) -> Qt.Action(Unit):
-  Qt.QFormLayout.TakeRowResult.with(Unit, Qt.QFormLayout.TakeRowResult.new__QFormLayout_TakeRowResult(row), copy => cloned(row, copy))
+  Qt.QFormLayout.TakeRowResult.with(Unit, Qt.QFormLayout.TakeRowResult.new_1(row), copy => cloned(row, copy))
 
 def row_items(+layout: Qt.QFormLayout, first: Qt.QLayoutItem, second: Qt.QLayoutItem) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QFormLayout.setItem(layout, Qt.Int32{0}, Qt.QFormLayout.ItemRole.LabelRole(), first)
     Qt.QFormLayout.setItem(layout, Qt.Int32{0}, Qt.QFormLayout.ItemRole.FieldRole(), second)
-    Qt.QFormLayout.TakeRowResult.with(Unit, Qt.QFormLayout.takeRow__Int32(layout, Qt.Int32{0}), value => taken(value))
+    Qt.QFormLayout.TakeRowResult.with(Unit, Qt.QFormLayout.takeRow_2_Int32(layout, Qt.Int32{0}), value => taken(value))
     count(0)
 
 def row_first(layout: Qt.QFormLayout, first: Qt.QLayoutItem) -> Qt.Action(Unit):
@@ -70,7 +70,7 @@ def fail_item(+layout: Qt.QFormLayout, item: Qt.QLayoutItem) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QFormLayout.setItem(layout, Qt.Int32{0}, Qt.QFormLayout.ItemRole.FieldRole(), item)
     Qt.Fixture.failRowAllocation()
-    failed: Result<&1, &1, U32 & String, Qt.QFormLayout.TakeRowResult> <- Qt.Action.attempt(Qt.QFormLayout.TakeRowResult, Qt.QFormLayout.takeRow__Int32(layout, Qt.Int32{0}))
+    failed: Result<&1, &1, U32 & String, Qt.QFormLayout.TakeRowResult> <- Qt.Action.attempt(Qt.QFormLayout.TakeRowResult, Qt.QFormLayout.takeRow_2_Int32(layout, Qt.Int32{0}))
     error(Qt.QFormLayout.TakeRowResult, 12, failed)
     count(0)
     rows: Qt.Int32 <- Qt.QFormLayout.rowCount(layout)

@@ -10,13 +10,13 @@ def output_size(requested: Qt.QSize, present: Bool) -> Qt.Action(Maybe<&2, Qt.QS
   match present:
     case True{}:
       do Qt.Action<Maybe<&2, Qt.QSize>>:
-        size: Qt.QSize <- Qt.QSize.new__QSize(requested)
+        size: Qt.QSize <- Qt.QSize.new_1(requested)
         return Some{size}
     case False{}: Qt.Action.pure(Maybe<&2, Qt.QSize>, None{})
 
 def image_reply(id: String, size: Maybe<&2, Qt.QSize>, +requested: Qt.QSize) -> Qt.Action(Qt.CallbackReply_QImage_Nullable_QSize):
   do Qt.Action<Qt.CallbackReply_QImage_Nullable_QSize>:
-    image: Qt.QImage <- Qt.QImage.new__QSize_QImage_Format(requested, Qt.QImage.Format.Format_ARGB32())
+    image: Qt.QImage <- Qt.QImage.new_2_QSize(requested, Qt.QImage.Format.Format_ARGB32())
     output: Maybe<&2, Qt.QSize> <- output_size(requested, Maybe.is_some(&2, Qt.QSize, size) || String.eq(id, "null-invalid"))
     return Qt.CallbackReply_QImage_Nullable_QSize{image, output}
 

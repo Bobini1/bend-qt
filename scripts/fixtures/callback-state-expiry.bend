@@ -8,7 +8,7 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
 
 def copied(+state: Qt.QSGMaterialShader.RenderState) -> Qt.Action(Qt.CallbackReply_Bool_QSGMaterialShader_RenderState):
   do Qt.Action<Qt.CallbackReply_Bool_QSGMaterialShader_RenderState>:
-    copy: Qt.QSGMaterialShader.RenderState <- Qt.QSGMaterialShader.RenderState.new__QSGMaterialShader_RenderState(state)
+    copy: Qt.QSGMaterialShader.RenderState <- Qt.QSGMaterialShader.RenderState.new_1(state)
     Qt.CallbackProbe.captureState(copy)
     return Qt.CallbackReply_Bool_QSGMaterialShader_RenderState{False{}, state}
 

@@ -79,7 +79,7 @@ def fields() -> Qt.Action(Unit):
     held: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QQmlPropertyMap.destroy(map))
     expected(Unit, held, 16)
     +replacement: Qt.QVariant <- Qt.QVariant.fromValue(~Qt.int32(), Qt.Int32{7})
-    Qt.QQmlPropertyMap.insert__String_QVariant(map, "afterCapture", replacement)
+    Qt.QQmlPropertyMap.insert_3(map, "afterCapture", replacement)
     stale: Result<&1, &1, U32 & String, Qt.QMetaProperty> <- Qt.Action.attempt(Qt.QMetaProperty, Qt.Property.get(~descriptor(), self))
     expected(Qt.QMetaProperty, stale, 116)
     stale: Result<&1, &1, U32 & String, List<&2, Qt.QVariant>> <- Qt.Action.attempt(List<&2, Qt.QVariant>, Qt.Property.get(~descriptors(), self))
@@ -118,7 +118,7 @@ def make_image(state: Unit) -> Qt.Action(Qt.QImage):
 
 def red(+image: Qt.QImage) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +color: Qt.QColor <- Qt.QImage.pixelColor__Int32_Int32(image, Qt.Int32{0}, Qt.Int32{0})
+    +color: Qt.QColor <- Qt.QImage.pixelColor_3(image, Qt.Int32{0}, Qt.Int32{0})
     value: Qt.Int32 <- Qt.QColor.red(color)
     green: Qt.Int32 <- Qt.QColor.green(color)
     require(U32.is_eq(Qt.Int32.word(value), 255) && U32.is_eq(Qt.Int32.word(green), 0), "External image backing expired")
@@ -144,7 +144,7 @@ def answers() -> Qt.Action(Unit):
     restored: Qt.QImage <- Qt.Property.get(~image(), self)
     red(restored)
     replacement: Qt.QVariant <- Qt.QVariant.fromValue(~Qt.int32(), Qt.Int32{9})
-    Qt.QQmlPropertyMap.insert__String_QVariant(map, "afterAnswer", replacement)
+    Qt.QQmlPropertyMap.insert_3(map, "afterAnswer", replacement)
     stale: Result<&1, &1, U32 & String, Maybe<&2, String>> <- Qt.Action.attempt(Maybe<&2, String>, Qt.QMetaProperty.name(method_value))
     expected(Maybe<&2, String>, stale, 116)
     stale: Result<&1, &1, U32 & String, Maybe<&2, String>> <- Qt.Action.attempt(Maybe<&2, String>, Qt.QMetaProperty.name(getter_value))

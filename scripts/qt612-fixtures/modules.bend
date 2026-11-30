@@ -8,11 +8,11 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
 
 def query(+value: Qt.QSqlQuery) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    executed: Bool <- Qt.QSqlQuery.exec__String(value, "SELECT 'Bend SQL works' AS message")
+    executed: Bool <- Qt.QSqlQuery.exec_2(value, "SELECT 'Bend SQL works' AS message")
     require(executed, "SQLite query failed")
     row: Bool <- Qt.QSqlQuery.next(value)
     require(row, "SQLite query returned no row")
-    text: String <- Qt.QVariant.with(String, Qt.QSqlQuery.value__Int32(value, Qt.Int32{0}), Qt.QVariant.toString)
+    text: String <- Qt.QVariant.with(String, Qt.QSqlQuery.value_2_Int32(value, Qt.Int32{0}), Qt.QVariant.toString)
     require(String.eq(text, "Bend SQL works"), "SQLite result conversion failed")
 
 def database(+value: Qt.QSqlDatabase) -> Qt.Action(Unit):
@@ -20,7 +20,7 @@ def database(+value: Qt.QSqlDatabase) -> Qt.Action(Unit):
     Qt.QSqlDatabase.setDatabaseName(value, ":memory:")
     opened: Bool <- Qt.QSqlDatabase.open(value)
     require(opened, "Qt SQLite driver did not open")
-    Qt.Action.finally(Unit, Qt.QSqlQuery.with(Unit, Qt.QSqlQuery.new__QSqlDatabase(value), item => query(item)), Qt.QSqlDatabase.close(value))
+    Qt.Action.finally(Unit, Qt.QSqlQuery.with(Unit, Qt.QSqlQuery.new_1_QSqlDatabase(value), item => query(item)), Qt.QSqlDatabase.close(value))
 
 def audio(+value: Qt.QAudioFormat) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -36,13 +36,13 @@ def bars(+value: Qt.QBarSet) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     one: Qt.F64 <- Qt.F64.fromString("1")
     two: Qt.F64 <- Qt.F64.fromString("2")
-    Qt.QBarSet.append__List_F64(value, [one, two])
+    Qt.QBarSet.append_2_List_F64(value, [one, two])
     count: Qt.Int64 <- Qt.QBarSet.count(value)
     require(U32.is_eq(Qt.Int64.lo(count), 2), "Qt Graphs did not append both values")
 
 def svg_bytes(bytes: Qt.QByteArray, +renderer: Qt.QSvgRenderer) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    loaded: Bool <- Qt.QSvgRenderer.load__QByteArray(renderer, bytes)
+    loaded: Bool <- Qt.QSvgRenderer.load_2_QByteArray(renderer, bytes)
     require(loaded, "SVG bytes failed to load")
     valid: Bool <- Qt.QSvgRenderer.isValid(renderer)
     require(valid, "Loaded SVG is invalid")
@@ -60,7 +60,7 @@ def coordinate(+value: Qt.QGeoCoordinate) -> Qt.Action(Unit):
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.Action.finally(Unit, Qt.QSqlDatabase.with(Unit, Qt.QSqlDatabase.addDatabase__String_String("QSQLITE", "bend-modules"), value => database(value)), Qt.QSqlDatabase.removeDatabase("bend-modules"))
+    Qt.Action.finally(Unit, Qt.QSqlDatabase.with(Unit, Qt.QSqlDatabase.addDatabase_2_String("QSQLITE", "bend-modules"), value => database(value)), Qt.QSqlDatabase.removeDatabase("bend-modules"))
     Qt.QAudioFormat.with(Unit, Qt.QAudioFormat.new(), value => audio(value))
     Qt.QBarSet.with(Unit, Qt.QBarSet.new(), value => bars(value))
     Qt.QSvgRenderer.with(Unit, Qt.QSvgRenderer.new(), svg)
@@ -68,7 +68,7 @@ def demo() -> Qt.Action(Unit):
     require(empty, "Empty XML document is not null")
     latitude: Qt.F64 <- Qt.F64.fromString("51")
     longitude: Qt.F64 <- Qt.F64.fromString("22")
-    Qt.QGeoCoordinate.with(Unit, Qt.QGeoCoordinate.new__F64_F64(latitude, longitude), value => coordinate(value))
+    Qt.QGeoCoordinate.with(Unit, Qt.QGeoCoordinate.new_2(latitude, longitude), value => coordinate(value))
     count: U32 <- Qt.Runtime.liveObjects()
     require(U32.is_eq(count, 0), "Broad module scopes leaked handles")
     Qt.Action.lift(Unit, IO.print("QT612_MODULES_OK sqlite=1 multimedia=1 graphs=1 svg=1 xml=1 positioning=1"))

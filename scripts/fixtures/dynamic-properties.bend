@@ -93,7 +93,7 @@ def metadata() -> Qt.Action(Unit):
     Qt.QQmlPropertyMap.destroy(map)
     +next: Qt.QQmlPropertyMap <- Qt.QQmlPropertyMap.new()
     Qt.scoped(Unit, insert_metadata(self, next))
-    Qt.QVariant.with(Unit, Qt.QVariant.fromValue(~Qt.int32(), Qt.Int32{9}), value => Qt.QQmlPropertyMap.insert__String_QVariant(next, "epochChanged", value))
+    Qt.QVariant.with(Unit, Qt.QVariant.fromValue(~Qt.int32(), Qt.Int32{9}), value => Qt.QQmlPropertyMap.insert_3(next, "epochChanged", value))
     stale: Result<&1, &1, U32 & String, Qt.QVariant> <- Qt.Action.attempt(Qt.QVariant, Qt.QObject.property(self, "descriptor"))
     expected(Qt.QVariant, stale, 116)
     remove(self, "descriptor")

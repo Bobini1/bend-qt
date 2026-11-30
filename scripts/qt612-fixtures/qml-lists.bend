@@ -64,32 +64,32 @@ def detach_owner(+root: Qt.QObject, +ancestor: Qt.QObject, +list: Qt.QQmlListRef
     require(cleared, "Clearing former ancestor failed")
 
 def ancestor_list(+root: Qt.QObject, +ancestor: Qt.QObject) -> Qt.Action(Unit):
-  Qt.QQmlListReference.with(Unit, Qt.QQmlListReference.new__QObject_String(root, "items"), list => detach_owner(root, ancestor, list))
+  Qt.QQmlListReference.with(Unit, Qt.QQmlListReference.new_2_QObject(root, "items"), list => detach_owner(root, ancestor, list))
 
 def root_demo(+root: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +member: Qt.QObject <- Qt.QQmlListReference.with(Qt.QObject, Qt.QQmlListReference.new__QObject_String(root, "items"), list => append_scoped(list))
+    +member: Qt.QObject <- Qt.QQmlListReference.with(Qt.QObject, Qt.QQmlListReference.new_2_QObject(root, "items"), list => append_scoped(list))
     name: String <- Qt.QObject.objectName(member)
     require(String.eq(name, "retained member"), "Closing reference scope lost its list member")
     blocked: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QObject.destroy(member))
     expect(Unit, 16, blocked)
-    Qt.QQmlListReference.with(Unit, Qt.QQmlListReference.new__QObject_String(root, "items"), list => mutate(list, member))
+    Qt.QQmlListReference.with(Unit, Qt.QQmlListReference.new_2_QObject(root, "items"), list => mutate(list, member))
     Qt.QObject.with(Unit, Qt.QObject.new(), ancestor => ancestor_list(root, ancestor))
-    Qt.QQmlListReference.with(Unit, Qt.QQmlListReference.new__QObject_String(root, "items"), list => deleted_owner(root, list))
+    Qt.QQmlListReference.with(Unit, Qt.QQmlListReference.new_2_QObject(root, "items"), list => deleted_owner(root, list))
 
 def load(+component: Qt.QQmlComponent, data: Qt.QByteArray, url: Qt.QUrl) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QQmlComponent.setData(component, data, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "List fixture QML failed to load")
-    Qt.QObject.with(Unit, Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{})), root => root_demo(root))
+    Qt.QObject.with(Unit, Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create_2_Maybe_QQmlContext(component, None{})), root => root_demo(root))
 
 def component(+value: Qt.QQmlComponent) -> Qt.Action(Unit):
   Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8("import QtQml\nQtObject { property list<QtObject> items: [] }"), data =>
     Qt.QUrl.with(Unit, Qt.QUrl.new(), url => load(value, data, url)))
 
 def engine(value: Qt.QQmlEngine) -> Qt.Action(Unit):
-  Qt.QQmlComponent.with(Unit, Qt.QQmlComponent.new__QQmlEngine_QObject(value, None{}), item => component(item))
+  Qt.QQmlComponent.with(Unit, Qt.QQmlComponent.new_2_Maybe_QObject(value, None{}), item => component(item))
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

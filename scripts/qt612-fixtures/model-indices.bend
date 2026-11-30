@@ -13,7 +13,7 @@ def stale(-A: Type, result: Result<&1, &1, U32 & String, A>) -> Qt.Action(Unit):
 
 def shifted(+model: Qt.QStandardItemModel, +index: Qt.QModelIndex, +persistent: Qt.QPersistentModelIndex, +range: Qt.QItemSelectionRange) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    inserted: Bool <- Qt.QStandardItemModel.insertRow__Int32(model, Qt.Int32{0})
+    inserted: Bool <- Qt.QStandardItemModel.insertRow(model, Qt.Int32{0})
     require(inserted, "Model failed to insert a row")
     expired: Result<&1, &1, U32 & String, Qt.Int32> <- Qt.Action.attempt(Qt.Int32, Qt.QModelIndex.row(index))
     stale(Qt.Int32, expired)
@@ -27,11 +27,11 @@ def shifted(+model: Qt.QStandardItemModel, +index: Qt.QModelIndex, +persistent: 
     require(Bool.not(present) && Bool.not(selected), "Reset did not invalidate persistent index/range")
 
 def shift_index(+model: Qt.QStandardItemModel, +index: Qt.QModelIndex) -> Qt.Action(Unit):
-  Qt.QPersistentModelIndex.with(Unit, Qt.QPersistentModelIndex.new__QModelIndex(index), persistent =>
-    Qt.QItemSelectionRange.with(Unit, Qt.QItemSelectionRange.new__QModelIndex(index), range => shifted(model, index, persistent, range)))
+  Qt.QPersistentModelIndex.with(Unit, Qt.QPersistentModelIndex.new_1_QModelIndex(index), persistent =>
+    Qt.QItemSelectionRange.with(Unit, Qt.QItemSelectionRange.new_1_QModelIndex(index), range => shifted(model, index, persistent, range)))
 
 def shifting(+model: Qt.QStandardItemModel) -> Qt.Action(Unit):
-  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index__Int32_Int32(model, Qt.Int32{0}, Qt.Int32{0}), index => shift_index(model, index))
+  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index(model, Qt.Int32{0}, Qt.Int32{0}), index => shift_index(model, index))
 
 def deleted(+model: Qt.QStandardItemModel, +index: Qt.QModelIndex) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -40,7 +40,7 @@ def deleted(+model: Qt.QStandardItemModel, +index: Qt.QModelIndex) -> Qt.Action(
     stale(Bool, expired)
 
 def deleting(+model: Qt.QStandardItemModel) -> Qt.Action(Unit):
-  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index__Int32_Int32(model, Qt.Int32{0}, Qt.Int32{0}), index => deleted(model, index))
+  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index(model, Qt.Int32{0}, Qt.Int32{0}), index => deleted(model, index))
 
 # The handler's index arguments are valid during the call only. It records the
 # handle of the first one, which the test checks afterwards.
@@ -64,7 +64,7 @@ def expired_argument(found: Maybe<&2, U32>) -> Qt.Action(Unit):
 
 def emitted(+model: Qt.QStandardItemModel, +index: Qt.QModelIndex, value: Qt.QVariant, +probe: Qt.QObject, connection: Qt.Connection) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    changed: Bool <- Qt.QStandardItemModel.setData__QModelIndex_QVariant_Int32(model, index, value, Qt.Int32{256})
+    changed: Bool <- Qt.QStandardItemModel.setData_4(model, index, value, Qt.Int32{256})
     require(changed, "Signal test model refused data")
     +recorded: String <- Qt.QObject.objectName(probe)
     require(Bool.not(String.is_empty(recorded)), "dataChanged did not run during setData")
@@ -81,7 +81,7 @@ def signal_value(+model: Qt.QStandardItemModel, +index: Qt.QModelIndex) -> Qt.Ac
   Qt.QVariant.with(Unit, Qt.QVariant.fromString("change"), value => signal_index(model, index, value))
 
 def signalling(+model: Qt.QStandardItemModel) -> Qt.Action(Unit):
-  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index__Int32_Int32(model, Qt.Int32{0}, Qt.Int32{0}), index => signal_value(model, index))
+  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index(model, Qt.Int32{0}, Qt.Int32{0}), index => signal_value(model, index))
 
 def variant_reset(+model: Qt.QStandardItemModel, +value: Qt.QVariant) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -93,25 +93,25 @@ def variant_index(+model: Qt.QStandardItemModel, index: Qt.QModelIndex) -> Qt.Ac
   Qt.QVariant.with(Unit, Qt.QVariant.from_QModelIndex(index), value => variant_reset(model, value))
 
 def variant_model(+model: Qt.QStandardItemModel) -> Qt.Action(Unit):
-  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index__Int32_Int32(model, Qt.Int32{0}, Qt.Int32{0}), index => variant_index(model, index))
+  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index(model, Qt.Int32{0}, Qt.Int32{0}), index => variant_index(model, index))
 
 def native_variant(+model: Qt.QStandardItemModel, +index: Qt.QModelIndex, value: Qt.QVariant) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    stored: Bool <- Qt.QStandardItemModel.setData__QModelIndex_QVariant_Int32(model, index, value, Qt.Int32{257})
+    stored: Bool <- Qt.QStandardItemModel.setData_4(model, index, value, Qt.Int32{257})
     require(stored, "Model refused its index-valued role")
-    Qt.QVariant.with(Unit, Qt.QStandardItemModel.data__QModelIndex_Int32(model, index, Qt.Int32{257}), returned => variant_reset(model, returned))
+    Qt.QVariant.with(Unit, Qt.QStandardItemModel.data_3(model, index, Qt.Int32{257}), returned => variant_reset(model, returned))
 
 def native_variant_index(+model: Qt.QStandardItemModel, +index: Qt.QModelIndex) -> Qt.Action(Unit):
   Qt.QVariant.with(Unit, Qt.QVariant.from_QModelIndex(index), value => native_variant(model, index, value))
 
 def native_variant_model(+model: Qt.QStandardItemModel) -> Qt.Action(Unit):
-  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index__Int32_Int32(model, Qt.Int32{0}, Qt.Int32{0}), index => native_variant_index(model, index))
+  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index(model, Qt.Int32{0}, Qt.Int32{0}), index => native_variant_index(model, index))
 
 def pointer_changes(+model: Qt.QStandardItemModel, +ordinary: Qt.ModelData, +persistent: Qt.ModelData) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     same: Bool <- Qt.ModelData.same(ordinary, persistent)
     require(same, "Ordinary/persistent internal data identities differ")
-    inserted: Bool <- Qt.QStandardItemModel.insertRow__Int32(model, Qt.Int32{0})
+    inserted: Bool <- Qt.QStandardItemModel.insertRow(model, Qt.Int32{0})
     require(inserted, "Internal data fixture could not insert a row")
     expired: Result<&1, &1, U32 & String, Bool> <- Qt.Action.attempt(Bool, Qt.ModelData.isNull(ordinary))
     stale(Bool, expired)
@@ -126,10 +126,10 @@ def persistent_data(+model: Qt.QStandardItemModel, +index: Qt.QModelIndex, +pers
     Qt.ModelData.with(Unit, Qt.QPersistentModelIndex.internalPointer(persistent), durable => pointer_changes(model, ordinary, durable)))
 
 def data_index(+model: Qt.QStandardItemModel, +index: Qt.QModelIndex) -> Qt.Action(Unit):
-  Qt.QPersistentModelIndex.with(Unit, Qt.QPersistentModelIndex.new__QModelIndex(index), persistent => persistent_data(model, index, persistent))
+  Qt.QPersistentModelIndex.with(Unit, Qt.QPersistentModelIndex.new_1_QModelIndex(index), persistent => persistent_data(model, index, persistent))
 
 def data_model(+model: Qt.QStandardItemModel) -> Qt.Action(Unit):
-  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index__Int32_Int32(model, Qt.Int32{0}, Qt.Int32{0}), index => data_index(model, index))
+  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index(model, Qt.Int32{0}, Qt.Int32{0}), index => data_index(model, index))
 
 def index_row(index: Qt.QModelIndex) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -158,7 +158,7 @@ def storage_index(+model: Qt.QStandardItemModel, index: Qt.QModelIndex) -> Qt.Ac
   Qt.QVariant.with(Unit, Qt.QVariant.from_QModelIndex(index), value => storage_variant(model, value))
 
 def storage_model(+model: Qt.QStandardItemModel) -> Qt.Action(Unit):
-  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index__Int32_Int32(model, Qt.Int32{0}, Qt.Int32{0}), index => storage_index(model, index))
+  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index(model, Qt.Int32{0}, Qt.Int32{0}), index => storage_index(model, index))
 
 def assigned_variant(+model: Qt.QStandardItemModel, +original: Qt.QVariant, +copied: Qt.QVariant, +assigned: Qt.QVariant) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -178,7 +178,7 @@ def copy_index(+model: Qt.QStandardItemModel, index: Qt.QModelIndex) -> Qt.Actio
   Qt.QVariant.with(Unit, Qt.QVariant.from_QModelIndex(index), value => copy_variant(model, value))
 
 def copy_model(+model: Qt.QStandardItemModel) -> Qt.Action(Unit):
-  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index__Int32_Int32(model, Qt.Int32{0}, Qt.Int32{0}), index => copy_index(model, index))
+  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index(model, Qt.Int32{0}, Qt.Int32{0}), index => copy_index(model, index))
 
 def swapped_variant(+model: Qt.QStandardItemModel, +indexed: Qt.QVariant, +scalar: Qt.QVariant) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -199,30 +199,30 @@ def swap_index(+model: Qt.QStandardItemModel, index: Qt.QModelIndex) -> Qt.Actio
   Qt.QVariant.with(Unit, Qt.QVariant.from_QModelIndex(index), value => swap_variant(model, value))
 
 def swap_model(+model: Qt.QStandardItemModel) -> Qt.Action(Unit):
-  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index__Int32_Int32(model, Qt.Int32{0}, Qt.Int32{0}), index => swap_index(model, index))
+  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index(model, Qt.Int32{0}, Qt.Int32{0}), index => swap_index(model, index))
 
 def unobserved_deleted(+source: Qt.QStandardItemModel, +holder: Qt.QStandardItemModel, +position: Qt.QModelIndex, value: Qt.QVariant) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    stored: Bool <- Qt.QStandardItemModel.setData__QModelIndex_QVariant_Int32(holder, position, value, Qt.Int32{258})
+    stored: Bool <- Qt.QStandardItemModel.setData_4(holder, position, value, Qt.Int32{258})
     require(stored, "Model refused a foreign index-valued role")
     Qt.QStandardItemModel.destroy(source)
-    expired: Result<&1, &1, U32 & String, Qt.QVariant> <- Qt.Action.attempt(Qt.QVariant, Qt.QStandardItemModel.data__QModelIndex_Int32(holder, position, Qt.Int32{258}))
+    expired: Result<&1, &1, U32 & String, Qt.QVariant> <- Qt.Action.attempt(Qt.QVariant, Qt.QStandardItemModel.data_3(holder, position, Qt.Int32{258}))
     stale(Qt.QVariant, expired)
 
 def unobserved_index(+source: Qt.QStandardItemModel, +holder: Qt.QStandardItemModel, +position: Qt.QModelIndex, index: Qt.QModelIndex) -> Qt.Action(Unit):
   Qt.QVariant.with(Unit, Qt.QVariant.from_QModelIndex(index), value => unobserved_deleted(source, holder, position, value))
 
 def unobserved_source(+holder: Qt.QStandardItemModel, +position: Qt.QModelIndex, +source: Qt.QStandardItemModel) -> Qt.Action(Unit):
-  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index__Int32_Int32(source, Qt.Int32{0}, Qt.Int32{0}), index => unobserved_index(source, holder, position, index))
+  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index(source, Qt.Int32{0}, Qt.Int32{0}), index => unobserved_index(source, holder, position, index))
 
 def unobserved_position(+holder: Qt.QStandardItemModel, +position: Qt.QModelIndex) -> Qt.Action(Unit):
-  Qt.QStandardItemModel.with(Unit, Qt.QStandardItemModel.new__Int32_Int32_QObject(Qt.Int32{1}, Qt.Int32{1}, None{}), source => unobserved_source(holder, position, source))
+  Qt.QStandardItemModel.with(Unit, Qt.QStandardItemModel.new_3(Qt.Int32{1}, Qt.Int32{1}, None{}), source => unobserved_source(holder, position, source))
 
 def unobserved_model(+holder: Qt.QStandardItemModel) -> Qt.Action(Unit):
-  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index__Int32_Int32(holder, Qt.Int32{0}, Qt.Int32{0}), position => unobserved_position(holder, position))
+  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index(holder, Qt.Int32{0}, Qt.Int32{0}), position => unobserved_position(holder, position))
 
 def model(body: Qt.QStandardItemModel -> Qt.Action(Unit)) -> Qt.Action(Unit):
-  Qt.QStandardItemModel.with(Unit, Qt.QStandardItemModel.new__Int32_Int32_QObject(Qt.Int32{1}, Qt.Int32{1}, None{}), body)
+  Qt.QStandardItemModel.with(Unit, Qt.QStandardItemModel.new_3(Qt.Int32{1}, Qt.Int32{1}, None{}), body)
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

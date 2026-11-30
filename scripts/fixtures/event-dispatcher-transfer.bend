@@ -59,7 +59,7 @@ def transferred() -> Qt.Action(Unit):
     connection: Qt.Connection <- Qt.Signal.connectMethod(~finished(), ~quit(), Qt.QThread.as_QObject(thread), Qt.QEventLoop.as_QObject(loop))
     Qt.QThread.start(thread)
     result: Qt.Int32 <- Qt.QEventLoop.exec(loop)
-    joined: Bool <- Qt.QThread.wait__UInt64(thread, Qt.UInt64{2000, 0})
+    joined: Bool <- Qt.QThread.wait_2_UInt64(thread, Qt.UInt64{2000, 0})
     require(joined, "The transferred event dispatcher did not finish")
     name: String <- Qt.QObject.objectName(probe)
     require(String.eq(name, "processed"), "The worker did not call its Bend event dispatcher")
@@ -73,7 +73,7 @@ def rejected() -> Qt.Action(Unit):
     null: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QThread.setEventDispatcher(thread, Qt.QAbstractEventDispatcher{0}))
     expected(Unit, null, 22)
     +parent: Qt.QObject <- Qt.QObject.new()
-    +child: Qt.QAbstractEventDispatcher <- Qt.QAbstractEventDispatcher.newOverride__QObject(Some{parent})
+    +child: Qt.QAbstractEventDispatcher <- Qt.QAbstractEventDispatcher.newOverride_1(Some{parent})
     parented: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QThread.setEventDispatcher(thread, child))
     expected(Unit, parented, 22)
 

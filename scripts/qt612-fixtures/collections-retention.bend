@@ -20,7 +20,7 @@ def group_member(+first: Qt.QActionGroup, +second: Qt.QActionGroup, +action: Qt.
   do Qt.Action<Qt.QAction>:
     Qt.QAction.setText(action, "Collection member")
     Qt.QAction.setActionGroup(action, first)
-    same: Qt.QAction <- Qt.Action.requireSome(Qt.QAction, Qt.QActionGroup.addAction__QAction(first, action))
+    same: Qt.QAction <- Qt.Action.requireSome(Qt.QAction, Qt.QActionGroup.addAction_2_QAction(first, action))
     require(U32.is_eq(Qt.QAction.word(same), Qt.QAction.word(action)), "Idempotent add changed action identity")
     Qt.QAction.setActionGroup(action, second)
     old: List<&2, Qt.QAction> <- Qt.QActionGroup.actions(first)

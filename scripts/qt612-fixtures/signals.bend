@@ -39,14 +39,14 @@ def data_changed(probe: Qt.QObject, first: Qt.QModelIndex, last: Qt.QModelIndex,
 
 def changed_model(+model: Qt.QStandardItemModel, +index: Qt.QModelIndex, +value: Qt.QVariant, +probe: Qt.QObject, connection: Qt.Connection) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    good: Bool <- Qt.QStandardItemModel.setData__QModelIndex_QVariant_Int32(model, index, value, Qt.Int32{256})
+    good: Bool <- Qt.QStandardItemModel.setData_4(model, index, value, Qt.Int32{256})
     require(good, "setData failed")
     name: String <- Qt.QObject.objectName(probe)
     require(String.eq(name, "data"), "dataChanged did not run during setData")
     # After disconnecting, a change reaches no handler.
     Qt.Connection.disconnect(connection)
     Qt.QObject.setObjectName(probe, "")
-    again: Bool <- Qt.QStandardItemModel.setData__QModelIndex_QVariant_Int32(model, index, value, Qt.Int32{257})
+    again: Bool <- Qt.QStandardItemModel.setData_4(model, index, value, Qt.Int32{257})
     after: String <- Qt.QObject.objectName(probe)
     require(again && String.eq(after, ""), "A disconnected handler still ran")
 
@@ -56,7 +56,7 @@ def model_index(+model: Qt.QStandardItemModel, +probe: Qt.QObject, +index: Qt.QM
       connection => changed_model(model, index, value, probe, connection)))
 
 def invalid_parent(+model: Qt.QStandardItemModel, +probe: Qt.QObject, parent: Qt.QModelIndex) -> Qt.Action(Unit):
-  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index__Int32_Int32_QModelIndex(model, Qt.Int32{0}, Qt.Int32{0}, parent), index => model_index(model, probe, index))
+  Qt.QModelIndex.with(Unit, Qt.QStandardItemModel.index_4(model, Qt.Int32{0}, Qt.Int32{0}, parent), index => model_index(model, probe, index))
 
 def model_case(+probe: Qt.QObject, +model: Qt.QStandardItemModel) -> Qt.Action(Unit):
   Qt.QModelIndex.with(Unit, Qt.QModelIndex.new(), parent => invalid_parent(model, probe, parent))
@@ -70,22 +70,22 @@ def activated_index(probe: Qt.QObject, index: Qt.QModelIndex) -> Qt.Action(Unit)
 # An overloaded signal has one declaration per argument list.
 def emit_activated(+probe: Qt.QObject, +completer: Qt.QCompleter, index: Qt.QModelIndex) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.Signal.emit(~Qt.QCompleter.activated__String(), completer, "first")
+    Qt.Signal.emit(~Qt.QCompleter.activated_0_String(), completer, "first")
     text: String <- Qt.QObject.objectName(probe)
     require(String.eq(text, "text"), "Emitting activated(QString) reached the wrong handler")
-    Qt.Signal.emit(~Qt.QCompleter.activated__QModelIndex(), completer, index)
+    Qt.Signal.emit(~Qt.QCompleter.activated_0_QModelIndex(), completer, index)
     model: String <- Qt.QObject.objectName(probe)
     require(String.eq(model, "index"), "Emitting activated(QModelIndex) reached the wrong handler")
 
 def completer_case(+probe: Qt.QObject, +completer: Qt.QCompleter) -> Qt.Action(Unit):
-  Qt.Connection.with(Unit, Qt.Signal.connect(~Qt.QCompleter.activated__String(), ~Qt.QObject, ~activated_text, completer, probe), text =>
-    Qt.Connection.with(Unit, Qt.Signal.connect(~Qt.QCompleter.activated__QModelIndex(), ~Qt.QObject, ~activated_index, completer, probe),
+  Qt.Connection.with(Unit, Qt.Signal.connect(~Qt.QCompleter.activated_0_String(), ~Qt.QObject, ~activated_text, completer, probe), text =>
+    Qt.Connection.with(Unit, Qt.Signal.connect(~Qt.QCompleter.activated_0_QModelIndex(), ~Qt.QObject, ~activated_index, completer, probe),
       index => Qt.QModelIndex.with(Unit, Qt.QModelIndex.new(), invalid => emit_activated(probe, completer, invalid))))
 
 def cases(+probe: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QSlider.with(Unit, Qt.QSlider.new(), slider => slider_case(probe, slider))
-    Qt.QStandardItemModel.with(Unit, Qt.QStandardItemModel.new__Int32_Int32_QObject(Qt.Int32{1}, Qt.Int32{1}, None{}), model => model_case(probe, model))
+    Qt.QStandardItemModel.with(Unit, Qt.QStandardItemModel.new_3(Qt.Int32{1}, Qt.Int32{1}, None{}), model => model_case(probe, model))
     Qt.QCompleter.with(Unit, Qt.QCompleter.new(), completer => completer_case(probe, completer))
 
 def demo() -> Qt.Action(Unit):

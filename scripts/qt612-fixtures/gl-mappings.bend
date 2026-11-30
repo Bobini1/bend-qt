@@ -31,7 +31,7 @@ def mapped(+buffer: Qt.QOpenGLBuffer, +view: Qt.MemoryView, +source: Qt.QByteArr
   do Qt.Action<Unit>:
     duplicate: Result<&1, &1, U32 & String, Qt.MemoryView> <- Qt.Action.attempt(Qt.MemoryView, Qt.QOpenGLBuffer.map(buffer, Qt.QOpenGLBuffer.Access.ReadWrite()))
     error(Qt.MemoryView, duplicate, 16)
-    held: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QOpenGLBuffer.allocate__QByteArray_Int32(buffer, source, Qt.Int32{2}))
+    held: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QOpenGLBuffer.allocate_3(buffer, source, Qt.Int32{2}))
     error(Unit, held, 16)
     Qt.MemoryView.write(view, Qt.UInt64{1, 0}, source)
     over: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.MemoryView.write(view, Qt.UInt64{3, 0}, source))
@@ -65,7 +65,7 @@ def buffer(+value: Qt.QOpenGLBuffer) -> Qt.Action(Unit):
     require(created, "OpenGL buffer creation failed")
     bound: Bool <- Qt.QOpenGLBuffer.bind(value)
     require(bound, "OpenGL buffer binding failed")
-    Qt.QByteArray.with(Unit, Qt.QByteArray.fromBytes(0 <> 0 <> 0 <> 0 <> Nil{}), source => Qt.QOpenGLBuffer.allocate__QByteArray_Int32(value, source, Qt.Int32{4}))
+    Qt.QByteArray.with(Unit, Qt.QByteArray.fromBytes(0 <> 0 <> 0 <> 0 <> Nil{}), source => Qt.QOpenGLBuffer.allocate_3(value, source, Qt.Int32{4}))
     Qt.QByteArray.with(Unit, Qt.QByteArray.fromBytes(9 <> 8 <> Nil{}), source => mapping(value, source))
 
 def context(+value: Qt.QOpenGLContext, surface: Qt.QSurface) -> Qt.Action(Unit):

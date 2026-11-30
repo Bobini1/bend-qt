@@ -23,7 +23,7 @@ def volume(+value: Qt.QCustom3DVolume) -> Qt.Action(Unit):
     stored: List<&2, U32> <- Qt.QCustom3DVolume.textureData(value)
     require(original(stored), "Volume texture data did not round trip")
     Qt.QByteArray.with(Unit, Qt.QByteArray.fromBytes(9 <> 8 <> 7 <> 6 <> Nil{}), bytes =>
-      Qt.QCustom3DVolume.setSubTextureData__Qt_Axis_Int32_QByteArray(value, Qt.Qt.Axis.ZAxis(), Qt.Int32{1}, bytes))
+      Qt.QCustom3DVolume.setSubTextureData_4_QByteArray(value, Qt.Qt.Axis.ZAxis(), Qt.Int32{1}, bytes))
     snapshot: List<&2, U32> <- Qt.QCustom3DVolume.textureData(value)
     require(changed(snapshot), "Volume slice did not update the native texture")
 

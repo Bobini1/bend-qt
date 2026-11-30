@@ -37,7 +37,7 @@ def intersect_second(first: Qt.QLineF, second: Qt.QLineF) -> Qt.Action(Unit):
   Qt.QLineF.intersects.Result.with(Unit, Qt.QLineF.intersects(first, second), intersect_result)
 
 def intersect(first: Qt.QLineF) -> Qt.Action(Unit):
-  Qt.QLineF.with(Unit, Qt.QLineF.new__F64_F64_F64_F64(Qt.F64{0, 0}, Qt.F64{0, 1073741824}, Qt.F64{0, 1073741824}, Qt.F64{0, 0}), second => intersect_second(first, second))
+  Qt.QLineF.with(Unit, Qt.QLineF.new_4(Qt.F64{0, 0}, Qt.F64{0, 1073741824}, Qt.F64{0, 1073741824}, Qt.F64{0, 0}), second => intersect_second(first, second))
 
 def angles_result(value: Qt.QQuaternion.getEulerAngles.Result) -> Qt.Action(Unit):
   match value:
@@ -53,9 +53,9 @@ def angles(value: Qt.QQuaternion) -> Qt.Action(Unit):
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QDate.with(Unit, Qt.QDate.new__Int32_Int32_Int32(Qt.Int32{2024}, Qt.Int32{2}, Qt.Int32{29}), date)
-    Qt.QColor.with(Unit, Qt.QColor.fromCmyk__Int32_Int32_Int32_Int32_Int32(Qt.Int32{10}, Qt.Int32{20}, Qt.Int32{30}, Qt.Int32{40}, Qt.Int32{50}), color)
-    Qt.QLineF.with(Unit, Qt.QLineF.new__F64_F64_F64_F64(Qt.F64{0, 0}, Qt.F64{0, 0}, Qt.F64{0, 1073741824}, Qt.F64{0, 1073741824}), intersect)
+    Qt.QDate.with(Unit, Qt.QDate.new_3(Qt.Int32{2024}, Qt.Int32{2}, Qt.Int32{29}), date)
+    Qt.QColor.with(Unit, Qt.QColor.fromCmyk_5(Qt.Int32{10}, Qt.Int32{20}, Qt.Int32{30}, Qt.Int32{40}, Qt.Int32{50}), color)
+    Qt.QLineF.with(Unit, Qt.QLineF.new_4(Qt.F64{0, 0}, Qt.F64{0, 0}, Qt.F64{0, 1073741824}, Qt.F64{0, 1073741824}), intersect)
     Qt.QQuaternion.with(Unit, Qt.QQuaternion.new(), angles)
     objects: U32 <- Qt.Runtime.liveObjects()
     require(U32.is_eq(objects, 0), "Output records leaked native value copies")

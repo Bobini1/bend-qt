@@ -9,7 +9,7 @@ def finished(message: String) -> Qt.Action(Unit):
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     app: Qt.QCoreApplication <- Qt.QCoreApplication.new()
-    Qt.QTimer.singleShotWithHandler__Int32(~String, ~finished, Qt.Int32{250}, "Time is up.")
+    Qt.QTimer.singleShotWithHandler(~String, ~finished, Qt.Int32{250}, "Time is up.")
     code: Qt.Int32 <- Qt.QCoreApplication.exec()
     return Unit{}
 

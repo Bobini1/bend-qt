@@ -14,7 +14,7 @@ def number(expected: U32, value: Qt.QJSPrimitiveValue) -> Qt.Action(Unit):
 def increment(+value: Qt.QJSPrimitiveValue) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QJSPrimitiveValue.with(Unit, Qt.QJSPrimitiveValue.op_increment(value), result => number(43, result))
-    Qt.QJSPrimitiveValue.with(Unit, Qt.QJSPrimitiveValue.op_increment__Int32(value, Qt.Int32{0}), result => number(43, result))
+    Qt.QJSPrimitiveValue.with(Unit, Qt.QJSPrimitiveValue.op_increment_2(value, Qt.Int32{0}), result => number(43, result))
     number(44, value)
     Qt.QJSPrimitiveValue.with(Unit, Qt.QJSPrimitiveValue.op_decrement(value), result => number(43, result))
     number(43, value)
@@ -41,7 +41,7 @@ def missing_cbor(value: Qt.QCborValue) -> Qt.Action(Unit):
     require(missing, "Missing negative CBOR key did not produce undefined")
 
 def map(value: Qt.QCborMap) -> Qt.Action(Unit):
-  Qt.QCborValue.with(Unit, Qt.QCborMap.op_at__Int64(value, Qt.Int64{4294967295, 4294967295}), missing_cbor)
+  Qt.QCborValue.with(Unit, Qt.QCborMap.op_at_2_Int64(value, Qt.Int64{4294967295, 4294967295}), missing_cbor)
 
 def missing_json(value: Qt.QJsonValue) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -49,7 +49,7 @@ def missing_json(value: Qt.QJsonValue) -> Qt.Action(Unit):
     require(missing, "JSON index miss did not preserve native undefined semantics")
 
 def json(value: Qt.QJsonValue) -> Qt.Action(Unit):
-  Qt.QJsonValue.with(Unit, Qt.QJsonValue.op_at__Int64(value, Qt.Int64{4294967295, 4294967295}), missing_json)
+  Qt.QJsonValue.with(Unit, Qt.QJsonValue.op_at_2_Int64(value, Qt.Int64{4294967295, 4294967295}), missing_json)
 
 def matrix_data(+matrix: Qt.QMatrix4x4, +view: Qt.ArrayView_float) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -69,32 +69,32 @@ def matrix(+value: Qt.QMatrix4x4) -> Qt.Action(Unit):
 
 def compare(value: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    equal: Bool <- Qt.QByteArray.op_equal__String(value, "copied text")
+    equal: Bool <- Qt.QByteArray.op_equal_2_String(value, "copied text")
     require(equal, "Const pointer reference comparison changed its string")
 
 def log(value: Qt.QMessageLogger) -> Qt.Action(Unit):
-  Qt.QMessageLogger.warning__String(value, "QT612_LITERAL_LOG %s %n %08x")
+  Qt.QMessageLogger.warning(value, "QT612_LITERAL_LOG %s %n %08x")
 
 def timed_out(code: U32) -> Qt.Action(Unit):
-  Qt.QCoreApplication.exit__Int32(Qt.Int32{code})
+  Qt.QCoreApplication.exit_1(Qt.Int32{code})
 
 # The deferred slot starts the timer inside the event loop; its timeout ends
 # the loop.
 def wait_timer(+timer: Qt.QTimer, connection: Qt.Connection) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QTimer.singleShot__Int32_QObject_String(Qt.Int32{0}, Qt.QTimer.as_QObject(timer), "1" ++ "start()")
+    Qt.QTimer.singleShot(Qt.Int32{0}, Qt.QTimer.as_QObject(timer), "1" ++ "start()")
     code: Qt.Int32 <- Qt.QCoreApplication.exec()
     require(U32.is_eq(Qt.Int32.word(code), 6), "The deferred slot did not start the timer")
 
 def timer(+value: Qt.QTimer) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QTimer.setSingleShot(value, True{})
-    Qt.QTimer.setInterval__Int32(value, Qt.Int32{5})
+    Qt.QTimer.setInterval_2_Int32(value, Qt.Int32{5})
     Qt.Connection.with(Unit, Qt.Signal.connect(~Qt.QTimer.timeout(), ~U32, ~timed_out, value, 6), connection => wait_timer(value, connection))
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QJSPrimitiveValue.with(Unit, Qt.QJSPrimitiveValue.new__Int32(Qt.Int32{42}), value => increment(value))
+    Qt.QJSPrimitiveValue.with(Unit, Qt.QJSPrimitiveValue.new_1_Int32(Qt.Int32{42}), value => increment(value))
     Qt.QKeySequence.with(Unit, Qt.QKeySequence.new(), value => sequence(value))
     Qt.QCborMap.with(Unit, Qt.QCborMap.new(), map)
     Qt.QJsonValue.with(Unit, Qt.QJsonValue.new(), json)

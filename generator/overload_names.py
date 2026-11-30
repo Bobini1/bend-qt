@@ -10,18 +10,18 @@ an already named entry. Names are assigned per receiver class and base name:
 3. Entries with identical Bend inputs and result collapse to the overload that
    C++ resolution prefers for Bend's argument representations (see `rank`).
    Dropped entries stay in coverage as merged overloads.
-4. A group with one Bend input shape, and no overload that passed every policy
-   check but still lacks a conversion, keeps the bare name. Zero-argument
-   entries keep it as well. Other entries append their Bend argument types.
-   If a published overload already owns the bare name, a new parameterless
-   overload uses `__NoArgs` without renaming that published overload.
-5. Remaining collisions (same inputs, different results) first drop colliding
-   default variants, then spell C++ parameter types. Anything still ambiguous
-   is a generation error, never a hash.
+4. A single callable with no known unconverted sibling keeps the bare name.
+   The unique shortest callable also keeps the bare name if it is available.
+   Other overloaded callables use the number of visible Bend arguments, including
+   the receiver. Default variants count only the arguments actually supplied.
+5. Within an arity, append the smallest ordered set of Bend types that
+   distinguishes each variant. Remaining equal spellings use common argument
+   positions, then native C++ types and const qualification. Unresolvable
+   collisions are generation errors.
 
-Callback families (virtual overrides, function callbacks,
-`...WithHandler` methods and `newOverride` constructors) follow
-rules 4 and 5 within their own namespace; see `assign_family`.
+Callback families use the same allocator. The argument count comes from
+the public Bend declaration; the payload types distinguish overloaded signals
+and virtual registrations whose public declarations have identical arity.
 
 The name lock pins each published name to its C++ identity. Locked entries
 always survive rules 2 and 3. A removed entry leaves a tombstone that keeps
@@ -31,13 +31,14 @@ longer defines is tombstoned too, and its entry is named again. Tombstones
 must be acknowledged before verification passes, because they break consumers
 of the published package.
 """
-from collections import defaultdict
+from collections import Counter, defaultdict
+from itertools import chain, combinations
 import json
 import re
 
 import native_operators
 
-SCHEMA = 1
+SCHEMA = 3
 VIEWS = {'QStringView', 'QAnyStringView', 'QByteArrayView'}
 NARROW_TEXT = {'QLatin1String', 'QLatin1StringView', 'QUtf8StringView'}
 BYTE_POINTEES = {'char', 'uchar', 'unsigned char', 'signed char', 'qint8', 'quint8', 'uint8_t', 'int8_t'}
@@ -177,8 +178,10 @@ class NameLock:
     On disk, names omit their class prefix and each row is one line, so a
     regeneration diff shows exactly the added and removed public names.
     """
-    def __init__(self, path=None, names=None, removed=None):
+    def __init__(self, path=None, names=None, removed=None, migrate=False, planned=None):
         self.path = path
+        self.migrate = migrate
+        self.planned = planned or {}
         self.names = names or {}
         self.removed = removed or {}
         self.carried = []
@@ -202,15 +205,17 @@ class NameLock:
                 for row in rows.values():
                     if 'allocator_name' in row:
                         row['name'] = row.pop('allocator_name')
-        elif data.get('schema') != SCHEMA:
+        elif data.get('schema') not in (1, SCHEMA):
             raise ValueError(f'Unsupported name lock schema in {path}')
         names = {owner: {k: (public_prefix(owner) + v[0], v[1]) for k, v in rows.items()}
                  for owner, rows in data['names'].items()}
         removed = {owner: {k: dict(row, name=public_prefix(owner) + row['name']) for k, row in rows.items()}
                    for owner, rows in data['removed'].items()}
-        return cls(path, names, removed)
+        return cls(path, names, removed, migrate=data['schema'] != SCHEMA)
 
     def pinned(self, owner, entry_key):
+        if name := self.planned.get(owner, {}).get(entry_key):
+            return name
         row = self.names.get(owner, {}).get(entry_key)
         return row[0] if row else None
 
@@ -241,11 +246,12 @@ class NameLock:
         existing type keeps its pinned name.
         """
         row = self.names.get(owner, {}).get(entry_key)
-        suffix = row and row[0].rpartition('.')[2].partition('__')[2]
+        local = row and row[0].rpartition('.')[2]
+        suffix = local and re.search(r'(?:__|_\d+_)(.+)$', local)
         if not suffix:
             return
         for t in sorted(spelled_types(row[1]) - defined):
-            if re.search(r'(?:^|_)' + re.escape(bend_token(t)) + r'(?:_|$)', suffix):
+            if re.search(r'(?:^|_)' + re.escape(bend_token(t)) + r'(?:_|$)', suffix[1]):
                 self.retire(owner, entry_key, f'Renamed: the Bend type {t} no longer exists',
                             tombstone=entry_key + ' /renamed')
                 return
@@ -298,17 +304,176 @@ def removal_reason(g, owner, entry_key, present=()):
     return g.excluded_identities.get((owner, entry_key.split(' /')[0]), 'No longer generated')
 
 
+def _discriminator(tokens, peers):
+    """Shortest ordered projection of this type vector that differs from all its peers."""
+    if not peers:
+        return ()
+    positions = [i for i in range(len(tokens)) if any(i >= len(p) or p[i] != tokens[i] for p in peers)]
+    for size in range(1, len(positions) + 1):
+        for chosen in combinations(positions, size):
+            if all(any(i >= len(p) or p[i] != tokens[i] for i in chosen) for p in peers):
+                return tuple(tokens[i] for i in chosen)
+    return tokens
+
+
+def _suffix(tokens):
+    return '_' + ('_'.join(tokens) if tokens else 'NoArgs')
+
+
+def _common_columns(shapes):
+    """Fewest common positions that distinguish a set of short-name collisions."""
+    count = max(map(len, shapes))
+    positions = [i for i in range(count) if len({s[i:i + 1] for s in shapes}) > 1]
+    for size in range(1, len(positions) + 1):
+        for chosen in combinations(positions, size):
+            if len({tuple(s[i:i + 1] for i in chosen) for s in shapes}) == len(shapes):
+                return chosen
+    return ()
+
+
+def _belongs(public, base):
+    return public == base or bool(re.match(re.escape(base) + r'_\d+(?:_|$)', public))
+
+
+def _allocate(lock, owner, base, entries, overloaded):
+    """Assign short names within one ordinary or callback group, respecting its published identities."""
+    root = public_prefix(owner) + base
+    if lock.planned:
+        planned = lock.planned.get(owner, {})
+        return {e['key']: planned[e['key']] for e in entries}
+    fixed = {}
+    if not lock.migrate:
+        for e in entries:
+            pin = lock.pinned(owner, e['key'])
+            if pin:
+                fixed[e['key']] = pin
+        if len(fixed) == len(entries):
+            return fixed
+        claims = defaultdict(list)
+        for key, row in lock.removed.get(owner, {}).items():
+            if row.get('reason', '').startswith('Renamed by the arity naming policy') or not _belongs(row['name'], root):
+                continue
+            matches = [e for e in entries if e['key'] not in fixed and e['shape'] == row['shape']]
+            if len(matches) == 1:
+                claims[matches[0]['key']].append(key)
+        for key, tombstones in claims.items():
+            if len(tombstones) == 1:
+                old = tombstones[0]
+                name = lock.removed[owner].pop(old)['name']
+                lock.carried.append((owner, old, key, name))
+                fixed[key] = name
+
+    unavailable = lock.reserved(owner) | set(fixed.values())
+    by_count = defaultdict(list)
+    for e in entries:
+        by_count[e['arity']].append(e)
+    shortest = min(by_count)
+    # A schema-1 bare spelling can survive only for the native identity that
+    # owned it, even if a newly available default variant is now shorter.
+    previous = None
+    if lock.migrate and len(by_count[shortest]) == 1:
+        previous = next((k for k, (name, _) in lock.names.get(owner, {}).items() if name == root), None)
+    for count, family in sorted(by_count.items()):
+        shortest_unique = count == shortest and len(family) == 1
+        bare = (not overloaded or shortest_unique) and previous in (None, family[0]['key'])
+        stem = root if bare and root not in unavailable else root + '_' + str(count)
+        shapes = {e['tokens'] for e in family}
+        candidates = {}
+        for e in family:
+            tokens = e['tokens']
+            if len(family) == 1:
+                candidates[e['key']] = stem
+            else:
+                mark = _discriminator(tokens, shapes - {tokens})
+                candidates[e['key']] = stem + _suffix(mark or tokens)
+        # A type in two different argument positions can generate the same
+        # short suffix. Use a common distinguishing projection in that case.
+        frequencies = Counter(candidates.values())
+        common = _common_columns(shapes) if len(shapes) > 1 and any(n > 1 for n in frequencies.values()) else ()
+        for e in family:
+            k = e['key']
+            if common and frequencies[candidates[k]] > 1:
+                candidates[k] = stem + _suffix(tuple(e['tokens'][i] for i in common if i < len(e['tokens'])))
+        frequencies = Counter(candidates.values())
+        for e in family:
+            k = e['key']
+            if k in fixed:
+                continue
+            if frequencies[candidates[k]] > 1 or candidates[k] in unavailable:
+                cpp = e['cpp']
+                if cpp is None:
+                    raise ValueError(f'Ambiguous overload needs native parameter types: {owner} {k}')
+                peers = {other['cpp'] for other in family if other['key'] != k and other['cpp'] is not None}
+                mark = _discriminator(cpp, peers - {cpp})
+                candidates[k] = stem + _suffix(mark or cpp)
+        frequencies = Counter(candidates.values())
+        for e in sorted(family, key=lambda e: e['key']):
+            k = e['key']
+            if k in fixed:
+                continue
+            name = candidates[k]
+            if frequencies[name] > 1 and e.get('const'):
+                name += '_const'
+            if name in unavailable:
+                raise ValueError(f'Ambiguous overload names need an explicit policy: {owner} {k} -> {name}')
+            fixed[k] = name
+            unavailable.add(name)
+    return fixed
+
+
+def _method_row(m):
+    receiver, arguments = inputs(m)
+    signal = m['function']['signal']
+    visible = (() if signal or not receiver else (m['class'].replace('::', '.'),)) + arguments
+    return dict(key=key(m), shape=shape(m), arity=0 if signal else len(visible),
+                tokens=tuple(map(bend_token, visible)), cpp=tuple(map(cpp_token, cpp_parameters(m))),
+                const=m['function']['const'])
+
+
+def _family_row(e):
+    types = e.get('naming_inputs', e['inputs'])
+    return dict(key=e['key'], shape=family_shape(e), arity=e.get('naming_arity', len(types)),
+                tokens=tuple(map(bend_token, types)),
+                cpp=tuple(map(cpp_token, e['cpp'])) if e.get('cpp') is not None else None)
+
+
+def plan_partition_migration(parts, lock):
+    """Allocate shared names against the union before emitting any partition.
+
+    Some classes are split by module (and other modules may inherit their
+    methods). A local extraction alone cannot see every competing overload.
+    """
+    from module_partitions import exports_class
+    groups = defaultdict(dict)
+    unbound = set()
+    for part in parts:
+        g = part.generator
+        methods = ((m['class'], g.base_name(m), _method_row(m)) for m in g.methods)
+        families = ((e['owner'], e['base'], _family_row(e)) for e in g.family_entries)
+        for owner, base, row in chain(methods, families):
+            group = groups[(owner, base)]
+            # Prefer the declaring partition's representation, and keep
+            # module order as the tie breaker for inherited callback shapes.
+            preference = owner in g.classes and exports_class(g, owner)
+            if row['key'] not in group or preference > group[row['key']][0]:
+                group[row['key']] = preference, row
+        unbound.update(key for key, count in g.unbound_overloads.items() if count)
+    planned = defaultdict(dict)
+    for (owner, base), group in sorted(groups.items()):
+        entries = [row for _, row in group.values()]
+        planned[owner].update(_allocate(lock, owner, base, entries, len(entries) > 1 or (owner, base) in unbound))
+    return planned
+
+
 def assign(g, lock):
     """Name `g.methods` and drop hidden or Bend-equivalent duplicates."""
-    # Retire vanished identities first so a replacement can inherit the name.
-    # Pixel-buffer variants are derived after naming; finalize retires them.
+    # Retire vanished identities first so a compatible replacement can inherit the name.
     present = {(m['class'], key(m)) for m in g.methods}
     defined = defined_types(g, [shape(m) for m in g.methods])
     for owner, k in sorted(present):
         lock.rename_stale(owner, k, defined)
     for owner, rows in lock.names.items():
-        for k in [k for k in rows if (owner, k) not in present and ' /bufferOffset' not in k
-                  and not k.startswith(FAMILIES)]:
+        for k in [k for k in rows if (owner, k) not in present and not k.startswith(FAMILIES)]:
             lock.retire(owner, k, removal_reason(g, owner, k, present))
     groups = defaultdict(list)
     for m in g.methods:
@@ -345,71 +510,21 @@ def assign(g, lock):
                 if m not in winners:
                     drop(m, 'Same Bend arguments and result as the preferred overload', winners[0])
 
-        bare = len({inputs(m)[1] for m in alive}) == 1 and not g.unbound_overloads.get((owner, base))
-        prefix = public_prefix(owner)
-        names = {id(m): pins[id(m)] for m in alive if id(m) in pins}
-        # A replacement C++ signature inherits a removed name only when its
-        # complete Bend shape is unchanged, and only when the match is unique.
-        tombstones = lock.removed.get(owner, {})
-        claims = defaultdict(list)
+        # A defaulted entry with the same public arguments as a full overload
+        # would call the same Qt spelling. Retain previously published entries.
+        by_inputs.clear()
         for m in alive:
-            if id(m) in names:
-                continue
-            for k, row in tombstones.items():
-                if row['shape'] == shape(m) and (row['name'] == prefix + base or row['name'].startswith(prefix + base + '__')):
-                    claims[k].append(m)
-        for k, ms in sorted(claims.items()):
-            if len(ms) == 1 and sum(ms[0] in other for other in claims.values()) == 1:
-                lock.carried.append((owner, k, key(ms[0]), tombstones[k]['name']))
-                names[id(ms[0])] = tombstones.pop(k)['name']
-        reserved = lock.reserved(owner)
-        fixed = {names[id(m)]: m for m in alive if id(m) in names}
-        candidates = defaultdict(list)
+            by_inputs[inputs(m)].append(m)
+        for same in by_inputs.values():
+            real = next((m for m in same if not variant(m)), None)
+            if real:
+                for m in same:
+                    if variant(m) and id(m) not in pins:
+                        drop(m, 'Default variant has the same Bend arguments as a full overload', real)
+        rows = [_method_row(m) for m in alive]
+        names = _allocate(lock, owner, base, rows, len(alive) > 1 or bool(g.unbound_overloads.get((owner, base))))
         for m in alive:
-            if id(m) in names:
-                continue
-            args = inputs(m)[1]
-            candidates[prefix + (base if bare or not args else base + '__' + '_'.join(map(bend_token, args)))].append(m)
-        for candidate, ms in candidates.items():
-            # A default variant yields to a full overload or a live locked
-            # entry with its name; the full form remains callable.
-            real = [m for m in ms if not variant(m)]
-            locked = fixed.get(candidate)
-            owner_entry = (locked if locked and any(inputs(locked) == inputs(m) for m in ms)
-                           else real[0] if real and len(ms) > 1 else None)
-            if owner_entry is not None:
-                for m in ms:
-                    if variant(m):
-                        drop(m, 'Default variant has the same Bend arguments as a full overload', owner_entry)
-                ms = [m for m in ms if id(m) not in dropped]
-                if not ms:
-                    continue
-            if len(ms) == 1 and candidate not in reserved and candidate not in fixed:
-                names[id(ms[0])] = candidate
-                fixed[candidate] = ms[0]
-                continue
-            spelled = {}
-            for m in ms:
-                # A parameterless overload keeps the plain name; the others
-                # (output-only, for example) spell their C++ parameters.
-                tokens = list(map(cpp_token, cpp_parameters(m)))
-                name = prefix + base + ('__' + '_'.join(tokens) if tokens else '')
-                if not tokens and (name in reserved or name in fixed):
-                    name += '__NoArgs'
-                spelled.setdefault(name, []).append(m)
-            for name, same in list(spelled.items()):
-                if len(same) > 1 and len({m['function']['const'] for m in same}) == len(same):
-                    del spelled[name]
-                    for m in same:
-                        spelled[name + ('_const' if m['function']['const'] else '')] = [m]
-            for name, same in spelled.items():
-                if len(same) > 1 or name in reserved or name in fixed:
-                    raise ValueError('Ambiguous overload names need an explicit policy: '
-                                     + ', '.join(m['function']['signature'] for m in same) + ' -> ' + name)
-                names[id(same[0])] = name
-                fixed[name] = same[0]
-        for m in alive:
-            m['bend_name'] = names[id(m)]
+            m['bend_name'] = names[key(m)]
     g.methods = [m for m in g.methods if id(m) not in dropped]
     final = {}
     for m, reason, kept in dropped.values():
@@ -431,9 +546,9 @@ def assign_family(g, lock, entries):
     `base` (relative to that namespace, such as `Virtual.event`), `key`
     (starting with one of FAMILIES), Bend `inputs`, a Bend `result` and
     native `cpp` parameter types (None when unavailable). A group with one
-    input shape keeps the bare base; the others append Bend input types, then
-    C++ types. Locked names and same-shape tombstones apply as for ordinary
-    entries. Sets `name` on every entry.
+    entry keeps the bare base. An overloaded group uses its public arity and
+    distinguishing types. Locked names and same-shape tombstones apply as for
+    ordinary entries. Sets `name` on every entry.
     """
     kinds = tuple(sorted({e['key'].split(' ', 1)[0] + ' ' for e in entries}))
     present = {(e['owner'], e['key']) for e in entries}
@@ -451,50 +566,10 @@ def assign_family(g, lock, entries):
             raise ValueError(f'Callback-family key without a family: {e["key"]}')
         groups[(e['owner'], e['base'])].append(e)
     for (owner, base), group in sorted(groups.items()):
-        prefix = public_prefix(owner)
-        names = {id(e): lock.pinned(owner, e['key']) for e in group}
-        names = {i: name for i, name in names.items() if name}
-        tombstones = lock.removed.get(owner, {})
-        claims = defaultdict(list)
+        rows = [_family_row(e) for e in group]
+        names = _allocate(lock, owner, base, rows, len(group) > 1)
         for e in group:
-            if id(e) in names:
-                continue
-            family = e['key'].split(' ', 1)[0] + ' '
-            for k, row in tombstones.items():
-                if (k.startswith(family) and row['shape'] == family_shape(e) and
-                        (row['name'] == prefix + base or row['name'].startswith(prefix + base + '__'))):
-                    claims[k].append(e)
-        for k, es in sorted(claims.items()):
-            if len(es) == 1 and sum(es[0] in other for other in claims.values()) == 1:
-                lock.carried.append((owner, k, es[0]['key'], tombstones[k]['name']))
-                names[id(es[0])] = tombstones.pop(k)['name']
-        reserved = lock.reserved(owner)
-        fixed = set(names.values())
-        bare = len({e['inputs'] for e in group}) == 1
-        candidates = defaultdict(list)
-        for e in group:
-            if id(e) not in names:
-                suffix = '' if bare or not e['inputs'] else '__' + '_'.join(map(bend_token, e['inputs']))
-                candidates[prefix + base + suffix].append(e)
-        for candidate, es in sorted(candidates.items()):
-            if len(es) == 1 and candidate not in reserved and candidate not in fixed:
-                names[id(es[0])] = candidate
-                fixed.add(candidate)
-                continue
-            for e in es:
-                if e.get('cpp') is None:
-                    raise ValueError(f'Ambiguous callback name needs native parameter types: {candidate} ({e["key"]})')
-                tokens = list(map(cpp_token, e['cpp']))
-                name = prefix + base + ('__' + '_'.join(tokens) if tokens else '')
-                if not tokens and (name in reserved or name in fixed):
-                    name += '__NoArgs'
-                if name in fixed or name in reserved:
-                    raise ValueError('Ambiguous callback names need an explicit policy: '
-                                     + '; '.join(x['key'] for x in es) + ' -> ' + name)
-                names[id(e)] = name
-                fixed.add(name)
-        for e in group:
-            e['name'] = names[id(e)]
+            e['name'] = names[e['key']]
     g.family_entries = list(getattr(g, 'family_entries', [])) + list(entries)
 
 
@@ -519,7 +594,12 @@ def finalize(g, lock):
             now = current.get((owner, k))
             if now is not None:
                 if now[0] != name:
-                    raise AssertionError(f'Locked name {name} would now mean {now[0]} ({k})')
+                    if not lock.migrate:
+                        raise AssertionError(f'Locked name {name} would now mean {now[0]} ({k})')
+                    if name in seen:
+                        raise ValueError(f'Migration would reuse {name} for a different native identity')
+                    lock.retire(owner, k, 'Renamed by the arity naming policy', tombstone=k + ' /arity-name')
+                    continue
                 if now[1] != old_shape:
                     # The native identity/name stays pinned when a conversion
                     # policy is corrected. Carry-over must use its current
@@ -539,6 +619,8 @@ def finalize(g, lock):
         if k not in rows:
             rows[k] = (name, entry_shape)
             lock.created.append(name)
+    lock.migrate = False
+    lock.planned = {}
 
 
 def signature_comment(m):

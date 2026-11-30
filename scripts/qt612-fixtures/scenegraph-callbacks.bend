@@ -27,11 +27,11 @@ def layout(+attributes: Qt.QSGGeometry.AttributeSet) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     bad_count: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QSGGeometry.AttributeSet.Fields.set_count(attributes, Qt.Int32{2}))
     native_rejected(Unit, 34, bad_count)
-    bad_type: Result<&1, &1, U32 & String, Qt.QSGGeometry> <- Qt.Action.attempt(Qt.QSGGeometry, Qt.QSGGeometry.new__QSGGeometry_AttributeSet_Int32_Int32_Int32(attributes, Qt.Int32{4}, Qt.Int32{0}, Qt.Int32{0}))
+    bad_type: Result<&1, &1, U32 & String, Qt.QSGGeometry> <- Qt.Action.attempt(Qt.QSGGeometry, Qt.QSGGeometry.new_4(attributes, Qt.Int32{4}, Qt.Int32{0}, Qt.Int32{0}))
     native_rejected(Qt.QSGGeometry, 22, bad_type)
-    overflow: Result<&1, &1, U32 & String, Qt.QSGGeometry> <- Qt.Action.attempt(Qt.QSGGeometry, Qt.QSGGeometry.new__QSGGeometry_AttributeSet_Int32(attributes, Qt.Int32{2147483647}))
+    overflow: Result<&1, &1, U32 & String, Qt.QSGGeometry> <- Qt.Action.attempt(Qt.QSGGeometry, Qt.QSGGeometry.new(attributes, Qt.Int32{2147483647}))
     native_rejected(Qt.QSGGeometry, 75, overflow)
-    Qt.QSGGeometry.with(Unit, Qt.QSGGeometry.new__QSGGeometry_AttributeSet_Int32(attributes, Qt.Int32{4}), geometry => geometry_layout(attributes, geometry))
+    Qt.QSGGeometry.with(Unit, Qt.QSGGeometry.new(attributes, Qt.Int32{4}), geometry => geometry_layout(attributes, geometry))
     Qt.QSGGeometry.AttributeSet.Fields.set_stride(attributes, Qt.Int32{16})
 
 def copied_attributes(values: List<&2, Qt.QSGGeometry.Attribute>) -> Qt.Action(Unit):
@@ -52,21 +52,21 @@ def child_demo(+parent: Qt.QSGNode, +child: Qt.QSGNode) -> Qt.Action(Unit):
 def validate_node(+base: Qt.QSGNode) -> Qt.Action(Qt.QSGNode):
   do Qt.Action<Qt.QSGNode>:
     Qt.QSGGeometry.AttributeSet.with(Unit, Qt.QSGGeometry.defaultAttributes_Point2D(), attributes)
-    rejected: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QSGNode.setFlag(base, Qt.QSGNode.Flag.OwnsGeometry(), True{}))
+    rejected: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QSGNode.setFlag_3(base, Qt.QSGNode.Flag.OwnsGeometry(), True{}))
     ownership_rejected(rejected)
     Qt.QSGNode.with(Unit, Qt.QSGNode.new(), child => child_demo(base, child))
     return base
 
 def create_node(rectangle: Qt.QRectF, color: Qt.QColor) -> Qt.Action(Qt.QSGNode):
   do Qt.Action<Qt.QSGNode>:
-    node: Qt.QSGSimpleRectNode <- Qt.QSGSimpleRectNode.new__QRectF_QColor(rectangle, color)
+    node: Qt.QSGSimpleRectNode <- Qt.QSGSimpleRectNode.new_2(rectangle, color)
     validate_node(Qt.QSGSimpleRectNode.as_QSGNode(node))
 
 def rectangle() -> Qt.Action(Qt.QRectF):
   do Qt.Action<Qt.QRectF>:
     width: Qt.F64 <- Qt.F64.fromString("64")
     height: Qt.F64 <- Qt.F64.fromString("48")
-    Qt.QRectF.new__F64_F64_F64_F64(Qt.F64{0, 0}, Qt.F64{0, 0}, width, height)
+    Qt.QRectF.new_4(Qt.F64{0, 0}, Qt.F64{0, 0}, width, height)
 
 def node(old: Maybe<&2, Qt.QSGNode>) -> Qt.Action(Qt.QSGNode):
   match old:
@@ -95,7 +95,7 @@ def trace(+probe: Qt.QObject, old: Maybe<&2, Qt.QSGNode>) -> Qt.Action(Unit):
 
 def render_resource(+probe: Qt.QObject, window: Qt.QQuickWindow, interface: Qt.QSGRendererInterface) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    acquired: Qt.NativeRenderResource <- Qt.QSGRendererInterface.getResource__QQuickWindow_String(interface, window, "bend-fixture-unknown-resource")
+    acquired: Qt.NativeRenderResource <- Qt.QSGRendererInterface.getResource_3_String(interface, window, "bend-fixture-unknown-resource")
     +resource: Qt.NativeRenderResource <- Qt.NativeRenderResource.detachFromScope(acquired)
     valid: Bool <- Qt.NativeRenderResource.isNull(resource)
     require(valid, "Unknown renderer resource key was not null")
@@ -139,7 +139,7 @@ def inspect_pixel(+color: Qt.QColor) -> Qt.Action(Unit):
     require(U32.is_eq(Qt.Int32.word(red), 255) && U32.is_eq(Qt.Int32.word(green), 0) && U32.is_eq(Qt.Int32.word(blue), 0), "Bend scene graph node did not render a red pixel")
 
 def inspect_image(image: Qt.QImage) -> Qt.Action(Unit):
-  Qt.QColor.with(Unit, Qt.QImage.pixelColor__Int32_Int32(image, Qt.Int32{5}, Qt.Int32{5}), color => inspect_pixel(color))
+  Qt.QColor.with(Unit, Qt.QImage.pixelColor_3(image, Qt.Int32{5}, Qt.Int32{5}), color => inspect_pixel(color))
 
 def resource_expired(result: Result<&1, &1, U32 & String, Bool>) -> Qt.Action(Unit):
   match result:
@@ -189,14 +189,14 @@ def configured(+window: Qt.QQuickWindow, +item: Qt.QQuickItem, +probe: Qt.QObjec
     height: Qt.F64 <- Qt.F64.fromString("48")
     Qt.QQuickItem.setWidth(item, width)
     Qt.QQuickItem.setHeight(item, height)
-    Qt.QQuickItem.setFlag__QQuickItem_Flag_Bool(item, Qt.QQuickItem.Flag.ItemHasContents(), True{})
+    Qt.QQuickItem.setFlag_3(item, Qt.QQuickItem.Flag.ItemHasContents(), True{})
     shown(window, item, probe)
 
 def window_demo(+window: Qt.QQuickWindow, +probe: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QQuickWindow.resize__Int32_Int32(window, Qt.Int32{64}, Qt.Int32{48})
-    content: Qt.QQuickItem <- Qt.Action.requireSome(Qt.QQuickItem, Qt.QQuickWindow.contentItem(window))
-    Qt.QQuickItem.with(Unit, Qt.QQuickItem.newOverride__QQuickItem(Some{content}), item => configured(window, item, probe))
+    Qt.QQuickWindow.resize_3(window, Qt.Int32{64}, Qt.Int32{48})
+    content: Qt.QQuickItem <- Qt.QQuickWindow.contentItem(window)
+    Qt.QQuickItem.with(Unit, Qt.QQuickItem.newOverride_1(Some{content}), item => configured(window, item, probe))
 
 def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

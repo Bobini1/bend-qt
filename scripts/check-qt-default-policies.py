@@ -54,9 +54,8 @@ def check_layouts(work):
     g = scoped_generator(work, 'Widgets', ['QGridLayout', 'QVBoxLayout', 'QListWidgetItem', 'QMenuBar'])
     methods = {m['bend_name']: m for m in g.methods}
     for owner, count in [('QGridLayout', 3), ('QGridLayout', 5), ('QVBoxLayout', 2)]:
-        prefix = owner + '.addWidget__QWidget' + '_Int32' * (count - 1)
-        short = methods[prefix]
-        full = methods[prefix + '_Qt_AlignmentFlag']
+        short = methods[f'{owner}.addWidget_{count + 1}']
+        full = methods[f'{owner}.addWidget_{count + 2}']
         assert short['retention'] == full['retention']
         assert short['omitted_defaults'] == ['Qt::Alignment()']
         assert short['args'] == full['args'][:count]
@@ -67,14 +66,15 @@ def check_layouts(work):
         assert f'r->arguments[{count}].word' in lines[1] and 'Qt::Alignment()' in lines[1]
         assert original.splitlines() == [lines[0], *lines[2:]]
         assert 'native_layout_widget_idle' in original and 'retention_batch.finish' in original
-    assert 'QVBoxLayout.addWidget__QWidget' in methods
-    constructor = methods['QListWidgetItem.new__String_Maybe_QListWidget']
+    assert 'QVBoxLayout.addWidget' in methods
+    constructor = methods['QListWidgetItem.new_2_String']
     assert constructor['retention']['native']['parent'] == 1
-    assert 'QListWidgetItem.new__String' not in methods
+    assert not any(m['class'] == 'QListWidgetItem' and m['function']['constructor'] and
+                   [a['bend'] for a in m['args']] == ['String'] for m in g.methods)
     # The defaulted corner also selects the previous widget in the ownership
     # check. Both that lookup and the native setter must see Qt's default.
-    short = methods['QMenuBar.setCornerWidget__QWidget']
-    full = methods['QMenuBar.setCornerWidget']
+    short = methods['QMenuBar.setCornerWidget_2']
+    full = methods['QMenuBar.setCornerWidget_3']
     g.method_case(full, 100)
     g.method_case(short, 100)
     lines = g.cases[-1].splitlines()

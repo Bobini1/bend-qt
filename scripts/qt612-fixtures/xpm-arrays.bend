@@ -25,8 +25,8 @@ def image(+value: Qt.QImage) -> Qt.Action(Unit):
     width: Qt.Int32 <- Qt.QImage.width(value)
     height: Qt.Int32 <- Qt.QImage.height(value)
     require(U32.is_eq(Qt.Int32.word(width), 2) && U32.is_eq(Qt.Int32.word(height), 1), "XPM dimensions changed")
-    Qt.QColor.with(Unit, Qt.QImage.pixelColor__Int32_Int32(value, Qt.Int32{0}, Qt.Int32{0}), color => red(color))
-    Qt.QColor.with(Unit, Qt.QImage.pixelColor__Int32_Int32(value, Qt.Int32{1}, Qt.Int32{0}), transparent)
+    Qt.QColor.with(Unit, Qt.QImage.pixelColor_3(value, Qt.Int32{0}, Qt.Int32{0}), color => red(color))
+    Qt.QColor.with(Unit, Qt.QImage.pixelColor_3(value, Qt.Int32{1}, Qt.Int32{0}), transparent)
 
 def pixmap(+value: Qt.QPixmap) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -41,13 +41,13 @@ def rejected(expected: U32, result: Result<&1, &1, U32 & String, Qt.QImage>) -> 
 
 def reject(lines: List<&2, String>, code: U32) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    result: Result<&1, &1, U32 & String, Qt.QImage> <- Qt.Action.attempt(Qt.QImage, Qt.QImage.new__List_String(lines))
+    result: Result<&1, &1, U32 & String, Qt.QImage> <- Qt.Action.attempt(Qt.QImage, Qt.QImage.new_1_List_String(lines))
     rejected(code, result)
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QImage.with(Unit, Qt.QImage.new__List_String(source()), value => image(value))
-    Qt.QPixmap.with(Unit, Qt.QPixmap.new__List_String(source()), value => pixmap(value))
+    Qt.QImage.with(Unit, Qt.QImage.new_1_List_String(source()), value => image(value))
+    Qt.QPixmap.with(Unit, Qt.QPixmap.new_1_List_String(source()), value => pixmap(value))
     reject(Nil{}, 22)
     reject("2 1 2 1" <> ". c #ff0000" <> Nil{}, 22)
     reject("2 1 1 1" <> ". c #ff0000" <> "." <> Nil{}, 22)

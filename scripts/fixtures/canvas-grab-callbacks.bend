@@ -18,9 +18,9 @@ def Model() -> Qt.ObjectType:
 def capture_body(+state: Qt.QObject, image: Qt.QImage) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     # Own a copy in this handler's scope, then retain it for explicit cleanup.
-    copy: Qt.QImage <- Qt.QImage.new__QImage(image)
+    copy: Qt.QImage <- Qt.QImage.new_1_QImage(image)
     +kept: Qt.QImage <- Qt.QImage.detachFromScope(copy)
-    color: Qt.QColor <- Qt.QImage.pixelColor__Int32_Int32(kept, Qt.Int32{0}, Qt.Int32{0})
+    color: Qt.QColor <- Qt.QImage.pixelColor_3(kept, Qt.Int32{0}, Qt.Int32{0})
     rgba: U32 <- Qt.QColor.rgba(color)
     Qt.Property.writeStorage(~pixel(), state, rgba)
     Qt.Property.writeStorage(~saved(), state, Qt.QImage.word(kept))
@@ -54,7 +54,7 @@ def checks() -> Qt.Action(Unit):
     Qt.CallbackProbe.churnReadback()
     width: Qt.Int32 <- Qt.QImage.width(image)
     require(U32.is_eq(Qt.Int32.word(width), 8), "A kept canvas capture lost its image storage")
-    color: Qt.QColor <- Qt.QImage.pixelColor__Int32_Int32(image, Qt.Int32{0}, Qt.Int32{0})
+    color: Qt.QColor <- Qt.QImage.pixelColor_3(image, Qt.Int32{0}, Qt.Int32{0})
     actualPixel: U32 <- Qt.QColor.rgba(color)
     require(U32.is_eq(actualPixel, expectedPixel), "A canvas capture still referenced Qt's released readback memory")
     Qt.QImage.release(image)

@@ -25,7 +25,7 @@ def stale(+job: Qt.QRunnable) -> Qt.Action(Unit):
 
 def finish(stop: Bool) -> Qt.Action(Unit):
   match stop:
-    case True{}: Qt.QCoreApplication.exit__Int32(Qt.Int32{9})
+    case True{}: Qt.QCoreApplication.exit_1(Qt.Int32{9})
     case False{}: Qt.Action.pure(Unit, Unit{})
 
 # Appends its text to the probe's name; the last job ends the event loop.
@@ -90,7 +90,7 @@ def immediate_job(+window: Qt.QQuickWindow, +probe: Qt.QObject, +job: Qt.QRunnab
 
 def shown(+probe: Qt.QObject, +window: Qt.QQuickWindow) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QQuickWindow.resize__Int32_Int32(window, Qt.Int32{32}, Qt.Int32{32})
+    Qt.QQuickWindow.resize_3(window, Qt.Int32{32}, Qt.Int32{32})
     Qt.QQuickWindow.show(window)
     Qt.QRunnable.with(Unit, Qt.QRunnable.newOverride(), after =>
       Qt.QRunnable.with(Unit, Qt.QRunnable.newOverride(), before => frame_jobs(window, probe, after, before)))

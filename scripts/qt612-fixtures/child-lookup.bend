@@ -94,7 +94,7 @@ def search(+root: Qt.QObject) -> Qt.Action(Unit):
     absent(wrong_class, "findIn ignored the requested class")
     unknown: Maybe<&2, Qt.QLineEdit> <- Qt.QLineEdit.findIn(root, "noSuchField")
     missing_edit(unknown)
-    Qt.QRegularExpression.with(Unit, Qt.QRegularExpression.new__String("^status_"), pattern => labels(pattern, root))
+    Qt.QRegularExpression.with(Unit, Qt.QRegularExpression.new_1_String("^status_"), pattern => labels(pattern, root))
     every: List<&2, Qt.QObject> <- Qt.QObject.findAllIn(root, "")
     # Line edits own internal helper objects, so there can be more than six.
     require(U32.is_gt(U32.from_nat(List.length(&2, Qt.QObject, every)), 5), "QObject.findAllIn did not see the layout and five widgets")
@@ -103,11 +103,11 @@ def inspect(form: Qt.QWidget) -> Qt.Action(Unit):
   search(Qt.QWidget.as_QObject(form))
 
 def load(loader: Qt.QUiLoader, buffer: Qt.QBuffer) -> Qt.Action(Unit):
-  Qt.QWidget.with(Unit, Qt.Action.requireSome(Qt.QWidget, Qt.QUiLoader.load__QIODevice(loader, Qt.QBuffer.as_QIODevice(buffer))), inspect)
+  Qt.QWidget.with(Unit, Qt.Action.requireSome(Qt.QWidget, Qt.QUiLoader.load(loader, Qt.QBuffer.as_QIODevice(buffer))), inspect)
 
 def open_form(+buffer: Qt.QBuffer, xml: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QBuffer.setData__QByteArray(buffer, xml)
+    Qt.QBuffer.setData(buffer, xml)
     opened: Bool <- Qt.QBuffer.open(buffer, Qt.QIODeviceBase.OpenModeFlag.ReadOnly())
     require(opened, "The form buffer did not open")
     Qt.QUiLoader.with(Unit, Qt.QUiLoader.new(), loader => load(loader, buffer))

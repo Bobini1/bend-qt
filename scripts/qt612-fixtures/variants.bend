@@ -42,7 +42,7 @@ def mismatch(value: Qt.QVariant) -> Qt.Action(Unit):
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QSize.with(Unit, Qt.QSize.new__Int32_Int32(Qt.Int32{123}, Qt.Int32{456}), value => size(value))
+    Qt.QSize.with(Unit, Qt.QSize.new_2(Qt.Int32{123}, Qt.Int32{456}), value => size(value))
     Qt.QVariant.with(Unit, Qt.QVariant.fromUInt64(Qt.UInt64{4294967295, 4294967295}), unsigned)
     Qt.QVariant.with(Unit, Qt.QVariant.fromInt64(Qt.Int64{17, 2147483648}), signed)
     Qt.QVariant.with(Unit, Qt.QVariant.fromInt32(Qt.Int32{123}), mismatch)

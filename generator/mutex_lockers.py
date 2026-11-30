@@ -1,6 +1,7 @@
 """Typed native QMutexLocker helpers absent from ApiExtractor's class model."""
 from pathlib import Path
 from adapters import nullable_handle
+from overload_names import bend_token
 
 HERE = Path(__file__).resolve().parent
 WORD = dict(kind='u32', bend='U32', raw='U32')
@@ -18,10 +19,12 @@ def emit(g):
     operations = {}
     def handle(name): return dict(kind='object', bend=name, raw='U32')
     rows = []
+    constructors = {}
     for kind, mutex, locker in [(0, 'QMutex', 'QMutexLocker'), (1, 'QRecursiveMutex', 'QRecursiveMutexLocker')]:
         g.types[locker] = 'handle'
         pointer = nullable_handle(handle(mutex))
-        rows += [('QMutexLocker.new__' + mutex, [('mutex', pointer)], handle(locker), f'create<{mutex}, {kind}>(r)', False)]
+        constructors[mutex] = 'QMutexLocker.new_1_' + bend_token(pointer['bend'])
+        rows += [(constructors[mutex], [('mutex', pointer)], handle(locker), f'create<{mutex}, {kind}>(r)', False)]
         rows += [(locker + '.' + name, [('self', handle(locker))], result, f'{call}(r, {kind})', True)
             for name, result, call in [('destroy', UNIT, 'destroy_strict'), ('release', UNIT, 'release'),
                 ('isLocked', BOOL, 'locked'), ('unlock', UNIT, 'unlock'), ('relock', UNIT, 'relock'),
@@ -42,7 +45,8 @@ def emit(g):
         g.emit_scope(name, 'release')
         scope_actions.escapes(g, name)
     g.mutex_locker_operations = operations
-    g.bend += [(HERE / 'templates/mutex_lockers.bend').read_text()]
+    g.bend += [(HERE / 'templates/mutex_lockers.bend').read_text().replace(
+        '@RECURSIVE_CONSTRUCTOR@', constructors['QRecursiveMutex'])]
 
 
 def cpp(g):

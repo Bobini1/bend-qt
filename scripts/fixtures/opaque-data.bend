@@ -80,28 +80,28 @@ def churn(count: Nat) -> Qt.Action(Unit):
 def qml(+holder: Qt.QObject, +root: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.Signal.emit(~delivered(), holder, payload())
-    stored: Qt.QVariant <- Qt.QQmlProperty.read__QObject_String(root, "saved")
+    stored: Qt.QVariant <- Qt.QQmlProperty.read_2(root, "saved")
     value: Payload <- Qt.QVariant.toData(~Payload, stored)
     check_payload(value, 41, "Bend")
-    answer: Qt.QVariant <- Qt.QQmlProperty.read__QObject_String(root, "answer")
+    answer: Qt.QVariant <- Qt.QQmlProperty.read_2(root, "answer")
     result: Payload <- Qt.QVariant.toData(~Payload, answer)
     check_payload(result, 42, "Bend!")
-    mapped: Qt.QVariant <- Qt.QQmlProperty.read__QObject_String(root, "mapped")
+    mapped: Qt.QVariant <- Qt.QQmlProperty.read_2(root, "mapped")
     map_value: Payload <- Qt.QVariant.toData(~Payload, mapped)
     check_payload(map_value, 41, "Bend")
 
 def engine(+holder: Qt.QObject, +engine: Qt.QQmlEngine) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     context: Qt.QQmlContext <- Qt.Action.requireSome(Qt.QQmlContext, Qt.QQmlEngine.rootContext(engine))
-    Qt.QQmlContext.setContextProperty__String_QObject(context, "holder", Some{holder})
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
+    Qt.QQmlContext.setContextProperty_3_Maybe_QObject(context, "holder", Some{holder})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new_2_Maybe_QObject(engine, None{})
     url: Qt.QUrl <- Qt.QUrl.new()
     source: Qt.QByteArray <- Qt.QByteArray.fromUtf8(
       "import QtQml\nQtObject { property var saved; property var answer; property var mapped: holder.map.data; Component.onCompleted: { holder.delivered.connect(function(value) { saved=value; answer=holder.echo(value); }); } }")
     Qt.QQmlComponent.setData(component, source, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "Opaque payload QML component did not compile")
-    root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{}))
+    root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create_2_Maybe_QQmlContext(component, None{}))
     qml(holder, root)
 
 def objects() -> Qt.Action(Unit):

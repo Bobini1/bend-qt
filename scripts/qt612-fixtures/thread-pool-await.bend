@@ -10,7 +10,7 @@ def demo() -> Qt.Action(Unit):
     +result: Qt.QObject <- Qt.QObject.new()
     +job: Qt.QRunnable <- Qt.QRunnable.newOverride()
     Qt.QRunnable.Virtual.run.handle(~Qt.QObject, ~work, job, result)
-    Qt.QThreadPool.start__QRunnable(pool, job)
+    Qt.QThreadPool.start(pool, job)
     # Qt/Bend events keep running while the pool thread waits for its handler.
     Qt.QThreadPool.awaitDone(pool)
     text: String <- Qt.QObject.objectName(result)

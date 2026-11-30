@@ -29,10 +29,10 @@ def received(bytes: Qt.QByteArray, expected: String) -> Qt.Action(Unit):
 
 def transfer(+probe: Qt.QObject, +first: Qt.QIODevice, +second: Qt.QIODevice) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +count: Qt.Int64 <- Qt.QIODevice.write__String(first, "hello λ")
+    +count: Qt.Int64 <- Qt.QIODevice.write_2_String(first, "hello λ")
     require(U32.is_eq(Qt.Int64.lo(count), 8) && U32.is_eq(Qt.Int64.hi(count), 0), "Pipe write lost a UTF-8 byte")
     Qt.QByteArray.with(Unit, Qt.QIODevice.readAll(second), bytes => received(bytes, "hello λ"))
-    back: Qt.Int64 <- Qt.QIODevice.write__String(second, "response")
+    back: Qt.Int64 <- Qt.QIODevice.write_2_String(second, "response")
     Qt.QByteArray.with(Unit, Qt.QIODevice.readAll(first), bytes => received(bytes, "response"))
     seen: String <- Qt.QObject.objectName(probe)
     require(String.eq(seen, "WR"), "Pipe native signals changed delivery order")

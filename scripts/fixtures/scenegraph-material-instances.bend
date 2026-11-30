@@ -41,7 +41,7 @@ def write_tint(stream: Qt.QDataStream, value: Tint) -> Qt.Action(Unit):
 
 def uniforms(host: Qt.QObject, +state: Qt.QSGMaterialShader.RenderState, material: Qt.QSGMaterial, +bytes: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +stream: Qt.QDataStream <- Qt.QDataStream.new__QByteArray_QIODeviceBase_OpenModeFlag(Some{bytes}, Qt.QIODeviceBase.OpenModeFlag.WriteOnly())
+    +stream: Qt.QDataStream <- Qt.QDataStream.new_2(Some{bytes}, Qt.QIODeviceBase.OpenModeFlag.WriteOnly())
     Qt.QDataStream.setByteOrder(stream, Qt.QDataStream.ByteOrder.LittleEndian())
     Qt.QDataStream.setFloatingPointPrecision(stream, Qt.QDataStream.FloatingPointPrecision.SinglePrecision())
     +transform: Qt.QMatrix4x4 <- Qt.QSGMaterialShader.RenderState.combinedMatrix(state)
@@ -96,7 +96,7 @@ def make_shader(+host: Qt.QObject) -> Qt.Action(Qt.QSGMaterialShader):
     +prefix: String <- Qt.CallbackProbe.materialShaderPrefix()
     Qt.QSGMaterialShader.configureShaderFile(value, Qt.QSGMaterialShader.Stage.VertexStage(), prefix ++ ".vert.qsb")
     Qt.QSGMaterialShader.configureShaderFile(value, Qt.QSGMaterialShader.Stage.FragmentStage(), prefix ++ ".frag.qsb")
-    Qt.QSGMaterialShader.setFlag__QSGMaterialShader_Flag(value, Qt.QSGMaterialShader.Flag.UpdatesGraphicsPipelineState())
+    Qt.QSGMaterialShader.setFlag(value, Qt.QSGMaterialShader.Flag.UpdatesGraphicsPipelineState())
     Qt.QSGMaterialShader.Virtual.updateUniformData.handle(~Qt.QObject, ~update_uniforms, value, host)
     Qt.QSGMaterialShader.Virtual.updateGraphicsPipelineState.handle(~Unit, ~pipeline, value, Unit{})
     return value
@@ -113,19 +113,19 @@ def identity(unit: Unit) -> Qt.Action(Maybe<&2, Qt.QSGMaterialType>):
 
 def node(+host: Qt.QObject, tint: Tint, +rectangle: Qt.QRectF, +attributes: Qt.QSGGeometry.AttributeSet) -> Qt.Action(Qt.QSGNode):
   do Qt.Action<Qt.QSGNode>:
-    +geometry: Qt.QSGGeometry <- Qt.QSGGeometry.new__QSGGeometry_AttributeSet_Int32(attributes, Qt.Int32{4})
+    +geometry: Qt.QSGGeometry <- Qt.QSGGeometry.new(attributes, Qt.Int32{4})
     Qt.QSGGeometry.updateRectGeometry(geometry, rectangle)
     +material: Qt.QSGMaterial <- Qt.QSGMaterial.newOverride()
     +boxed: Qt.QVariant <- Qt.QVariant.fromData(~Tint, tint)
     stored: Bool <- Qt.QObject.setProperty(host, key(material), boxed)
-    Qt.QSGMaterial.setFlag__QSGMaterial_Flag(material, Qt.QSGMaterial.Flag.Blending())
+    Qt.QSGMaterial.setFlag(material, Qt.QSGMaterial.Flag.Blending())
     Qt.QSGMaterial.Virtual.type.handle(~Unit, ~identity, material, Unit{})
     Qt.QSGMaterial.Virtual.createShader.handle(~Qt.QObject, ~shader, material, host)
     +value: Qt.QSGGeometryNode <- Qt.QSGGeometryNode.new()
     Qt.QSGGeometryNode.setGeometry(value, geometry)
     Qt.QSGGeometryNode.setMaterial(value, material)
-    Qt.QSGGeometryNode.setFlag(value, Qt.QSGNode.Flag.OwnsGeometry(), True{})
-    Qt.QSGGeometryNode.setFlag(value, Qt.QSGNode.Flag.OwnsMaterial(), True{})
+    Qt.QSGGeometryNode.setFlag_3(value, Qt.QSGNode.Flag.OwnsGeometry(), True{})
+    Qt.QSGGeometryNode.setFlag_3(value, Qt.QSGNode.Flag.OwnsMaterial(), True{})
     return Qt.QSGGeometryNode.as_QSGNode(value)
 
 def painted_node(host: Qt.QObject, tint: Tint, old: Maybe<&2, Qt.QSGNode>) -> Qt.Action(Maybe<&2, Qt.QSGNode>):
@@ -135,7 +135,7 @@ def painted_node(host: Qt.QObject, tint: Tint, old: Maybe<&2, Qt.QSGNode>) -> Qt
       do Qt.Action<Maybe<&2, Qt.QSGNode>>:
         width: Qt.F64 <- Qt.F64.fromString("16")
         height: Qt.F64 <- Qt.F64.fromString("32")
-        +rectangle: Qt.QRectF <- Qt.QRectF.new__F64_F64_F64_F64(Qt.F64{0, 0}, Qt.F64{0, 0}, width, height)
+        +rectangle: Qt.QRectF <- Qt.QRectF.new_4(Qt.F64{0, 0}, Qt.F64{0, 0}, width, height)
         +attributes: Qt.QSGGeometry.AttributeSet <- Qt.QSGGeometry.defaultAttributes_Point2D()
         created: Qt.QSGNode <- node(host, tint, rectangle, attributes)
         return Some{created}
@@ -161,8 +161,8 @@ def pixel(+color: Qt.QColor, first: Bool) -> Qt.Action(Unit):
 
 def image(+value: Qt.QImage) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QColor.with(Unit, Qt.QImage.pixelColor__Int32_Int32(value, Qt.Int32{10}, Qt.Int32{10}), color => pixel(color, True{}))
-    Qt.QColor.with(Unit, Qt.QImage.pixelColor__Int32_Int32(value, Qt.Int32{26}, Qt.Int32{10}), color => pixel(color, False{}))
+    Qt.QColor.with(Unit, Qt.QImage.pixelColor_3(value, Qt.Int32{10}, Qt.Int32{10}), color => pixel(color, True{}))
+    Qt.QColor.with(Unit, Qt.QImage.pixelColor_3(value, Qt.Int32{26}, Qt.Int32{10}), color => pixel(color, False{}))
 
 def configure(+value: Qt.QQuickItem, host: Qt.QObject, tint: Tint) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -171,7 +171,7 @@ def configure(+value: Qt.QQuickItem, host: Qt.QObject, tint: Tint) -> Qt.Action(
     height: Qt.F64 <- Qt.F64.fromString("32")
     Qt.QQuickItem.setWidth(value, width)
     Qt.QQuickItem.setHeight(value, height)
-    Qt.QQuickItem.setFlag__QQuickItem_Flag_Bool(value, Qt.QQuickItem.Flag.ItemHasContents(), True{})
+    Qt.QQuickItem.setFlag_3(value, Qt.QQuickItem.Flag.ItemHasContents(), True{})
 
 def shown(+host: Qt.QObject, +window: Qt.QQuickWindow, +first: Qt.QQuickItem, +second: Qt.QQuickItem) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -190,10 +190,10 @@ def shown(+host: Qt.QObject, +window: Qt.QQuickWindow, +first: Qt.QQuickItem, +s
 
 def window(+host: Qt.QObject, +value: Qt.QQuickWindow) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QQuickWindow.resize__Int32_Int32(value, Qt.Int32{32}, Qt.Int32{32})
+    Qt.QQuickWindow.resize_3(value, Qt.Int32{32}, Qt.Int32{32})
     Qt.QColor.with(Unit, Qt.QColor.fromString("#000040"), color => Qt.QQuickWindow.setColor(value, color))
-    +content: Qt.QQuickItem <- Qt.Action.requireSome(Qt.QQuickItem, Qt.QQuickWindow.contentItem(value))
-    Qt.QQuickItem.with(Unit, Qt.QQuickItem.newOverride__QQuickItem(Some{content}), first => Qt.QQuickItem.with(Unit, Qt.QQuickItem.newOverride__QQuickItem(Some{content}), second => shown(host, value, first, second)))
+    +content: Qt.QQuickItem <- Qt.QQuickWindow.contentItem(value)
+    Qt.QQuickItem.with(Unit, Qt.QQuickItem.newOverride_1(Some{content}), first => Qt.QQuickItem.with(Unit, Qt.QQuickItem.newOverride_1(Some{content}), second => shown(host, value, first, second)))
 
 def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

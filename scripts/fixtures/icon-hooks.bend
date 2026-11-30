@@ -21,7 +21,7 @@ def old_pixmap(+pixmap: Qt.QPixmap) -> Qt.Action(Unit):
 def scaled_reply(+data: Qt.QIconEngine.ScaledPixmapArgument) -> Qt.Action(Qt.QIconEngine.ScaledPixmapArgument):
   do Qt.Action<Qt.QIconEngine.ScaledPixmapArgument>:
     Qt.QPixmap.with(Unit, Qt.QIconEngine.ScaledPixmapArgument.Fields.pixmap(data), pixmap => old_pixmap(pixmap))
-    Qt.QPixmap.with(Unit, Qt.QPixmap.new__Int32_Int32(Qt.Int32{11}, Qt.Int32{13}), pixmap => Qt.QIconEngine.ScaledPixmapArgument.Fields.set_pixmap(data, pixmap))
+    Qt.QPixmap.with(Unit, Qt.QPixmap.new_2_Int32(Qt.Int32{11}, Qt.Int32{13}), pixmap => Qt.QIconEngine.ScaledPixmapArgument.Fields.set_pixmap(data, pixmap))
     return data
 
 def scaled_hook(state: Unit, data: Qt.QIconEngine.ScaledPixmapArgument) -> Qt.Action(Qt.QIconEngine.ScaledPixmapArgument):
@@ -33,8 +33,8 @@ def prepare_data(+data: Qt.QIconEngine.ScaledPixmapArgument) -> Qt.Action(Unit):
     Qt.QIconEngine.ScaledPixmapArgument.Fields.set_state(data, Qt.QIcon.State.On())
     scale: Qt.F64 <- Qt.F64.fromString("2")
     Qt.QIconEngine.ScaledPixmapArgument.Fields.set_scale(data, scale)
-    Qt.QSize.with(Unit, Qt.QSize.new__Int32_Int32(Qt.Int32{7}, Qt.Int32{9}), size => Qt.QIconEngine.ScaledPixmapArgument.Fields.set_size(data, size))
-    Qt.QPixmap.with(Unit, Qt.QPixmap.new__Int32_Int32(Qt.Int32{3}, Qt.Int32{5}), pixmap => Qt.QIconEngine.ScaledPixmapArgument.Fields.set_pixmap(data, pixmap))
+    Qt.QSize.with(Unit, Qt.QSize.new_2(Qt.Int32{7}, Qt.Int32{9}), size => Qt.QIconEngine.ScaledPixmapArgument.Fields.set_size(data, size))
+    Qt.QPixmap.with(Unit, Qt.QPixmap.new_2_Int32(Qt.Int32{3}, Qt.Int32{5}), pixmap => Qt.QIconEngine.ScaledPixmapArgument.Fields.set_pixmap(data, pixmap))
 
 def new_pixmap(+pixmap: Qt.QPixmap) -> Qt.Action(Unit):
   do Qt.Action<Unit>:

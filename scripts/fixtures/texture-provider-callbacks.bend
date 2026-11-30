@@ -9,11 +9,11 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
 def factory_image(image: Qt.QImage, requested: Qt.QSize) -> Qt.Action(Qt.CallbackReply_Owned_Nullable_QQuickTextureFactory_Nullable_QSize):
   do Qt.Action<Qt.CallbackReply_Owned_Nullable_QQuickTextureFactory_Nullable_QSize>:
     factory: Qt.QQuickTextureFactory <- Qt.Action.requireSome(Qt.QQuickTextureFactory, Qt.QQuickTextureFactory.textureFactoryForImage(image))
-    size: Qt.QSize <- Qt.QSize.new__QSize(requested)
+    size: Qt.QSize <- Qt.QSize.new_1(requested)
     return Qt.CallbackReply_Owned_Nullable_QQuickTextureFactory_Nullable_QSize{Some{factory}, Some{size}}
 
 def factory_reply(+requested: Qt.QSize) -> Qt.Action(Qt.CallbackReply_Owned_Nullable_QQuickTextureFactory_Nullable_QSize):
-  Qt.QImage.with(Qt.CallbackReply_Owned_Nullable_QQuickTextureFactory_Nullable_QSize, Qt.QImage.new__QSize_QImage_Format(requested, Qt.QImage.Format.Format_ARGB32()), image => factory_image(image, requested))
+  Qt.QImage.with(Qt.CallbackReply_Owned_Nullable_QQuickTextureFactory_Nullable_QSize, Qt.QImage.new_2_QSize(requested, Qt.QImage.Format.Format_ARGB32()), image => factory_image(image, requested))
 
 # Qt takes the factory together with its size output.
 def requested_texture(state: Unit, id: String, size: Maybe<&2, Qt.QSize>, requested: Qt.QSize) -> Qt.Action(Qt.CallbackReply_Owned_Nullable_QQuickTextureFactory_Nullable_QSize):

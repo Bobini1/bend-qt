@@ -25,8 +25,8 @@ def readback(buffer: Qt.QOpenGLBuffer, +output: Qt.QByteArray) -> Qt.Action(Unit
 
 def upload(+buffer: Qt.QOpenGLBuffer, +source: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QOpenGLBuffer.allocate__QByteArray_Int32(buffer, source, Qt.Int32{4})
-    bad: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QOpenGLBuffer.allocate__QByteArray_Int32(buffer, source, Qt.Int32{5}))
+    Qt.QOpenGLBuffer.allocate_3(buffer, source, Qt.Int32{4})
+    bad: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QOpenGLBuffer.allocate_3(buffer, source, Qt.Int32{5}))
     error(Unit, bad)
     Qt.QOpenGLBuffer.write(buffer, Qt.Int32{0}, source, Qt.Int32{4})
     Qt.QByteArray.with(Unit, Qt.QByteArray.allocate(Qt.Int64{4, 0}), output => readback(buffer, output))

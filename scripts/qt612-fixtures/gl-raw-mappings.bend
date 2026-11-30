@@ -28,7 +28,7 @@ def buffer(+functions: Qt.QOpenGLExtraFunctions, +value: Qt.QOpenGLBuffer) -> Qt
     require(created, "GL buffer creation failed")
     bound: Bool <- Qt.QOpenGLBuffer.bind(value)
     require(bound, "GL buffer binding failed")
-    Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8("0000"), bytes => Qt.QOpenGLBuffer.allocate__QByteArray_Int32(value, bytes, Qt.Int32{4}))
+    Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8("0000"), bytes => Qt.QOpenGLBuffer.allocate_3(value, bytes, Qt.Int32{4}))
     Qt.MemoryView.with(Unit, Qt.QOpenGLExtraFunctions.glMapBufferRange(functions, 34962, Qt.Int64{0, 0}, Qt.Int64{4, 0}, 3), mapped => view(functions, mapped))
     Qt.MemoryView.with(Unit, Qt.QOpenGLBuffer.map(value, Qt.QOpenGLBuffer.Access.ReadOnly()), mapped =>
       Qt.QByteArray.with(Unit, Qt.MemoryView.read(mapped, Qt.UInt64{0, 0}, Qt.UInt64{4, 0}), bytes => verify(bytes)))
@@ -39,7 +39,7 @@ def context(+value: Qt.QOpenGLContext, surface: Qt.QSurface) -> Qt.Action(Unit):
     require(created, "GL context creation failed")
     current: Bool <- Qt.QOpenGLContext.makeCurrent(value, surface)
     require(current, "GL context could not become current")
-    Qt.QOpenGLExtraFunctions.with(Unit, Qt.QOpenGLExtraFunctions.new__QOpenGLContext(value), functions =>
+    Qt.QOpenGLExtraFunctions.with(Unit, Qt.QOpenGLExtraFunctions.new_1(value), functions =>
       Qt.QOpenGLBuffer.with(Unit, Qt.QOpenGLBuffer.new(), native => buffer(functions, native)))
     Qt.QOpenGLContext.doneCurrent(value)
 

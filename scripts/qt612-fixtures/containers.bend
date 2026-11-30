@@ -37,7 +37,7 @@ def pairs_result(items: List<&2, Qt.PairValue<String, String>>) -> Qt.Action(Uni
 def pairs(+query: Qt.QUrlQuery) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QUrlQuery.setQueryItems(query, Qt.PairValue{"key", "🎵"} <> Qt.PairValue{"key", "second"} <> Nil{})
-    result: List<&2, Qt.PairValue<String, String>> <- Qt.QUrlQuery.queryItems__QUrl_ComponentFormattingOption(query, Qt.QUrl.ComponentFormattingOption.PrettyDecoded())
+    result: List<&2, Qt.PairValue<String, String>> <- Qt.QUrlQuery.queryItems_2(query, Qt.QUrl.ComponentFormattingOption.PrettyDecoded())
     pairs_result(result)
 
 def roles_result(items: List<&2, Qt.PairValue<Qt.Int32, Qt.QByteArray>>) -> Qt.Action(Unit):
@@ -118,7 +118,7 @@ def stops_color(+gradient: Qt.QLinearGradient, color: Qt.QColor) -> Qt.Action(Un
     Qt.List_Pair_F64_QColor.with(Unit, Qt.QLinearGradient.stops(gradient), stops_result)
 
 def stops(gradient: Qt.QLinearGradient) -> Qt.Action(Unit):
-  Qt.QColor.with(Unit, Qt.QColor.new__Int32_Int32_Int32_Int32(Qt.Int32{255}, Qt.Int32{0}, Qt.Int32{0}, Qt.Int32{255}), color => stops_color(gradient, color))
+  Qt.QColor.with(Unit, Qt.QColor.new_4(Qt.Int32{255}, Qt.Int32{0}, Qt.Int32{0}, Qt.Int32{255}), color => stops_color(gradient, color))
 
 def many(count: Nat, +url: Qt.QUrl) -> List<&2, Qt.QUrl>:
   match count:
@@ -129,8 +129,8 @@ def urls_result(items: List<&2, Qt.QUrl>) -> Qt.Action(Unit):
   match items:
     case first <> second <> Nil{}:
       do Qt.Action<Unit>:
-        a: String <- Qt.QUrl.toString__QUrl_ComponentFormattingOption(first, Qt.QUrl.ComponentFormattingOption.PrettyDecoded())
-        b: String <- Qt.QUrl.toString__QUrl_ComponentFormattingOption(second, Qt.QUrl.ComponentFormattingOption.PrettyDecoded())
+        a: String <- Qt.QUrl.toString_2(first, Qt.QUrl.ComponentFormattingOption.PrettyDecoded())
+        b: String <- Qt.QUrl.toString_2(second, Qt.QUrl.ComponentFormattingOption.PrettyDecoded())
         require(String.eq(a, "https://example.org/score") && String.eq(b, "https://example.org/score"), "Copied URL list failed")
     case _: Qt.Action.fail(Unit, 1, "Wrong URL list size")
 
@@ -165,7 +165,7 @@ def urls_value(+mime: Qt.QMimeData, +url: Qt.QUrl) -> Qt.Action(Unit):
     require(U32.is_eq(before, after), "Growing output conversion leaked value handles")
 
 def urls(mime: Qt.QMimeData) -> Qt.Action(Unit):
-  Qt.QUrl.with(Unit, Qt.QUrl.new__String_QUrl_ParsingMode("https://example.org/score", Qt.QUrl.ParsingMode.TolerantMode()), url => urls_value(mime, url))
+  Qt.QUrl.with(Unit, Qt.QUrl.new_2("https://example.org/score", Qt.QUrl.ParsingMode.TolerantMode()), url => urls_value(mime, url))
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

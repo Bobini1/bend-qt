@@ -32,13 +32,13 @@ def check_bytes(expected: List<&2, U32>, value: Qt.QByteArray) -> Qt.Action(Unit
 
 def view_input(+data: Qt.QByteArray, +needle: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    found: Bool <- Qt.QByteArray.contains__QByteArray(data, needle)
+    found: Bool <- Qt.QByteArray.contains_2_QByteArray(data, needle)
     require(found, "QByteArrayView did not preserve embedded zero bytes")
-    +position: Qt.Int64 <- Qt.QByteArray.indexOf__QByteArray(data, needle)
+    +position: Qt.Int64 <- Qt.QByteArray.indexOf_2_QByteArray(data, needle)
     require(U32.is_eq(Qt.Int64.lo(position), 2) && U32.is_eq(Qt.Int64.hi(position), 0), "QByteArrayView matched at the wrong offset")
-    Qt.QByteArray.push_back__QByteArray(data,needle)
+    Qt.QByteArray.push_back_2_QByteArray(data,needle)
     check_bytes(0 <> 255 <> 128 <> 0 <> 65 <> 128 <> 0 <> Nil{}, data)
-    wrong: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QByteArray.push_back__QByteArray(data,Qt.QByteArray{0}))
+    wrong: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QByteArray.push_back_2_QByteArray(data,Qt.QByteArray{0}))
     expect_error(Unit, wrong, 116)
     check_bytes(0 <> 255 <> 128 <> 0 <> 65 <> 128 <> 0 <> Nil{}, data)
 
@@ -47,13 +47,13 @@ def view_source(data: Qt.QByteArray) -> Qt.Action(Unit):
 
 def header_copy(+headers: Qt.QHttpHeaders) -> Qt.Action(Qt.QByteArray):
   do Qt.Action<Qt.QByteArray>:
-    added: Bool <- Qt.QHttpHeaders.append__String_String(headers, "x-copy", "saved")
+    added: Bool <- Qt.QHttpHeaders.append_3_String(headers, "x-copy", "saved")
     require(added, "Could not create the view-return test header")
     Qt.QHttpHeaders.valueAt(headers, Qt.Int64{0, 0})
 
 def fallback_copy(headers: Qt.QHttpHeaders, +source: Qt.QByteArray) -> Qt.Action(Qt.QByteArray):
   do Qt.Action<Qt.QByteArray>:
-    +copy: Qt.QByteArray <- Qt.QHttpHeaders.value__String_QByteArray(headers, "x-missing", source)
+    +copy: Qt.QByteArray <- Qt.QHttpHeaders.value_3_String(headers, "x-missing", source)
     Qt.QByteArray.clear(source)
     check_bytes(binary(), copy)
     return copy
@@ -62,7 +62,7 @@ def fallback_header(headers: Qt.QHttpHeaders) -> Qt.Action(Qt.QByteArray):
   Qt.QByteArray.with(Qt.QByteArray, Qt.QByteArray.fromBytes(binary()), source => fallback_copy(headers, source))
 
 def empty_default(headers: Qt.QHttpHeaders) -> Qt.Action(Unit):
-  Qt.QByteArray.with(Unit, Qt.QHttpHeaders.value__String(headers, "x-missing"), value => check_bytes(Nil{}, value))
+  Qt.QByteArray.with(Unit, Qt.QHttpHeaders.value_2_String(headers, "x-missing"), value => check_bytes(Nil{}, value))
 
 def color_components(+value: Qt.QRgba64) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -91,8 +91,8 @@ def demo() -> Qt.Action(Unit):
     bad: Result<&1, &1, U32 & String, Qt.QByteArray> <- Qt.Action.attempt(Qt.QByteArray, Qt.QByteArray.fromBytes(0 <> 256 <> Nil{}))
     expect_error(Qt.QByteArray, bad, 34)
     Qt.QObject.with(Unit, Qt.QObject.new(), wrong_type)
-    Qt.QColor.with(Unit, Qt.QColor.fromRgba64__U32_U32_U32_U32(65535, 32768, 1, 65535), color_value)
-    bad_color: Result<&1, &1, U32 & String, Qt.QColor> <- Qt.Action.attempt(Qt.QColor, Qt.QColor.fromRgba64__U32_U32_U32_U32(65536, 0, 0, 65535))
+    Qt.QColor.with(Unit, Qt.QColor.fromRgba64_4(65535, 32768, 1, 65535), color_value)
+    bad_color: Result<&1, &1, U32 & String, Qt.QColor> <- Qt.Action.attempt(Qt.QColor, Qt.QColor.fromRgba64_4(65536, 0, 0, 65535))
     expect_error(Qt.QColor, bad_color, 34)
     objects: U32 <- Qt.Runtime.liveObjects()
     require(U32.is_eq(objects, 0), "Byte adapters leaked handles")

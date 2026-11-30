@@ -109,7 +109,7 @@ def property_cases(+self: Qt.QObject, +paint: Qt.QPainter, +target: Qt.QPaintDev
     Qt.QPainter.destroy(temporary)
     stale: Result<&1, &1, U32 & String, Maybe<&2, Qt.QPainter>> <- Qt.Action.attempt(Maybe<&2, Qt.QPainter>, Qt.Property.get(~painter(), self))
     expected(Maybe<&2, Qt.QPainter>, stale, 116)
-    +event_value: Qt.QEvent <- Qt.QEvent.new(Qt.QEvent.Type.User())
+    +event_value: Qt.QEvent <- Qt.QEvent.new_1_QEvent_Type(Qt.QEvent.Type.User())
     Qt.Property.set(~event(), self, event_value)
     Qt.CallbackProbe.nativePointerDeleteEvent(event_value)
     dead: Result<&1, &1, U32 & String, Qt.QEvent> <- Qt.Action.attempt(Qt.QEvent, Qt.Property.get(~event(), self))

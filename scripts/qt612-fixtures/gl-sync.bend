@@ -25,7 +25,7 @@ def context(+value: Qt.QOpenGLContext, surface: Qt.QSurface) -> Qt.Action(Unit):
     require(created, "OpenGL context creation failed")
     current: Bool <- Qt.QOpenGLContext.makeCurrent(value, surface)
     require(current, "OpenGL context could not become current")
-    Qt.QOpenGLExtraFunctions.with(Unit, Qt.QOpenGLExtraFunctions.new__QOpenGLContext(value), fn => functions(fn))
+    Qt.QOpenGLExtraFunctions.with(Unit, Qt.QOpenGLExtraFunctions.new_1(value), fn => functions(fn))
     Qt.QOpenGLContext.doneCurrent(value)
 
 def surface(+value: Qt.QOffscreenSurface) -> Qt.Action(Unit):

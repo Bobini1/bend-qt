@@ -74,7 +74,7 @@ def qml() -> String:
   "}\n"
 
 def summary(+root: Qt.QObject) -> Qt.Action(String):
-  Qt.QVariant.with(String, Qt.QQmlProperty.read__QObject_String(root, "summary"), Qt.QVariant.toString)
+  Qt.QVariant.with(String, Qt.QQmlProperty.read_2(root, "summary"), Qt.QVariant.toString)
 
 def card(text: String) -> Qt.Action(Qt.ObjectType.Instance(Card())):
   do Qt.Action<Qt.ObjectType.Instance(Card())>:
@@ -130,7 +130,7 @@ def named(value: Maybe<&2, String>, expected: String) -> Bool:
 def qml_writes(+object: Qt.QObject, +root: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +step: Qt.QVariant <- Qt.QVariant.fromValue(~Qt.int32(), Qt.Int32{1})
-    written: Bool <- Qt.QQmlProperty.write__QObject_String_QVariant(root, "step", step)
+    written: Bool <- Qt.QQmlProperty.write_3(root, "step", step)
     require(written, "QML did not accept the step property")
     held: List<&2, Qt.ObjectType.Instance(Card())> <- Qt.Property.get(~cards(), object)
     +titles: String <- card_titles(held)
@@ -142,15 +142,15 @@ def views(+object: Qt.QObject, +first: Qt.ObjectType.Instance(Card()), +second: 
   do Qt.Action<Unit>:
     +engine: Qt.QQmlEngine <- Qt.QQmlEngine.new()
     +context: Qt.QQmlContext <- Qt.Action.requireSome(Qt.QQmlContext, Qt.QQmlEngine.rootContext(engine))
-    Qt.QQmlContext.setContextProperty__String_QObject(context, "backend", Some{object})
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
+    Qt.QQmlContext.setContextProperty_3_Maybe_QObject(context, "backend", Some{object})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new_2_Maybe_QObject(engine, None{})
     source: Qt.QByteArray <- Qt.QByteArray.fromUtf8(qml())
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, source, url)
     errors: String <- Qt.QQmlComponent.errorString(component)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "List model QML did not compile: " ++ errors)
-    +root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{}))
+    +root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create_2_Maybe_QQmlContext(component, None{}))
     +before: String <- summary(root)
     require(String.eq(before, "2 3 4294967301 2 a+b 2 first,second 2 one=1,two=2 [[1],[2,3]] 2 1,2 two+three"),
       "QML did not read the lists: " ++ before)

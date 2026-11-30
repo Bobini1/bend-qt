@@ -29,7 +29,7 @@ def selected(+document: Qt.QTextDocument, +cursor: Qt.QTextCursor, +selection: Q
     Qt.Action.lift(Unit, IO.print("aggregate: discard source cursor"))
     Qt.QTextCursor.destroy(cursor)
     Qt.Action.lift(Unit, IO.print("aggregate: copy selection"))
-    Qt.QTextEdit.ExtraSelection.with(Unit, Qt.QTextEdit.ExtraSelection.new__QTextEdit_ExtraSelection(selection), copy => copied(document, selection, copy))
+    Qt.QTextEdit.ExtraSelection.with(Unit, Qt.QTextEdit.ExtraSelection.new_1(selection), copy => copied(document, selection, copy))
 
 def cursor(+document: Qt.QTextDocument, +value: Qt.QTextCursor) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -39,7 +39,7 @@ def cursor(+document: Qt.QTextDocument, +value: Qt.QTextCursor) -> Qt.Action(Uni
 def document(+value: Qt.QTextDocument) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.Action.lift(Unit, IO.print("aggregate: document acquired"))
-    Qt.QTextCursor.with(Unit, Qt.QTextDocument.find__String(value, "hello"), item => cursor(value, item))
+    Qt.QTextCursor.with(Unit, Qt.QTextDocument.find_2_String(value, "hello"), item => cursor(value, item))
 
 def read_script(value: Qt.QJSValue) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -65,7 +65,7 @@ def pair(+engine: Qt.QJSEngine, +source: Qt.QVariant, +value: Qt.QQmlContext.Pro
   do Qt.Action<Unit>:
     Qt.QQmlContext.PropertyPair.Fields.set_value(value, source)
     Qt.QVariant.destroy(source)
-    Qt.QQmlContext.PropertyPair.with(Unit, Qt.QQmlContext.PropertyPair.new__QQmlContext_PropertyPair(value), copy => pair_copy(engine, value, copy))
+    Qt.QQmlContext.PropertyPair.with(Unit, Qt.QQmlContext.PropertyPair.new_1(value), copy => pair_copy(engine, value, copy))
 
 def variant(+engine: Qt.QJSEngine, script: Qt.QJSValue, +value: Qt.QVariant) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -120,7 +120,7 @@ def style_copy(+widget: Qt.QWidget, original: Qt.QStyleOptionViewItem, +copy: Qt
 def style_option(+widget: Qt.QWidget, +option: Qt.QStyleOptionViewItem) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QStyleOptionViewItem.initFrom(option, widget)
-    Qt.QStyleOptionViewItem.with(Unit, Qt.QStyleOptionViewItem.new__QStyleOptionViewItem(option), copy => style_copy(widget, option, copy))
+    Qt.QStyleOptionViewItem.with(Unit, Qt.QStyleOptionViewItem.new_1_QStyleOptionViewItem(option), copy => style_copy(widget, option, copy))
 
 def style_widget(+widget: Qt.QWidget) -> Qt.Action(Unit):
   Qt.QStyleOptionViewItem.with(Unit, Qt.QStyleOptionViewItem.new(), option => style_option(widget, option))
@@ -139,7 +139,7 @@ def checks() -> Qt.Action(Unit):
     initial: U32 <- Qt.Runtime.liveObjects()
     require(U32.is_eq(initial, 0), "Nonempty startup registry")
     Qt.Action.lift(Unit, IO.print("aggregate: document"))
-    Qt.QTextDocument.with(Unit, Qt.QTextDocument.new__String("hello"), value => document(value))
+    Qt.QTextDocument.with(Unit, Qt.QTextDocument.new_1_String("hello"), value => document(value))
     Qt.Action.lift(Unit, IO.print("aggregate: variant"))
     Qt.QJSEngine.with(Unit, Qt.QJSEngine.new(), value => engine(value))
     Qt.Action.lift(Unit, IO.print("aggregate: fault"))

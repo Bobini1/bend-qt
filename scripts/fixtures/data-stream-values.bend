@@ -77,12 +77,12 @@ def read_numbers(+stream: Qt.QDataStream) -> Qt.Action(Unit):
 def numbers() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +bytes: Qt.QByteArray <- Qt.QByteArray.new()
-    +writer: Qt.QDataStream <- Qt.QDataStream.new__QByteArray_QIODeviceBase_OpenModeFlag(Some{bytes}, Qt.QIODeviceBase.OpenModeFlag.WriteOnly())
+    +writer: Qt.QDataStream <- Qt.QDataStream.new_2(Some{bytes}, Qt.QIODeviceBase.OpenModeFlag.WriteOnly())
     write_numbers(writer)
     Qt.QDataStream.release(writer)
     values: List<&2, U32> <- Qt.QByteArray.toBytes(bytes)
     native_bytes(values)
-    +reader: Qt.QDataStream <- Qt.QDataStream.new__QByteArray(bytes)
+    +reader: Qt.QDataStream <- Qt.QDataStream.new_1_QByteArray(bytes)
     read_numbers(reader)
 
 def write_text(+stream: Qt.QDataStream) -> Qt.Action(Unit):
@@ -116,10 +116,10 @@ def read_text(+stream: Qt.QDataStream) -> Qt.Action(Unit):
 def text() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +bytes: Qt.QByteArray <- Qt.QByteArray.new()
-    +writer: Qt.QDataStream <- Qt.QDataStream.new__QByteArray_QIODeviceBase_OpenModeFlag(Some{bytes}, Qt.QIODeviceBase.OpenModeFlag.WriteOnly())
+    +writer: Qt.QDataStream <- Qt.QDataStream.new_2(Some{bytes}, Qt.QIODeviceBase.OpenModeFlag.WriteOnly())
     write_text(writer)
     Qt.QDataStream.release(writer)
-    +reader: Qt.QDataStream <- Qt.QDataStream.new__QByteArray(bytes)
+    +reader: Qt.QDataStream <- Qt.QDataStream.new_1_QByteArray(bytes)
     read_text(reader)
 
 def checks() -> Qt.Action(Unit):

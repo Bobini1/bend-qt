@@ -23,7 +23,7 @@ def write(bytes: Qt.QByteArray, +view: Qt.MemoryView, +image: Qt.QImage) -> Qt.A
     size: Qt.UInt64 <- Qt.MemoryView.size(view)
     require(U32.is_eq(Qt.UInt64.lo(size), 8), "Wrong image byte extent")
     Qt.MemoryView.write(view, Qt.UInt64{0, 0}, bytes)
-    Qt.QColor.with(Unit, Qt.QImage.pixelColor__Int32_Int32(image, Qt.Int32{0}, Qt.Int32{0}), value => red(value))
+    Qt.QColor.with(Unit, Qt.QImage.pixelColor_3(image, Qt.Int32{0}, Qt.Int32{0}), value => red(value))
     destroyed: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QImage.destroy(image))
     error(Unit, 16, destroyed)
     overflow: Result<&1, &1, U32 & String, Qt.QByteArray> <- Qt.Action.attempt(Qt.QByteArray, Qt.MemoryView.read(view, Qt.UInt64{7, 0}, Qt.UInt64{2, 0}))
@@ -51,7 +51,7 @@ def image(+value: Qt.QImage) -> Qt.Action(Unit):
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QImage.with(Unit, Qt.QImage.new__Int32_Int32_QImage_Format(Qt.Int32{2}, Qt.Int32{1}, Qt.QImage.Format.Format_RGBA8888()), value => image(value))
+    Qt.QImage.with(Unit, Qt.QImage.new_3(Qt.Int32{2}, Qt.Int32{1}, Qt.QImage.Format.Format_RGBA8888()), value => image(value))
     objects: U32 <- Qt.Runtime.liveObjects()
     pins: U32 <- Qt.Runtime.liveRetentions()
     require(U32.is_eq(objects, 0) && U32.is_eq(pins, 0), "Memory view cleanup leaked storage")

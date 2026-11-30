@@ -56,7 +56,7 @@ def finished(message: String) -> Qt.Action(Unit):
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     app: Qt.QCoreApplication <- Qt.QCoreApplication.new()
-    Qt.QTimer.singleShotWithHandler__Int32(~String, ~finished, Qt.Int32{250}, "Time is up.")
+    Qt.QTimer.singleShotWithHandler(~String, ~finished, Qt.Int32{250}, "Time is up.")
     code: Qt.Int32 <- Qt.QCoreApplication.exec()
     return Unit{}
 
@@ -206,7 +206,7 @@ deletions and window updates therefore happen only while one of these runs.
 While a Qt loop waits, Bend's other computations keep running: tasks started
 with `IO.fork` or `IO.spawn`, sleeps, sockets and channels. They may call Qt,
 for example to exit the loop. A typical program connects a handler that calls
-`QCoreApplication.exit__Int32`, then calls `exec()`. `Future_T.await` and
+`QCoreApplication.exit_1`, then calls `exec()`. `Future_T.await` and
 `QQmlIncubationController.incubateWhile` wait the same way.
 
 ## Handlers
@@ -258,8 +258,10 @@ signal. `Signal.connect(~signal, ~S, ~f, object, state)` connects the Bend
 handler `f` and returns `Action(Connection)`; `Signal.emit(~signal, object,
 arguments...)` emits it. The declaration determines the handler's type, `f: S
 -> A1 -> A2 ... -> Action(Unit)`, and the sender's: `object` must be a QSlider
-here. An overloaded signal has one declaration per argument list, such as
-`QCompleter.activated__String()` and `QCompleter.activated__QModelIndex()`.
+here. An overloaded signal has one declaration per payload type list. The
+descriptor takes zero arguments, so both `QCompleter.activated_0_String()`
+and `QCompleter.activated_0_QModelIndex()` carry `_0`. The type suffix
+identifies what the handler receives.
 
 For a handler that only needs the signal arguments, use
 `Signal.connectStateless(~signal, ~handler, object)`. For example,
@@ -411,7 +413,7 @@ compilation and need no generator or Qt development tools.
 
 `Type.newOverride` constructors create objects whose virtual methods can run
 Bend handlers. The zero-argument form uses the default constructor; the
-others are named by their arguments, as in `QObject.newOverride__QObject` for
+others are named by their arguments, as in `QObject.newOverride_1` for
 a parent. Unsupported native pure-virtual methods can make an override
 constructor return ENOTSUP.
 
@@ -420,7 +422,7 @@ virtual method of one override object. `D` is the class that declares the
 method, so pass the object upcast, as in `Qt.QAbstractListModel.as_QAbstractItemModel(model)`.
 Installing again replaces the handler. `f: S -> args... -> Action(R)`, where
 `R` is the method's result (`Unit` for void). Overloaded virtual methods use
-the ordinary overload suffixes, as in `QStyle.Virtual.polish__QWidget`. Only
+the ordinary overload suffixes, as in `QStyle.Virtual.polish_4_QWidget`. Only
 objects made by `newOverride` run handlers.
 
 ```python
@@ -453,7 +455,7 @@ destroyed. See [callbacks](../../scripts/qt612-fixtures/callbacks.bend),
 
 Qt methods that take a `std::function` have a
 `X.methodWithHandler(~S, ~f, self, args..., state)` form, for example
-`QWebEnginePage.runJavaScriptWithHandler__String(~Qt.QObject, ~javascript, page, "String(21 * 2)", probe)`.
+`QWebEnginePage.runJavaScriptWithHandler(~Qt.QObject, ~javascript, page, "String(21 * 2)", probe)`.
 Qt owns the stored function, and destroying it releases the handler. Its
 arguments are copied for the call. Generated helpers named
 `Owner.Handler.method.*` decode those arguments; programs do not call them.
@@ -574,33 +576,39 @@ tracking, Qt's ABI and GPU execution. Fatal exits do not unwind scopes.
 The API inventory comes from PySide6 6.12's unmodified type-system definitions.
 The package discovers classes across the selected Qt modules automatically,
 including QQmlEngine, QQmlComponent, QQmlProperty, QQuickItem and QQuickWindow.
-A method that can be called with only one Bend argument list keeps its plain
-name, such as `QObject.setProperty`. Otherwise each name spells the Bend
-argument types it takes: `QPushButton.resize__Int32_Int32` and
-`QPushButton.resize__QSize`. Zero-argument forms keep the plain name.
-Trailing C++ default arguments produce shorter forms named the same way:
-`QUrl.new__String(text)` and `QUrl.toString(url)` supply Qt 6.12's original
-C++ defaults for the omitted arguments. Python-specific replacement defaults
-are not applied. Each definition in `qt.bend` is preceded by a `# C++:` comment
-with the bound signature and any defaults it supplies.
+A method with a single signature normally keeps its Qt name, such as
+`QObject.setProperty`. In an overload family, the uniquely shortest call takes
+the plain name when that name is available. Count arguments as written in Bend,
+including the receiver for an instance method. For example,
+`QPushButton.resize(button, size)` takes two arguments and
+`QPushButton.resize_3(button, width, height)` takes three. Constructors have
+no receiver. `QPushButton.new()` creates an empty button and
+`QPushButton.new_1_String("Save")` creates one with text.
+
+If multiple overloads tie for shortest, each keeps its count and the types
+needed to distinguish it. Both `QLabel.setNum_2_Int32(label, count)` and
+`QLabel.setNum_2_F64(label, decimal)` take two arguments. An omitted trailing
+C++ default produces another callable form. Each generated method's
+`# C++:` comment shows its native signature and any supplied defaults.
+
+A name previously assigned to another native overload stays reserved. For
+example, `QBoxLayout.addLayout` historically accepted an explicit stretch.
+The shorter call is `QBoxLayout.addLayout_2(box, layout)`, and
+`QBoxLayout.addLayout_3(box, layout, stretch)` passes a stretch explicitly.
 
 Parameters use their Qt names where available, including `row`, `column`,
 `rowSpan` and `columnSpan` in grid layouts. An unnamed input gets a positional
 name such as `arg0`. Short layout forms such as
-`QGridLayout.addWidget__QWidget_Int32_Int32(grid, widget, row, column)` and
-`QVBoxLayout.addWidget__QWidget_Int32(box, widget, stretch)` use Qt's default
+`QGridLayout.addWidget_4(grid, widget, row, column)` and
+`QVBoxLayout.addWidget_3(box, widget, stretch)` use Qt's default
 alignment and keep the widget's normal ownership and retention rules.
 
-C++ overloads that Bend cannot tell apart are one binding. For example, the
-`QString`, `QAnyStringView`, `const char *` and rvalue forms of a parameter all
-take a Bend `String`. The binding calls the overload C++ itself would choose
-for an owned value: the owning type over a view, a const reference over an
-rvalue, the wider number and the non-const member. A method hidden by a
-subclass declaration is bound as C++ name lookup sees it, so
-`QApplication.setFont__QFont` calls `QApplication::setFont`. When overloads
-with the same Bend arguments return different types, the names spell their
-C++ parameter types instead, as in `QDataStream.readBytes__charPtr_qint64`.
-No public name contains a hash.
+When Qt offers equivalent native inputs, Bend uses the overload that C++
+would prefer for the owned Bend value. For example, Qt string and string-view
+inputs can accept the same Bend `String`. A subclass declaration follows C++
+name hiding, so `QApplication.setFont` calls `QApplication::setFont`.
+For native overloads with identical Bend inputs and distinct results, the
+remaining type suffixes can come from the C++ source signature.
 
 Published names are pinned in the generator's name lock. A newly supported
 overload never renames an existing binding, and a Qt signature replacement
@@ -853,7 +861,7 @@ pixels. `QQuickWindow.scheduleRenderJob` accepts a `QRunnable.newOverride` job
 in this mode; Qt owns and deletes each job after running or discarding it. See
 the [render jobs example](../../scripts/qt612-fixtures/render-jobs.bend).
 
-`QSGRendererInterface.getResource__QQuickWindow_String(interface, window, key)`
+`QSGRendererInterface.getResource_3_String(interface, window, key)`
 and its enum overload return `NativeRenderResource`, as does
 `QSGRenderNode.RenderState.get`. This scoped handle records the originating
 render callback and window even when the backend returns a null address.
@@ -1006,8 +1014,8 @@ See the [consumption fixture](../../scripts/fixtures/future-take.bend).
 transport. The `shared.bend`, `optional.bend` and future examples show these APIs.
 
 `IncubationFlag.new`, `load` and `store` control QML creation through
-`QQmlIncubationController.incubateWhile__IncubationFlag_Int32(controller,
-flag, msecs)`, or `incubateWhile__IncubationFlag` without a duration. The call
+`QQmlIncubationController.incubateWhile_3(controller,
+flag, msecs)`, or `incubateWhile_2` without a duration. The call
 runs a Qt event loop while it waits and retains its flag and engine until
 completion. Setting the flag to false, for example from a forked Bend
 computation, stops the wait. A duration of zero or minus one means no overall

@@ -26,7 +26,7 @@ def refused(state: Unit, request: Qt.QHttpServerRequest) -> Qt.Action(String):
 def changed_body(state: Qt.QObject, +response: Qt.QHttpServerResponse) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +headers: Qt.QHttpHeaders <- Qt.QHttpServerResponse.headers(response)
-    ok: Bool <- Qt.QHttpHeaders.append__String_String(headers, "X-Bend", "yes")
+    ok: Bool <- Qt.QHttpHeaders.append_3_String(headers, "X-Bend", "yes")
     require(ok, "The after-request callback could not append a header")
     Qt.QHttpServerResponse.setHeaders(response, headers)
     Qt.Property.writeStorage(~saved(), state, Qt.QHttpServerResponse.word(response))

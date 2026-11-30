@@ -18,7 +18,7 @@ def image(+value: Qt.QImage) -> Qt.Action(Unit):
     require(U32.is_eq(Qt.Int32.word(width), 32) && U32.is_eq(Qt.Int32.word(height), 24), "Shared grab result lost its image")
 
 def finished(code: U32) -> Qt.Action(Unit):
-  Qt.QCoreApplication.exit__Int32(Qt.Int32{code})
+  Qt.QCoreApplication.exit_1(Qt.Int32{code})
 
 def ready_state(empty: Bool, result: Qt.QQuickItemGrabResult) -> Qt.Action(Unit):
   match empty:
@@ -59,15 +59,15 @@ def holder(+value: Qt.Shared_QQuickItemGrabResult) -> Qt.Action(Unit):
     expect_error(Qt.QImage, gone, 116)
 
 def size(item: Qt.QQuickItem, value: Qt.QSize) -> Qt.Action(Unit):
-  Qt.Shared_QQuickItemGrabResult.with(Unit, Qt.QQuickItem.grabToImage__QSize(item, value), shared => holder(shared))
+  Qt.Shared_QQuickItemGrabResult.with(Unit, Qt.QQuickItem.grabToImage_2_QSize(item, value), shared => holder(shared))
 
 def window(+value: Qt.QQuickWindow) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QQuickWindow.resize__Int32_Int32(value, Qt.Int32{32}, Qt.Int32{24})
+    Qt.QQuickWindow.resize_3(value, Qt.Int32{32}, Qt.Int32{24})
     Qt.QQuickWindow.show(value)
     Qt.QCoreApplication.processEvents()
-    item: Qt.QQuickItem <- Qt.Action.requireSome(Qt.QQuickItem, Qt.QQuickWindow.contentItem(value))
-    Qt.QSize.with(Unit, Qt.QSize.new__Int32_Int32(Qt.Int32{32}, Qt.Int32{24}), dimensions => size(item, dimensions))
+    item: Qt.QQuickItem <- Qt.QQuickWindow.contentItem(value)
+    Qt.QSize.with(Unit, Qt.QSize.new_2(Qt.Int32{32}, Qt.Int32{24}), dimensions => size(item, dimensions))
     Qt.QQuickWindow.hide(value)
 
 def empty_holder(value: Qt.Shared_QQuickItemGrabResult) -> Qt.Action(Unit):

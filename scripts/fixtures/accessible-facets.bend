@@ -34,7 +34,7 @@ def cast(+source: Qt.QAccessibleInterface, +action: Qt.QAccessibleActionInterfac
     wrong(failure)
 
 def widget(+action: Qt.QAccessibleActionInterface, widget: Qt.QWidget) -> Qt.Action(Unit):
-  Qt.QAccessibleWidget.with(Unit, Qt.QAccessibleWidget.newOverride__QWidget_QAccessible_Role(widget, Qt.QAccessible.Role.Client()), source => cast(Qt.QAccessibleWidget.as_QAccessibleInterface(source), action))
+  Qt.QAccessibleWidget.with(Unit, Qt.QAccessibleWidget.newOverride(widget, Qt.QAccessible.Role.Client()), source => cast(Qt.QAccessibleWidget.as_QAccessibleInterface(source), action))
 
 def action_scope(+action: Qt.QAccessibleActionInterface) -> Qt.Action(Unit):
   do Qt.Action<Unit>:

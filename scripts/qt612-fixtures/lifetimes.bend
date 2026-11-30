@@ -60,13 +60,13 @@ def child_case(+parent: Qt.QWidget, +child: Qt.QPushButton) -> Qt.Action(Qt.QPus
     return child
 
 def parent_case(+parent: Qt.QWidget) -> Qt.Action(Qt.QPushButton):
-  Qt.QPushButton.with(Qt.QPushButton, Qt.QPushButton.new__QWidget(Some{parent}), child => child_case(parent, child))
+  Qt.QPushButton.with(Qt.QPushButton, Qt.QPushButton.new_1_Maybe_QWidget(Some{parent}), child => child_case(parent, child))
 
 # Each click runs the handler once, before click returns.
 def bump(+counter: Qt.QTimer) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     count: Qt.Int32 <- Qt.QTimer.interval(counter)
-    Qt.QTimer.setInterval__Int32(counter, Qt.Int32{(Qt.Int32.word(count) + 1 : U32)})
+    Qt.QTimer.setInterval_2_Int32(counter, Qt.Int32{(Qt.Int32.word(count) + 1 : U32)})
 
 def count_click(counter: Qt.QTimer, checked: Bool) -> Qt.Action(Unit):
   bump(counter)
@@ -79,7 +79,7 @@ def burst_case(+button: Qt.QPushButton, +counter: Qt.QTimer, connection: Qt.Conn
 
 def counted(+button: Qt.QPushButton, +counter: Qt.QTimer) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QTimer.setInterval__Int32(counter, Qt.Int32{0})
+    Qt.QTimer.setInterval_2_Int32(counter, Qt.Int32{0})
     # A forged handle of another class has no such signal: ENOENT.
     mismatch: Result<&1, &1, U32 & String, Qt.Connection> <- Qt.Action.attempt(Qt.Connection, Qt.Signal.connect(~Qt.QPushButton.clicked(), ~Qt.QTimer, ~count_click, Qt.QPushButton{Qt.QTimer.word(counter)}, counter))
     expect_error(Qt.Connection, mismatch, 2)
@@ -93,13 +93,13 @@ def replacement_case(child: Qt.QPushButton, +replacement: Qt.QPushButton) -> Qt.
     Qt.QTimer.with(Unit, Qt.QTimer.new(), counter => counted(replacement, counter))
 
 def timeout(code: U32) -> Qt.Action(Unit):
-  Qt.QCoreApplication.exit__Int32(Qt.Int32{code})
+  Qt.QCoreApplication.exit_1(Qt.Int32{code})
 
 # The timer fires inside the event loop; destroying it ends its connection.
 def ticking(+timer: Qt.QTimer, ticks: Qt.Connection) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QTimer.setSingleShot(timer, True{})
-    Qt.QTimer.start__Int32(timer, Qt.Int32{5})
+    Qt.QTimer.start_2_Int32(timer, Qt.Int32{5})
     code: Qt.Int32 <- Qt.QCoreApplication.exec()
     require(U32.is_eq(Qt.Int32.word(code), 3), "The timeout handler did not end the event loop")
     Qt.QTimer.destroy(timer)
@@ -113,7 +113,7 @@ def timer_case(+timer: Qt.QTimer) -> Qt.Action(Unit):
 
 def date_case(date: Qt.QDate) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    text: String <- Qt.QDate.toString__String(date, "yyyy-MM-dd")
+    text: String <- Qt.QDate.toString_2_String(date, "yyyy-MM-dd")
     require(String.eq(text, "2026-11-09"), "Value/string conversion failed")
 
 def checks() -> Qt.Action(Unit):
@@ -121,7 +121,7 @@ def checks() -> Qt.Action(Unit):
     child: Qt.QPushButton <- Qt.QWidget.with(Qt.QPushButton, Qt.QWidget.new(), parent => parent_case(parent))
     Qt.QPushButton.with(Unit, Qt.QPushButton.new(), replacement => replacement_case(child, replacement))
     Qt.QTimer.with(Unit, Qt.QTimer.new(), timer => timer_case(timer))
-    Qt.QDate.with(Unit, Qt.QDate.new__Int32_Int32_Int32(Qt.Int32{2026}, Qt.Int32{11}, Qt.Int32{9}), date_case)
+    Qt.QDate.with(Unit, Qt.QDate.new_3(Qt.Int32{2026}, Qt.Int32{11}, Qt.Int32{9}), date_case)
     objects: U32 <- Qt.Runtime.liveObjects()
     connections: U32 <- Qt.Runtime.liveConnections()
     require(U32.is_eq(objects, 0) && U32.is_eq(connections, 0), "Qt resources were not released")

@@ -59,10 +59,10 @@ def suppressed(+block: Qt.QTextBlock, +document: Qt.QTextDocument) -> Qt.Action(
 def editing(+cursor: Qt.QTextCursor, +document: Qt.QTextDocument) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QTextCursor.beginEditBlock(cursor)
-    Qt.QTextCursor.insertText__String(cursor, "first")
+    Qt.QTextCursor.insertText(cursor, "first")
     unavailable: Result<&1, &1, U32 & String, Qt.QTextBlock> <- Qt.Action.attempt(Qt.QTextBlock, Qt.QTextDocument.firstBlock(document))
     error(Qt.QTextBlock, 16, unavailable)
-    Qt.QTextCursor.insertText__String(cursor, "second")
+    Qt.QTextCursor.insertText(cursor, "second")
     Qt.QTextCursor.endEditBlock(cursor)
     Qt.QTextBlock.with(Unit, Qt.QTextDocument.firstBlock(document), block => Qt.Action.pure(Unit, Unit{}))
 
@@ -78,8 +78,8 @@ def document(+value: Qt.QTextDocument) -> Qt.Action(Unit):
     Qt.QTextFrame.with(Unit, Qt.Action.requireSome(Qt.QTextFrame, Qt.QTextDocument.rootFrame(value)), root => frame(root))
     Qt.QTextBlock.with(Unit, Qt.QTextDocument.firstBlock(value), first => block(first, value))
     Qt.QTextBlock.with(Unit, Qt.QTextDocument.firstBlock(value), first => suppressed(first, value))
-    Qt.QTextCursor.with(Unit, Qt.QTextCursor.new__QTextDocument(value), cursor => editing(cursor, value))
-    Qt.QSignalBlocker.with(Unit, Qt.QSignalBlocker.new__QObject(Qt.QTextDocument.as_QObject(value)), blocker => signal_blocker(blocker, value))
+    Qt.QTextCursor.with(Unit, Qt.QTextCursor.new_1_QTextDocument(value), cursor => editing(cursor, value))
+    Qt.QSignalBlocker.with(Unit, Qt.QSignalBlocker.new_1_QObject(Qt.QTextDocument.as_QObject(value)), blocker => signal_blocker(blocker, value))
 
 def default_iterator(value: Qt.QTextBlock.iterator) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -100,7 +100,7 @@ def tree_iterator(+iterator: Qt.QTreeWidgetItemIterator, +tree: Qt.QTreeWidget, 
 def tree_item(+item: Qt.QTreeWidgetItem, +tree: Qt.QTreeWidget) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QTreeWidget.addTopLevelItem(tree, item)
-    Qt.QTreeWidgetItemIterator.with(Unit, Qt.QTreeWidgetItemIterator.new__QTreeWidget_QTreeWidgetItemIterator_IteratorFlag(tree, Qt.QTreeWidgetItemIterator.IteratorFlag.All()), iterator => tree_iterator(iterator, tree, item))
+    Qt.QTreeWidgetItemIterator.with(Unit, Qt.QTreeWidgetItemIterator.new_2_QTreeWidget(tree, Qt.QTreeWidgetItemIterator.IteratorFlag.All()), iterator => tree_iterator(iterator, tree, item))
 
 def tree(value: Qt.QTreeWidget) -> Qt.Action(Unit):
   Qt.QTreeWidgetItem.with(Unit, Qt.QTreeWidgetItem.new(), item => tree_item(item, value))

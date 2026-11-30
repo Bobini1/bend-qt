@@ -7,7 +7,7 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
     case False{}: Qt.Action.fail(Unit, 1, message)
 
 def bounds(state: Unit) -> Qt.Action(Qt.QRectF):
-  Qt.QRectF.new__F64_F64_F64_F64(Qt.F64{0, 0}, Qt.F64{0, 0}, Qt.F64.fromInt32(Qt.Int32{64}), Qt.F64.fromInt32(Qt.Int32{48}))
+  Qt.QRectF.new_4(Qt.F64{0, 0}, Qt.F64{0, 0}, Qt.F64.fromInt32(Qt.Int32{64}), Qt.F64.fromInt32(Qt.Int32{48}))
 
 def paint(state: Unit, painter: Qt.QPainter, option: Qt.QStyleOptionGraphicsItem, widget: Maybe<&2, Qt.QWidget>) -> Qt.Action(Unit):
   Qt.Action.pure(Unit, Unit{})

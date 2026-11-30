@@ -15,15 +15,15 @@ def borrowed_delete(result: Result<&1, &1, U32 & String, Unit>) -> Qt.Action(Uni
 # clipboard. The test never changes the desktop session's clipboard.
 def clipboard(+value: Qt.QClipboard) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    original: String <- Qt.QClipboard.text__QClipboard_Mode(value, Qt.QClipboard.Mode.Clipboard())
-    Qt.QClipboard.setText__String_QClipboard_Mode(value, "Bend borrowed clipboard 🎵", Qt.QClipboard.Mode.Clipboard())
-    text: String <- Qt.QClipboard.text__QClipboard_Mode(value, Qt.QClipboard.Mode.Clipboard())
+    original: String <- Qt.QClipboard.text_2(value, Qt.QClipboard.Mode.Clipboard())
+    Qt.QClipboard.setText_3(value, "Bend borrowed clipboard 🎵", Qt.QClipboard.Mode.Clipboard())
+    text: String <- Qt.QClipboard.text_2(value, Qt.QClipboard.Mode.Clipboard())
     require(String.eq(text, "Bend borrowed clipboard 🎵"), "Borrowed native object did not retain its state")
     deletion: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QClipboard.destroy(value))
     borrowed_delete(deletion)
     alias: Qt.QClipboard <- Qt.Action.requireSome(Qt.QClipboard, Qt.QGuiApplication.clipboard())
     require(U32.is_eq(Qt.QClipboard.word(value), Qt.QClipboard.word(alias)), "Borrowed-only singleton lost identity")
-    Qt.QClipboard.setText__String_QClipboard_Mode(value, original, Qt.QClipboard.Mode.Clipboard())
+    Qt.QClipboard.setText_3(value, original, Qt.QClipboard.Mode.Clipboard())
 
 def input_method(+value: Qt.QInputMethod) -> Qt.Action(Unit):
   do Qt.Action<Unit>:

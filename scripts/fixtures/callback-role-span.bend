@@ -14,7 +14,7 @@ def mutate(view: Qt.ArrayView_QModelRoleData) -> Qt.Action(Unit):
 
 def copied(+span: Qt.QModelRoleDataSpan) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    saved: Qt.QModelRoleDataSpan <- Qt.QModelRoleDataSpan.new__QModelRoleDataSpan(span)
+    saved: Qt.QModelRoleDataSpan <- Qt.QModelRoleDataSpan.new_1_QModelRoleDataSpan(span)
     Qt.CallbackProbe.captureSpan(saved)
     Qt.ArrayView_QModelRoleData.with(Unit, Qt.QModelRoleDataSpan.data(span), mutate)
 

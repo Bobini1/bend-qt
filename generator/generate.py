@@ -672,9 +672,9 @@ class Generator:
         # deliberately not evaluated. Variants are named as ordinary overloads.
         for m in list(self.methods):
             self.methods.extend(default_arguments.variants(m))
-        overload_names.assign(self, self.name_lock)
         import gl_pixel_offsets
         gl_pixel_offsets.expand(self)
+        overload_names.assign(self, self.name_lock)
         rhi_snapshots.alternatives(self)
         output_results.assign(self)
         # Callback families are named in callbacks.prepare; main() then runs

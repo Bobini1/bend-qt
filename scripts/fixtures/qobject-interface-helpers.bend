@@ -8,8 +8,8 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
 
 def intrinsic(state: Unit, document: Qt.QTextDocument, position: Qt.Int32, format: Qt.QTextFormat) -> Qt.Action(Qt.QSizeF):
   do Qt.Action<Qt.QSizeF>:
-    size: Qt.QSize <- Qt.QSize.new__Int32_Int32(Qt.Int32{19}, Qt.Int32{27})
-    Qt.QSizeF.new__QSize(size)
+    size: Qt.QSize <- Qt.QSize.new_2(Qt.Int32{19}, Qt.Int32{27})
+    Qt.QSizeF.new_1_QSize(size)
 
 def draw(state: Unit, painter: Qt.QPainter, rectangle: Qt.QRectF, document: Qt.QTextDocument, position: Qt.Int32, format: Qt.QTextFormat) -> Qt.Action(Unit):
   require(U32.is_ne(Qt.QPainter.word(painter), 0) && U32.is_ne(Qt.QTextDocument.word(document), 0), "Text callback lost native arguments")
@@ -56,13 +56,13 @@ def objects() -> Qt.Action(Unit):
     +registration: Qt.Qml.Registration(Parser()) <- Qt.Qml.registerType(~Parser(), "Bend.NativeHelpers", 1, 0, "Parser")
     Qt.Qml.handleConstructor(~Parser(), ~Unit, ~construct, registration, Unit{})
     +engine: Qt.QQmlEngine <- Qt.QQmlEngine.new()
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new_2_Maybe_QObject(engine, None{})
     bytes: Qt.QByteArray <- Qt.QByteArray.fromUtf8("import Bend.NativeHelpers 1.0\nParser {}")
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, bytes, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "The native parser-status type did not compile in QML")
-    +root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{}))
+    +root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create_2_Maybe_QQmlContext(component, None{}))
     name: String <- Qt.QObject.objectName(root)
     require(String.eq(name, "complete"), "QML did not dispatch the parser-status lifecycle")
     +factory: Qt.QExtensionFactory <- Qt.QExtensionFactory.new()

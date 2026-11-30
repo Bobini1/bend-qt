@@ -100,7 +100,7 @@ def regex_validator(value: Qt.QRegularExpressionValidator) -> Qt.Action(Unit):
   Qt.QRegularExpressionValidator.validate.Result.with(Unit, Qt.QRegularExpressionValidator.validate(value, "abc", Qt.Int32{1}), changed_position)
 
 def regex(value: Qt.QRegularExpression) -> Qt.Action(Unit):
-  Qt.QRegularExpressionValidator.with(Unit, Qt.QRegularExpressionValidator.new__QRegularExpression(value), regex_validator)
+  Qt.QRegularExpressionValidator.with(Unit, Qt.QRegularExpressionValidator.new_1_QRegularExpression(value), regex_validator)
 
 def swapped(+left: Qt.QByteArray, +right: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -134,7 +134,7 @@ def point_rhs(+left: Qt.QPoint, right: Qt.QPoint) -> Qt.Action(Unit):
     require(U32.is_eq(Qt.Int32.word(x), 5), "Operator snapshot cleanup destroyed the receiver")
 
 def point_left(left: Qt.QPoint) -> Qt.Action(Unit):
-  Qt.QPoint.with(Unit, Qt.QPoint.new__Int32_Int32(Qt.Int32{3}, Qt.Int32{5}), right => point_rhs(left, right))
+  Qt.QPoint.with(Unit, Qt.QPoint.new_2(Qt.Int32{3}, Qt.Int32{5}), right => point_rhs(left, right))
 
 def no_native_copy(result: Maybe<&2, Qt.QTemporaryFile>) -> Qt.Action(Unit):
   match result:
@@ -145,26 +145,26 @@ def no_native_copy(result: Maybe<&2, Qt.QTemporaryFile>) -> Qt.Action(Unit):
 
 def native_file(value: Qt.QFile) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    result: Maybe<&2, Qt.QTemporaryFile> <- Qt.QTemporaryFile.createNativeFile__QFile(value)
+    result: Maybe<&2, Qt.QTemporaryFile> <- Qt.QTemporaryFile.createNativeFile_1_QFile(value)
     no_native_copy(result)
 
 def temporary_copy(+value: Qt.QTemporaryFile) -> Qt.Action(String):
   do Qt.Action<String>:
     automatic: Bool <- Qt.QTemporaryFile.autoRemove(value)
     +path: String <- Qt.QTemporaryFile.fileName(value)
-    exists: Bool <- Qt.QFile.exists__String(path)
+    exists: Bool <- Qt.QFile.exists_1_String(path)
     size: Qt.Int64 <- Qt.QTemporaryFile.size(value)
     require(automatic && exists && U32.is_ne(Qt.Int64.lo(size), 0), "Native file copy is absent, empty or not automatically removed")
-    Qt.QFile.with(Unit, Qt.QFile.new__String(path), native_file)
-    other: Maybe<&2, Qt.QTemporaryFile> <- Qt.QTemporaryFile.createNativeFile__String(path)
+    Qt.QFile.with(Unit, Qt.QFile.new_1_String(path), native_file)
+    other: Maybe<&2, Qt.QTemporaryFile> <- Qt.QTemporaryFile.createNativeFile_1_String(path)
     require(Maybe.is_none(&2, Qt.QTemporaryFile, other), "Already-native path unexpectedly needed a copy")
     return path
 
 def resource_file(+source: Qt.QFile) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    path: String <- Qt.QTemporaryFile.with(String, Qt.Action.requireSome(Qt.QTemporaryFile, Qt.QTemporaryFile.createNativeFile__QFile(source)), value => temporary_copy(value))
-    survives: Bool <- Qt.QFile.exists(source)
-    copied: Bool <- Qt.QFile.exists__String(path)
+    path: String <- Qt.QTemporaryFile.with(String, Qt.Action.requireSome(Qt.QTemporaryFile, Qt.QTemporaryFile.createNativeFile_1_QFile(source)), value => temporary_copy(value))
+    survives: Bool <- Qt.QFile.exists_1_QFile(source)
+    copied: Bool <- Qt.QFile.exists_1_String(path)
     require(survives && Bool.not(copied), "Factory scope failed to remove copied file or invalidated its input reference")
 
 def resource_factory() -> Qt.Action(Unit):
@@ -172,25 +172,25 @@ def resource_factory() -> Qt.Action(Unit):
     # This file is shipped inside the Qt 6.12 Widgets library. It exercises
     # the factory's non-native-resource branch without a consumer C++ helper.
     +resource: String = ":/qt-project.org/styles/commonstyle/images/file-16.png"
-    Qt.QFile.with(Unit, Qt.QFile.new__String(resource), source => resource_file(source))
-    path: String <- Qt.QTemporaryFile.with(String, Qt.Action.requireSome(Qt.QTemporaryFile, Qt.QTemporaryFile.createNativeFile__String(resource)), value => temporary_copy(value))
-    copied: Bool <- Qt.QFile.exists__String(path)
+    Qt.QFile.with(Unit, Qt.QFile.new_1_String(resource), source => resource_file(source))
+    path: String <- Qt.QTemporaryFile.with(String, Qt.Action.requireSome(Qt.QTemporaryFile, Qt.QTemporaryFile.createNativeFile_1_String(resource)), value => temporary_copy(value))
+    copied: Bool <- Qt.QFile.exists_1_String(path)
     require(Bool.not(copied), "String factory overload leaked its owned temporary file")
-    invalid: Result<&1, &1, U32 & String, Maybe<&2, Qt.QTemporaryFile>> <- Qt.Action.attempt(Maybe<&2, Qt.QTemporaryFile>, Qt.QTemporaryFile.createNativeFile__QFile(Qt.QFile{0}))
+    invalid: Result<&1, &1, U32 & String, Maybe<&2, Qt.QTemporaryFile>> <- Qt.Action.attempt(Maybe<&2, Qt.QTemporaryFile>, Qt.QTemporaryFile.createNativeFile_1_QFile(Qt.QFile{0}))
     expect_error(Maybe<&2, Qt.QTemporaryFile>, invalid, 116)
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QColor.with(Unit, Qt.QColor.new__Int32_Int32_Int32_Int32(Qt.Int32{17}, Qt.Int32{41}, Qt.Int32{93}, Qt.Int32{127}), value => color(value))
-    Qt.QRect.with(Unit, Qt.QRect.new__Int32_Int32_Int32_Int32(Qt.Int32.neg(3), Qt.Int32{9}, Qt.Int32{20}, Qt.Int32{30}), rect)
+    Qt.QColor.with(Unit, Qt.QColor.new_4(Qt.Int32{17}, Qt.Int32{41}, Qt.Int32{93}, Qt.Int32{127}), value => color(value))
+    Qt.QRect.with(Unit, Qt.QRect.new_4(Qt.Int32.neg(3), Qt.Int32{9}, Qt.Int32{20}, Qt.Int32{30}), rect)
     Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8("42"), number)
     Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8("not a number"), invalid_number)
     Qt.QTransform.with(Unit, Qt.QTransform.new(), value => transform(value))
-    Qt.QIntValidator.with(Unit, Qt.QIntValidator.new__Int32_Int32(Qt.Int32{0}, Qt.Int32{100}), value => validator(value))
+    Qt.QIntValidator.with(Unit, Qt.QIntValidator.new_2(Qt.Int32{0}, Qt.Int32{100}), value => validator(value))
     Qt.QDoubleValidator.with(Unit, Qt.QDoubleValidator.new(), fixer)
-    Qt.QRegularExpression.with(Unit, Qt.QRegularExpression.new__String("[0-9]+"), regex)
+    Qt.QRegularExpression.with(Unit, Qt.QRegularExpression.new_1_String("[0-9]+"), regex)
     Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8("left"), swap_left)
-    Qt.QPoint.with(Unit, Qt.QPoint.new__Int32_Int32(Qt.Int32{2}, Qt.Int32{3}), point_left)
+    Qt.QPoint.with(Unit, Qt.QPoint.new_2(Qt.Int32{2}, Qt.Int32{3}), point_left)
     resource_factory()
     objects: U32 <- Qt.Runtime.liveObjects()
     connections: U32 <- Qt.Runtime.liveConnections()

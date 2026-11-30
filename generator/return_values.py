@@ -9,6 +9,7 @@ OWNED = 'Owned handle. The current Action scope releases it.'
 BORROWED = 'Borrowed handle. Use while the native object is alive. Leave cleanup to its owner.'
 ALIAS = 'Alias of the input handle. Its lifetime and cleanup owner are unchanged.'
 VIEW = 'Scoped view. Cleanup releases the descriptor. Access requires valid native backing storage.'
+FIELD_OWNERSHIP = '# Ownership: Reads the existing field. Its lifetime and cleanup owner are unchanged.'
 DECODED_HANDLE = '# Ownership: Decoding preserves the lifetime and cleanup owner of each native handle.'
 CONNECTION_NOTE = 'The current scope disconnects this connection at scope exit.'
 

@@ -9,7 +9,7 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
 def bits(+value: Qt.QBitArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     size: Qt.Int64 <- Qt.QBitArray.size(value)
-    count: Qt.Int64 <- Qt.QBitArray.count__Bool(value, True{})
+    count: Qt.Int64 <- Qt.QBitArray.count_2(value, True{})
     require(U32.is_eq(Qt.Int64.lo(size), 3) && U32.is_eq(Qt.Int64.lo(count), 3), "Bit extent did not round up to its byte storage")
 
 def oversized(result: Result<&1, &1, U32 & String, Qt.QBitArray>) -> Qt.Action(Unit):
@@ -23,17 +23,17 @@ def byte(+value: Qt.QByteArray) -> Qt.Action(Unit):
     oversized(bad)
     Qt.QBitArray.with(Unit, Qt.QBitArray.fromBits(value, Qt.Int64{3, 0}), result => bits(result))
 
-def parsed(value: Qt.QCborValue.fromCbor__QByteArray_Int64.Result) -> Qt.Action(Unit):
+def parsed(value: Qt.QCborValue.fromCbor_2.Result) -> Qt.Action(Unit):
   match value:
-    case Qt.QCborValue.fromCbor__QByteArray_Int64.Result{item, error}:
+    case Qt.QCborValue.fromCbor_2.Result{item, error}:
       do Qt.Action<Unit>:
         integer: Qt.Int64 <- Qt.QCborValue.toInteger(item)
         require(U32.is_eq(Qt.Int64.lo(integer), 42), "Bounded CBOR parse changed its integer")
 
 def add(reader: Qt.QCborStreamReader, +bytes: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QCborStreamReader.addData__QByteArray_Int64(reader, bytes, Qt.Int64{2, 0})
-    Qt.QCborValue.fromCbor__QByteArray_Int64.Result.with(Unit, Qt.QCborValue.fromCbor__QByteArray_Int64(bytes, Qt.Int64{2, 0}), parsed)
+    Qt.QCborStreamReader.addData_3(reader, bytes, Qt.Int64{2, 0})
+    Qt.QCborValue.fromCbor_2.Result.with(Unit, Qt.QCborValue.fromCbor_2(bytes, Qt.Int64{2, 0}), parsed)
 
 def reader(+value: Qt.QCborStreamReader) -> Qt.Action(Unit):
   do Qt.Action<Unit>:

@@ -15,7 +15,7 @@ def QTest.createTouchDeviceWith(deviceType: QInputDevice.DeviceType, capabilitie
   Internal.TouchSequence.createDevice(QInputDevice.DeviceType.word(deviceType), QInputDevice.Capability.word(capabilities))
 
 # Ownership: Qt owns the device until application shutdown. The current scope releases the device view.
-def QTest.createTouchDevice() -> Action(QPointingDevice):
+def @DEFAULT_TOUCH_DEVICE@() -> Action(QPointingDevice):
   QTest.createTouchDeviceWith(QInputDevice.DeviceType.TouchScreen(), QInputDevice.Capability.Position())
 
 # Ownership: the current scope owns the sequence. Pending points are committed on cleanup when autoCommit is enabled.

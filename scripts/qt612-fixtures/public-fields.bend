@@ -39,7 +39,7 @@ def option_case(+option: Qt.QStyleOptionButton) -> Qt.Action(Unit):
     Qt.QStyleOptionButton.Fields.set_version(option, Qt.Int32{42})
     version: Qt.Int32 <- Qt.QStyleOptionButton.Fields.version(option)
     require(U32.is_eq(Qt.Int32.word(version), 42), "Inherited primitive field did not round trip")
-    Qt.QRect.with(Unit, Qt.QRect.new__Int32_Int32_Int32_Int32(Qt.Int32{0}, Qt.Int32{0}, Qt.Int32{100}, Qt.Int32{50}), rectangle => source_rectangle(option, rectangle))
+    Qt.QRect.with(Unit, Qt.QRect.new_4(Qt.Int32{0}, Qt.Int32{0}, Qt.Int32{100}, Qt.Int32{50}), rectangle => source_rectangle(option, rectangle))
 
 def array_case(+parameters: Qt.QProcess.UnixProcessParameters) -> Qt.Action(Unit):
   do Qt.Action<Unit>:

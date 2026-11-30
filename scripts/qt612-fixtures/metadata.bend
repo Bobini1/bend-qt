@@ -34,7 +34,7 @@ def version(value: Maybe<&2, String>) -> Qt.Action(Unit):
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QMetaType.with(Unit, Qt.QMetaType.new(), invalid)
-    Qt.QMetaType.with(Unit, Qt.QMetaType.new__Int32(Qt.Int32{Qt.QMetaType.Type.word(Qt.QMetaType.Type.Int())}), valid)
+    Qt.QMetaType.with(Unit, Qt.QMetaType.new_1_Int32(Qt.Int32{Qt.QMetaType.Type.word(Qt.QMetaType.Type.Int())}), valid)
     text: Maybe<&2, String> <- Qt.Global.qVersion()
     version(text)
     objects: U32 <- Qt.Runtime.liveObjects()

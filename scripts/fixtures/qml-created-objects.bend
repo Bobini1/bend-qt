@@ -53,11 +53,11 @@ def failing_creation() -> Qt.Action(Unit):
     +registration: Qt.Qml.Registration(Card()) <- Qt.Qml.registerType(~Card(), "BendFailingCreated", 1, 0, "Card")
     Qt.Qml.handleCreate(~Card(), ~Unit, ~failing_initializer, registration, Unit{})
     +engine: Qt.QQmlEngine <- Qt.QQmlEngine.new()
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new_2_Maybe_QObject(engine, None{})
     source: Qt.QByteArray <- Qt.QByteArray.fromUtf8("import BendFailingCreated 1.0\nCard {}")
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, source, url)
-    result: Result<&1, &1, U32 & String, Qt.QObject> <- Qt.Action.attempt(Qt.QObject, Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{})))
+    result: Result<&1, &1, U32 & String, Qt.QObject> <- Qt.Action.attempt(Qt.QObject, Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create_2_Maybe_QQmlContext(component, None{})))
     initializer_error(result)
 
 def attached(state: Unit, target: Qt.QObject) -> Qt.Action(Qt.ObjectType.Instance(Attached())):
@@ -74,7 +74,7 @@ def extended(state: Unit, target: Qt.QObject) -> Qt.Action(Qt.ObjectType.Instanc
 
 def read(self: Qt.QObject, +name: String, expected: String) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    value: Qt.QVariant <- Qt.QQmlProperty.read__QObject_String(self, name)
+    value: Qt.QVariant <- Qt.QQmlProperty.read_2(self, name)
     +text: String <- Qt.QVariant.toString(value)
     require(String.eq(text, expected), "Wrong QML property " ++ name ++ ": " ++ text)
 
@@ -99,14 +99,14 @@ def objects() -> Qt.Action(Unit):
     Qt.Qml.handleAttached(~Card(), ~Unit, ~attached, registration, Unit{})
     Qt.Qml.handleExtension(~Card(), ~Unit, ~extended, registration, Unit{})
     +engine: Qt.QQmlEngine <- Qt.QQmlEngine.new()
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new_2_Maybe_QObject(engine, None{})
     url: Qt.QUrl <- Qt.QUrl.new()
     source: Qt.QByteArray <- Qt.QByteArray.fromUtf8(
       "import QtQuick\nimport BendCreated 1.0\nCard { id: root; width: 42; property string initial: title; property string result: { title; return describe('!'); } property string attachedValue: Card.label; property string extensionValue: detail; property list<Card> cards: [Card { title: 'child' }]; property string childValue: cards[0].title; property string listSize: String(cards.length); Card.label: 'qml-attached'; detail: 'qml-extended'; }")
     Qt.QQmlComponent.setData(component, source, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "QML-creatable class did not compile")
-    +root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{}))
+    +root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create_2_Maybe_QQmlContext(component, None{}))
     read(root, "initial", "initialized")
     read(root, "result", "initialized!")
     read(root, "attachedValue", "qml-attached")

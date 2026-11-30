@@ -19,8 +19,8 @@ virtual handlers, changes the row count and checks the resulting Qt signals.
 It also exercises the reset hooks.
 
 Protected constructors use ordinary generated overload names. For example,
-`QStyleOptionButton.new__Int32(Int32{7})` selects its version constructor, and
-`QCloseEvent.new__QCloseEvent(original)` creates an independent event copy.
+`QStyleOptionButton.new_1_Int32(Int32{7})` selects its version constructor, and
+`QCloseEvent.new_1(original)` creates an independent event copy.
 Constructor visibility does not change whether Qt declares a class abstract.
 An abstract native class still uses its generated `newOverride` constructor and
 typed virtual handlers.
@@ -44,9 +44,10 @@ A private virtual override can still implement a callable public base contract.
 Ordinary calls use that base contract and native virtual dispatch. Proxy
 generation separately retains the actual override's access and final status.
 
-Published overload names stay pinned. When a newly supported parameterless
-overload finds its plain name already assigned to another published overload,
-it receives the `__NoArgs` suffix. Existing names retain their signatures.
+Published overload names stay pinned. A uniquely shortest overload can take
+the bare name when the name is available. Equally short overloads retain
+their counts and distinguishing types. A receiver counts as one argument.
+Constructors have no receiver.
 
 These native access and destruction rules are covered by integration tests.
 The pure Action proofs cover returned results and composition.

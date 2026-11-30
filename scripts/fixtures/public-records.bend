@@ -20,7 +20,7 @@ def json_copy(+original: Qt.QJsonParseError, copy: Qt.QJsonParseError) -> Qt.Act
 def json_error(+value: Qt.QJsonParseError) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QJsonParseError.Fields.set_offset(value, Qt.Int32{42})
-    Qt.QJsonParseError.with(Unit, Qt.QJsonParseError.new__QJsonParseError(value), copy => json_copy(value, copy))
+    Qt.QJsonParseError.with(Unit, Qt.QJsonParseError.new_1(value), copy => json_copy(value, copy))
 
 def identity(value: Qt.QQuaternion) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -32,7 +32,7 @@ def euler(+value: Qt.QQuaternion__EulerAngles_float) -> Qt.Action(Unit):
     Qt.QQuaternion__EulerAngles_float.Fields.set_pitch(value, Qt.F64{0, 0})
     Qt.QQuaternion__EulerAngles_float.Fields.set_yaw(value, Qt.F64{0, 0})
     Qt.QQuaternion__EulerAngles_float.Fields.set_roll(value, Qt.F64{0, 0})
-    Qt.QQuaternion.with(Unit, Qt.QQuaternion.fromEulerAngles__QQuaternion__EulerAngles_float(value), identity)
+    Qt.QQuaternion.with(Unit, Qt.QQuaternion.fromEulerAngles(value), identity)
 
 def angles(value: Qt.QQuaternion) -> Qt.Action(Unit):
   Qt.QQuaternion__EulerAngles_float.with(Unit, Qt.QQuaternion.eulerAngles(value), copy => euler(copy))
@@ -50,7 +50,7 @@ def axis(+axes: Qt.QQuaternion.Axes, +value: Qt.QQuaternion.Axis) -> Qt.Action(U
     Qt.QQuaternion.Axis.Fields.set_z(value, Qt.F64{0, 1072693248})
     Qt.QQuaternion.Axes.Fields.set_z(axes, value)
     Qt.QQuaternion.Axis.destroy(value)
-    Qt.QQuaternion.with(Unit, Qt.QQuaternion.fromAxes__QQuaternion_Axes(axes), identity)
+    Qt.QQuaternion.with(Unit, Qt.QQuaternion.fromAxes(axes), identity)
 
 def axes(+value: Qt.QQuaternion.Axes) -> Qt.Action(Unit):
   Qt.QQuaternion.Axis.with(Unit, Qt.QQuaternion.Axis.new(), item => axis(value, item))
@@ -70,7 +70,7 @@ def attributes(+value: Qt.QXmlStreamAttributes) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     empty: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QXmlStreamAttributes.pop_back(value))
     rejected(Unit, 34, empty)
-    Qt.QXmlStreamAttributes.append__String_String(value, "a", "b")
+    Qt.QXmlStreamAttributes.append_3(value, "a", "b")
     Qt.QXmlStreamAttributes.pop_front(value)
     Qt.List_QXmlStreamAttribute.with(Unit, Qt.QXmlStreamAttributes.toList(value), list_empty)
     Qt.List_QXmlStreamAttribute.with(Unit, Qt.QXmlStreamAttributes.fromList(Nil{}), list_empty)
@@ -80,8 +80,8 @@ def checks() -> Qt.Action(Unit):
     Qt.QJsonParseError.with(Unit, Qt.QJsonParseError.new(), value => json_error(value))
     Qt.QQuaternion.with(Unit, Qt.QQuaternion.new(), angles)
     Qt.QQuaternion.Axes.with(Unit, Qt.QQuaternion.Axes.new(), value => axes(value))
-    Qt.QMatrix2x3.with(Unit, Qt.QMatrix2x3.new__List_F64(Qt.F64{0, 0} <> Qt.F64{0, 0} <> Qt.F64{0, 0} <> Qt.F64{0, 0} <> Qt.F64{0, 0} <> Qt.F64{0, 1074266112} <> Nil{}), matrix)
-    bad: Result<&1, &1, U32 & String, Qt.QMatrix2x3> <- Qt.Action.attempt(Qt.QMatrix2x3, Qt.QMatrix2x3.new__List_F64(Nil{}))
+    Qt.QMatrix2x3.with(Unit, Qt.QMatrix2x3.new_1_List_F64(Qt.F64{0, 0} <> Qt.F64{0, 0} <> Qt.F64{0, 0} <> Qt.F64{0, 0} <> Qt.F64{0, 0} <> Qt.F64{0, 1074266112} <> Nil{}), matrix)
+    bad: Result<&1, &1, U32 & String, Qt.QMatrix2x3> <- Qt.Action.attempt(Qt.QMatrix2x3, Qt.QMatrix2x3.new_1_List_F64(Nil{}))
     rejected(Qt.QMatrix2x3, 22, bad)
     Qt.QXmlStreamAttributes.with(Unit, Qt.QXmlStreamAttributes.new(), value => attributes(value))
     count: U32 <- Qt.Runtime.liveObjects()

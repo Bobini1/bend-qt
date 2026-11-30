@@ -50,7 +50,7 @@ def await_name(probe: Qt.QObject, name: String, message: String) -> Qt.Action(Un
 def page_demo(+probe: Qt.QObject, +page: Qt.QWebEnginePage) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.CallbackProbe.loadPage(page)
-    Qt.QWebEnginePage.runJavaScriptWithHandler__String(~Qt.QObject, ~javascript, page, "String(21 * 2)", probe)
+    Qt.QWebEnginePage.runJavaScriptWithHandler(~Qt.QObject, ~javascript, page, "String(21 * 2)", probe)
     await_name(probe, "javascript", "The JavaScript handler did not run")
     Qt.QWebEnginePage.toHtmlWithHandler(~Qt.QObject, ~html, page, probe)
     await_name(probe, "html", "The HTML handler did not run")
@@ -68,7 +68,7 @@ def remote(+probe: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +proxy: Qt.QRemoteObjectHostBase <- Qt.CallbackProbe.startRemote()
     +url: String <- Qt.CallbackProbe.remoteRegistry()
-    Qt.QUrl.with(Unit, Qt.QUrl.new__String(url), registry => Qt.QUrl.with(Unit, Qt.QUrl.new(), host => proxied(proxy, probe, registry, host)))
+    Qt.QUrl.with(Unit, Qt.QUrl.new_1_String(url), registry => Qt.QUrl.with(Unit, Qt.QUrl.new(), host => proxied(proxy, probe, registry, host)))
     Qt.CallbackProbe.stopRemote()
 
 def checks() -> Qt.Action(Unit):
@@ -82,7 +82,7 @@ def checks() -> Qt.Action(Unit):
 # Qt web modules are set up before the application object, as in C++.
 def web_application() -> Qt.Action(Qt.QApplication):
   do Qt.Action<Qt.QApplication>:
-    Qt.QCoreApplication.setAttribute__Qt_ApplicationAttribute(Qt.Qt.ApplicationAttribute.AA_ShareOpenGLContexts())
+    Qt.QCoreApplication.setAttribute(Qt.Qt.ApplicationAttribute.AA_ShareOpenGLContexts())
     Qt.QApplication.new()
 
 def main() -> IO(Unit):

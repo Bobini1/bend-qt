@@ -73,7 +73,7 @@ type FactoryState is Data:
 
 def build_interface(+widget: Qt.QWidget, label: String) -> Qt.Action(Maybe<&2, Qt.QAccessibleInterface>):
   do Qt.Action<Maybe<&2, Qt.QAccessibleInterface>>:
-    value: Qt.QAccessibleWidget <- Qt.QAccessibleWidget.newOverride__QWidget_QAccessible_Role_String(widget, Qt.QAccessible.Role.Client(), label)
+    value: Qt.QAccessibleWidget <- Qt.QAccessibleWidget.newOverride_3(widget, Qt.QAccessible.Role.Client(), label)
     return Some{Qt.QAccessibleWidget.as_QAccessibleInterface(value)}
 
 def selected_factory(ok: Bool, widget: Qt.QWidget, label: String) -> Qt.Action(Maybe<&2, Qt.QAccessibleInterface>):
@@ -105,13 +105,13 @@ def accessible_defaults() -> Qt.Action(Unit):
     Qt.QAccessible.deleteAccessibleInterface(id)
     stale: Result<&1, &1, U32 & String, Bool> <- Qt.Action.attempt(Bool, Qt.QAccessibleInterface.isValid(value))
     expected(~Bool, stale, 116)
-    +owned: Qt.QAccessibleWidget <- Qt.QAccessibleWidget.new__QWidget_QAccessible_Role_String(widget, Qt.QAccessible.Role.Client(), "registered")
+    +owned: Qt.QAccessibleWidget <- Qt.QAccessibleWidget.new_3(widget, Qt.QAccessible.Role.Client(), "registered")
     +id: U32 <- Qt.QAccessible.registerAccessibleInterface(Qt.QAccessibleWidget.as_QAccessibleInterface(owned))
     +cached: Qt.QAccessibleInterface <- Qt.Action.requireSome(Qt.QAccessibleInterface, Qt.QAccessible.accessibleInterface(id))
     text: String <- Qt.QAccessibleInterface.text(cached, Qt.QAccessible.Text.Name())
     require(String.eq(text, "registered"), "Explicit interface registration lost its native object")
     Qt.QAccessible.deleteAccessibleInterface(id)
-    +owned: Qt.QAccessibleWidget <- Qt.QAccessibleWidget.newOverride__QWidget_QAccessible_Role_String(widget, Qt.QAccessible.Role.Client(), "implicit")
+    +owned: Qt.QAccessibleWidget <- Qt.QAccessibleWidget.newOverride_3(widget, Qt.QAccessible.Role.Client(), "implicit")
     +id: U32 <- Qt.QAccessible.uniqueId(Qt.QAccessibleWidget.as_QAccessibleInterface(owned))
     +cached: Qt.QAccessibleInterface <- Qt.Action.requireSome(Qt.QAccessibleInterface, Qt.QAccessible.accessibleInterface(id))
     text: String <- Qt.QAccessibleInterface.text(cached, Qt.QAccessible.Text.Name())

@@ -74,7 +74,7 @@ def watching(+group: Qt.QActionGroup, +probe: Qt.QObject, connection: Qt.Connect
 def bump(+counter: Qt.QTimer) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     count: Qt.Int32 <- Qt.QTimer.interval(counter)
-    Qt.QTimer.setInterval__Int32(counter, Qt.Int32{(Qt.Int32.word(count) + 1 : U32)})
+    Qt.QTimer.setInterval_2_Int32(counter, Qt.Int32{(Qt.Int32.word(count) + 1 : U32)})
 
 def count_trigger(counter: Qt.QTimer, action: Qt.QAction) -> Qt.Action(Unit):
   bump(counter)
@@ -105,7 +105,7 @@ def burst_connected(+action: Qt.QAction, +counter: Qt.QTimer, connection: Qt.Con
 def burst_counter(+group: Qt.QActionGroup, +action: Qt.QAction, +counter: Qt.QTimer) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     named_action(group, action)
-    Qt.QTimer.setInterval__Int32(counter, Qt.Int32{0})
+    Qt.QTimer.setInterval_2_Int32(counter, Qt.Int32{0})
     Qt.Connection.with(Unit, Qt.Signal.connect(~Qt.QActionGroup.triggered(), ~Qt.QTimer, ~count_trigger, group, counter),
       connection => burst_connected(action, counter, connection))
 
@@ -135,7 +135,7 @@ def good_qml() -> String:
 
 def load_source(engine: Qt.QQmlApplicationEngine, source: String, path: String) -> Qt.Action(Unit):
   Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8(source), data =>
-    Qt.QUrl.with(Unit, Qt.QUrl.new__String(path), url => Qt.QQmlApplicationEngine.loadData__QByteArray_QUrl(engine, data, url)))
+    Qt.QUrl.with(Unit, Qt.QUrl.new_1_String(path), url => Qt.QQmlApplicationEngine.loadData_3(engine, data, url)))
 
 def describe_object(object: Maybe<&2, Qt.QObject>) -> Qt.Action(String):
   match object:

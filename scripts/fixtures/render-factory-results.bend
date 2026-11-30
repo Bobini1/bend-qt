@@ -23,11 +23,11 @@ def rectangle() -> Qt.Action(Qt.QRectF):
   do Qt.Action<Qt.QRectF>:
     width: Qt.F64 <- Qt.F64.fromString("64")
     height: Qt.F64 <- Qt.F64.fromString("48")
-    Qt.QRectF.new__F64_F64_F64_F64(Qt.F64{0, 0}, Qt.F64{0, 0}, width, height)
+    Qt.QRectF.new_4(Qt.F64{0, 0}, Qt.F64{0, 0}, width, height)
 
 def configure_node(+probe: Qt.QObject, +node: Qt.QSGRectangleNode) -> Qt.Action(Qt.QSGNode):
   do Qt.Action<Qt.QSGNode>:
-    Qt.QRectF.with(Unit, rectangle(), rect => Qt.QSGRectangleNode.setRect__QRectF(node, rect))
+    Qt.QRectF.with(Unit, rectangle(), rect => Qt.QSGRectangleNode.setRect(node, rect))
     Qt.QColor.with(Unit, Qt.QColor.fromString("red"), color => Qt.QSGRectangleNode.setColor(node, color))
     +base: Qt.QSGNode = Qt.QSGRectangleNode.as_QSGNode(node)
     +child: Qt.QSGNode <- Qt.QSGNode.new()
@@ -78,7 +78,7 @@ def pixel(color: Qt.QColor) -> Qt.Action(Unit):
     require(U32.is_eq(Qt.Int32.word(red), 255), "A native rectangle factory did not paint")
 
 def image(image: Qt.QImage) -> Qt.Action(Unit):
-  Qt.QColor.with(Unit, Qt.QImage.pixelColor__Int32_Int32(image, Qt.Int32{5}, Qt.Int32{5}), pixel)
+  Qt.QColor.with(Unit, Qt.QImage.pixelColor_3(image, Qt.Int32{5}, Qt.Int32{5}), pixel)
 
 def frame(+probe: Qt.QObject, window: Qt.QQuickWindow, count: U32) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -96,7 +96,7 @@ def configured(+window: Qt.QQuickWindow, +probe: Qt.QObject, +item: Qt.QQuickIte
     height: Qt.F64 <- Qt.F64.fromString("48")
     Qt.QQuickItem.setWidth(item, width)
     Qt.QQuickItem.setHeight(item, height)
-    Qt.QQuickItem.setFlag__QQuickItem_Flag_Bool(item, Qt.QQuickItem.Flag.ItemHasContents(), True{})
+    Qt.QQuickItem.setFlag_3(item, Qt.QQuickItem.Flag.ItemHasContents(), True{})
     remember(probe, "frames", 0)
     Qt.QQuickWindow.show(window)
     frame(probe, window, 1)
@@ -111,9 +111,9 @@ def configured(+window: Qt.QQuickWindow, +probe: Qt.QObject, +item: Qt.QQuickIte
 
 def window(+probe: Qt.QObject, +window: Qt.QQuickWindow) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QQuickWindow.resize__Int32_Int32(window, Qt.Int32{64}, Qt.Int32{48})
-    content: Qt.QQuickItem <- Qt.Action.requireSome(Qt.QQuickItem, Qt.QQuickWindow.contentItem(window))
-    Qt.QQuickItem.with(Unit, Qt.QQuickItem.newOverride__QQuickItem(Some{content}), item => configured(window, probe, item))
+    Qt.QQuickWindow.resize_3(window, Qt.Int32{64}, Qt.Int32{48})
+    content: Qt.QQuickItem <- Qt.QQuickWindow.contentItem(window)
+    Qt.QQuickItem.with(Unit, Qt.QQuickItem.newOverride_1(Some{content}), item => configured(window, probe, item))
 
 def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

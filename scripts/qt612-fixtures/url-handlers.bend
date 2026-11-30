@@ -26,7 +26,7 @@ def active(+browser: Qt.QTextBrowser) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     busy: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QTextBrowser.destroy(browser))
     denied(busy, 16)
-    Qt.QUrl.with(Unit, Qt.QUrl.new__String_QUrl_ParsingMode("bend-test://local/item", Qt.QUrl.ParsingMode.TolerantMode), url => opened(browser, url))
+    Qt.QUrl.with(Unit, Qt.QUrl.new_2("bend-test://local/item", Qt.QUrl.ParsingMode.TolerantMode), url => opened(browser, url))
 
 def scoped(+browser: Qt.QTextBrowser) -> Qt.Action(Unit):
   Qt.QDesktopServices.withUrlHandler(Unit, "BEND-TEST", Qt.QTextBrowser.as_QObject(browser), "setSource", active(browser))
@@ -50,12 +50,12 @@ def invalid(+browser: Qt.QTextBrowser) -> Qt.Action(Unit):
     denied(nul, 22)
 
 def parent_destroyed(code: U32, identity: Qt.ObjectIdentity) -> Qt.Action(Unit):
-  Qt.QCoreApplication.exit__Int32(Qt.Int32{code})
+  Qt.QCoreApplication.exit_1(Qt.Int32{code})
 
 # Closing deletes the window later, inside the event loop.
 def close_parent(+parent: Qt.QWidget, connection: Qt.Connection) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QWidget.setAttribute__Qt_WidgetAttribute_Bool(parent, Qt.Qt.WidgetAttribute.WA_DeleteOnClose, True{})
+    Qt.QWidget.setAttribute_3(parent, Qt.Qt.WidgetAttribute.WA_DeleteOnClose, True{})
     closed: Bool <- Qt.QWidget.close(parent)
     require(closed, "Native parent window refused to close")
     code: Qt.Int32 <- Qt.QCoreApplication.exec()
@@ -71,7 +71,7 @@ def parented(+parent: Qt.QWidget, child: Qt.QTextBrowser) -> Qt.Action(Unit):
     Qt.Connection.with(Unit, Qt.Signal.connect(~Qt.QWidget.destroyed(), ~U32, ~parent_destroyed, parent, 4), connection => close_parent(parent, connection))
 
 def parent(+owner: Qt.QWidget) -> Qt.Action(Unit):
-  Qt.QTextBrowser.with(Unit, Qt.QTextBrowser.new__QWidget(Some{owner}), child => parented(owner, child))
+  Qt.QTextBrowser.with(Unit, Qt.QTextBrowser.new_1(Some{owner}), child => parented(owner, child))
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

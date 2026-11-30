@@ -28,7 +28,7 @@ def button_demo(+button: Qt.QPushButton) -> Qt.Action(Unit):
 
 # The timer fires inside the application's event loop and ends it.
 def timeout(code: U32) -> Qt.Action(Unit):
-  Qt.QCoreApplication.exit__Int32(Qt.Int32{code})
+  Qt.QCoreApplication.exit_1(Qt.Int32{code})
 
 def run_loop(connection: Qt.Connection) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -38,7 +38,7 @@ def run_loop(connection: Qt.Connection) -> Qt.Action(Unit):
 def timer_demo(+timer: Qt.QTimer) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QTimer.setSingleShot(timer, True{})
-    Qt.QTimer.start__Int32(timer, Qt.Int32{10})
+    Qt.QTimer.start_2_Int32(timer, Qt.Int32{10})
     Qt.Connection.with(Unit, Qt.Signal.connect(~Qt.QTimer.timeout(), ~U32, ~timeout, timer, 7), run_loop)
 
 def point_demo(point: Qt.QPoint) -> Qt.Action(Unit):
@@ -50,7 +50,7 @@ def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QPushButton.with(Unit, Qt.QPushButton.new(), button => button_demo(button))
     Qt.QTimer.with(Unit, Qt.QTimer.new(), timer => timer_demo(timer))
-    Qt.QPoint.with(Unit, Qt.QPoint.new__Int32_Int32(Qt.Int32.neg(7), Qt.Int32{12}), point_demo)
+    Qt.QPoint.with(Unit, Qt.QPoint.new_2(Qt.Int32.neg(7), Qt.Int32{12}), point_demo)
     objects: U32 <- Qt.Runtime.liveObjects()
     connections: U32 <- Qt.Runtime.liveConnections()
     require(U32.is_eq(objects, 0) && U32.is_eq(connections, 0), "Qt resources were not released")

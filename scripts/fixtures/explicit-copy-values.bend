@@ -30,7 +30,7 @@ def copied(probe: Qt.QObject, value: Qt.QWebSocketCorsAuthenticator) -> Qt.Actio
 
 def cases() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +source: Qt.QWebSocketCorsAuthenticator <- Qt.QWebSocketCorsAuthenticator.new__String("https://bend.example")
+    +source: Qt.QWebSocketCorsAuthenticator <- Qt.QWebSocketCorsAuthenticator.new_1_String("https://bend.example")
     Qt.QWebSocketCorsAuthenticator.setAllowed(source, False{})
     +holder: Qt.ObjectType.Instance(Holder()) <- Qt.ObjectType.new(~Holder())
     +self: Qt.QObject = Qt.ObjectType.as_QObject(~Holder(), holder)

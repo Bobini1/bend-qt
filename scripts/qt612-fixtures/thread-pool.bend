@@ -26,12 +26,12 @@ def work(+pool: Qt.QThreadPool, job: Qt.QRunnable, probe: Qt.QObject, text: Stri
   do Qt.Action<Unit>:
     active: Qt.Int32 <- Qt.QThreadPool.activeThreadCount(pool)
     require(U32.is_eq(Qt.Int32.word(active), 1), "No pool thread was waiting for the job")
-    ready: Bool <- Qt.QThreadPool.waitForDone__Int32(pool, Qt.Int32{0})
+    ready: Bool <- Qt.QThreadPool.waitForDone_2_Int32(pool, Qt.Int32{0})
     require(Bool.not(ready), "A busy pool reported done")
     taken: Bool <- Qt.QThreadPool.tryTake(pool, job)
     require(Bool.not(taken), "tryTake removed a running job")
     Qt.QObject.setObjectName(probe, text)
-    Qt.QCoreApplication.exit__Int32(Qt.Int32{code})
+    Qt.QCoreApplication.exit_1(Qt.Int32{code})
 
 def ran(state: Job) -> Qt.Action(Unit):
   match state:
@@ -44,16 +44,16 @@ def run_loop(+pool: Qt.QThreadPool, +probe: Qt.QObject, text: String, code: U32)
     require(U32.is_eq(Qt.Int32.word(exit), code), "The job did not end the event loop")
     name: String <- Qt.QObject.objectName(probe)
     require(String.eq(name, text), "The job did not change the probe")
-    finished: Bool <- Qt.QThreadPool.waitForDone__Int32(pool, Qt.Int32{5000})
+    finished: Bool <- Qt.QThreadPool.waitForDone_2_Int32(pool, Qt.Int32{5000})
     require(finished, "The pool thread did not finish")
 
 # Qt's auto-delete job is deleted once it has run.
 def auto_job(+pool: Qt.QThreadPool, +probe: Qt.QObject, +job: Qt.QRunnable) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QRunnable.Virtual.run.handle(~Job, ~ran, job, Job{pool, job, probe, "auto", 5})
-    Qt.QThreadPool.start__QRunnable(pool, job)
+    Qt.QThreadPool.start(pool, job)
     # A main thread blocked outside an event loop cannot run the job's handler.
-    early: Bool <- Qt.QThreadPool.waitForDone__Int32(pool, Qt.Int32{50})
+    early: Bool <- Qt.QThreadPool.waitForDone_2_Int32(pool, Qt.Int32{50})
     require(Bool.not(early), "The job finished while the main thread was blocked")
     run_loop(pool, probe, "auto", 5)
     stale: Result<&1, &1, U32 & String, Bool> <- Qt.Action.attempt(Bool, Qt.QRunnable.autoDelete(job))
@@ -86,23 +86,23 @@ def busy_work(+pool: Qt.QThreadPool, probe: Qt.QObject, +blocker: Qt.QRunnable, 
     require(Bool.not(immediate), "tryStart ignored the busy pool")
     unused: Bool <- Qt.QRunnable.autoDelete(queued)
     require(unused, "A failed tryStart consumed the job")
-    Qt.QThreadPool.start__QRunnable(pool, queued)
-    twice: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QThreadPool.start__QRunnable(pool, queued))
+    Qt.QThreadPool.start(pool, queued)
+    twice: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QThreadPool.start(pool, queued))
     expect_error(Unit, 16, twice)
     taken: Bool <- Qt.QThreadPool.tryTake(pool, queued)
     require(taken, "A queued job could not be taken back")
     Qt.QRunnable.setAutoDelete(kept, False{})
-    Qt.QThreadPool.start__QRunnable(pool, kept)
+    Qt.QThreadPool.start(pool, kept)
     pinned: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QRunnable.setAutoDelete(kept, True{}))
     expect_error(Unit, 16, pinned)
-    Qt.QThreadPool.start__QRunnable(pool, queued)
+    Qt.QThreadPool.start(pool, queued)
     Qt.QThreadPool.clear(pool)
     automatic: Bool <- Qt.QRunnable.autoDelete(kept)
     require(Bool.not(automatic), "clear deleted a job without auto-delete")
     cleared: Result<&1, &1, U32 & String, Bool> <- Qt.Action.attempt(Bool, Qt.QRunnable.autoDelete(queued))
     expect_error(Bool, 116, cleared)
     Qt.QObject.setObjectName(probe, "busy")
-    Qt.QCoreApplication.exit__Int32(Qt.Int32{8})
+    Qt.QCoreApplication.exit_1(Qt.Int32{8})
 
 def busy(state: Busy) -> Qt.Action(Unit):
   match state:
@@ -113,7 +113,7 @@ def busy_jobs(+pool: Qt.QThreadPool, +probe: Qt.QObject, +blocker: Qt.QRunnable,
     Qt.QThreadPool.setMaxThreadCount(pool, Qt.Int32{1})
     Qt.QRunnable.setAutoDelete(blocker, False{})
     Qt.QRunnable.Virtual.run.handle(~Busy, ~busy, blocker, Busy{pool, probe, blocker, queued, kept})
-    Qt.QThreadPool.start__QRunnable(pool, blocker)
+    Qt.QThreadPool.start(pool, blocker)
     run_loop(pool, probe, "busy", 8)
 
 def busy_case(+pool: Qt.QThreadPool, +probe: Qt.QObject) -> Qt.Action(Unit):

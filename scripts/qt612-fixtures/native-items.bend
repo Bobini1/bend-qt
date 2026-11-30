@@ -13,22 +13,22 @@ def error(-A: Type, result: Result<&1, &1, U32 & String, A>, expected: U32) -> Q
 
 def insert_standard(+model: Qt.QStandardItemModel, +item: Qt.QStandardItem) -> Qt.Action(Qt.QStandardItem):
   do Qt.Action<Qt.QStandardItem>:
-    Qt.QStandardItemModel.setItem__Int32_QStandardItem(model, Qt.Int32{0}, item)
+    Qt.QStandardItemModel.setItem(model, Qt.Int32{0}, item)
     strict: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QStandardItem.destroy(item))
     error(Unit, strict, 1)
     return item
 
 def invalid_position(+model: Qt.QStandardItemModel, +item: Qt.QStandardItem) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    rejected: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QStandardItemModel.setItem__Int32_QStandardItem(model, Qt.Int32.neg(1), item))
+    rejected: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QStandardItemModel.setItem(model, Qt.Int32.neg(1), item))
     error(Unit, rejected, 22)
     # Qt rejected the mutation; the argument must still belong to its caller.
     Qt.QStandardItem.destroy(item)
 
 def duplicate_standard(+model: Qt.QStandardItemModel, original: Qt.QStandardItem, +candidate: Qt.QStandardItem) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QStandardItemModel.setItem__Int32_QStandardItem(model, Qt.Int32{1}, candidate)
-    rejected: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QStandardItemModel.setItem__Int32_QStandardItem(model, Qt.Int32{0}, candidate))
+    Qt.QStandardItemModel.setItem(model, Qt.Int32{1}, candidate)
+    rejected: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QStandardItemModel.setItem(model, Qt.Int32{0}, candidate))
     error(Unit, rejected, 16)
     text: String <- Qt.QStandardItem.text(original)
     require(String.eq(text, "Native item"), "Rejected duplicate insertion invalidated the existing item")
@@ -36,17 +36,17 @@ def duplicate_standard(+model: Qt.QStandardItemModel, original: Qt.QStandardItem
 def standard_case(+model: Qt.QStandardItemModel) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QStandardItem.with(Unit, Qt.QStandardItem.new(), value => invalid_position(model, value))
-    +item: Qt.QStandardItem <- Qt.QStandardItem.with(Qt.QStandardItem, Qt.QStandardItem.new__String("Native item"), value => insert_standard(model, value))
-    alias: Qt.QStandardItem <- Qt.Action.requireSome(Qt.QStandardItem, Qt.QStandardItemModel.item__Int32_Int32(model, Qt.Int32{0}, Qt.Int32{0}))
+    +item: Qt.QStandardItem <- Qt.QStandardItem.with(Qt.QStandardItem, Qt.QStandardItem.new_1_String("Native item"), value => insert_standard(model, value))
+    alias: Qt.QStandardItem <- Qt.Action.requireSome(Qt.QStandardItem, Qt.QStandardItemModel.item_3(model, Qt.Int32{0}, Qt.Int32{0}))
     require(U32.is_eq(Qt.QStandardItem.word(item), Qt.QStandardItem.word(alias)), "Model item alias changed identity")
     Qt.QStandardItem.with(Unit, Qt.QStandardItem.new(), value => duplicate_standard(model, item, value))
-    +taken: Qt.QStandardItem <- Qt.Action.requireSome(Qt.QStandardItem, Qt.QStandardItemModel.takeItem(model, Qt.Int32{0}, Qt.Int32{0}))
+    +taken: Qt.QStandardItem <- Qt.Action.requireSome(Qt.QStandardItem, Qt.QStandardItemModel.takeItem_3(model, Qt.Int32{0}, Qt.Int32{0}))
     text: String <- Qt.QStandardItem.text(taken)
     require(String.eq(text, "Native item"), "Taking an item invalidated the surviving native object")
     Qt.QStandardItem.destroy(taken)
     gone: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QStandardItem.text(item))
     error(String, gone, 116)
-    +replacement: Qt.QStandardItem <- Qt.QStandardItem.with(Qt.QStandardItem, Qt.QStandardItem.new__String("Delete on clear"), value => insert_standard(model, value))
+    +replacement: Qt.QStandardItem <- Qt.QStandardItem.with(Qt.QStandardItem, Qt.QStandardItem.new_1_String("Delete on clear"), value => insert_standard(model, value))
     Qt.QStandardItemModel.clear(model)
     cleared: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QStandardItem.text(replacement))
     error(String, cleared, 116)
@@ -54,14 +54,14 @@ def standard_case(+model: Qt.QStandardItemModel) -> Qt.Action(Unit):
 def list_case(+list: Qt.QListWidget) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     # addItem(String) creates its item in Qt, without a binding destructor shim.
-    Qt.QListWidget.addItem__String(list, "Created by Qt")
+    Qt.QListWidget.addItem_2_String(list, "Created by Qt")
     +item: Qt.QListWidgetItem <- Qt.Action.requireSome(Qt.QListWidgetItem, Qt.QListWidget.item(list, Qt.Int32{0}))
     +taken: Qt.QListWidgetItem <- Qt.Action.requireSome(Qt.QListWidgetItem, Qt.QListWidget.takeItem(list, Qt.Int32{0}))
     require(U32.is_eq(Qt.QListWidgetItem.word(item), Qt.QListWidgetItem.word(taken)), "Native-created item take lost identity")
     text: String <- Qt.QListWidgetItem.text(taken)
     require(String.eq(text, "Created by Qt"), "Native-created item was invalidated while taken")
     Qt.QListWidgetItem.destroy(taken)
-    Qt.QListWidget.addItem__String(list, "Observe model deletion")
+    Qt.QListWidget.addItem_2_String(list, "Observe model deletion")
     +removed: Qt.QListWidgetItem <- Qt.Action.requireSome(Qt.QListWidgetItem, Qt.QListWidget.item(list, Qt.Int32{0}))
     +model: Qt.QAbstractItemModel <- Qt.Action.requireSome(Qt.QAbstractItemModel, Qt.QListWidget.model(list))
     accepted: Bool <- Qt.QModelIndex.with(Bool, Qt.QModelIndex.new(), parent => Qt.QAbstractItemModel.removeRow(model, Qt.Int32{0}, parent))
@@ -90,7 +90,7 @@ def graphics_case(+scene: Qt.QGraphicsScene) -> Qt.Action(Unit):
 
 def layout_widget(+layout: Qt.QVBoxLayout, +widget: Qt.QWidget) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QVBoxLayout.addWidget__QWidget_Int32(layout, widget, Qt.Int32{3})
+    Qt.QVBoxLayout.addWidget_3(layout, widget, Qt.Int32{3})
     stretch: Qt.Int32 <- Qt.QVBoxLayout.stretch(layout, Qt.Int32{0})
     require(U32.is_eq(Qt.Int32.word(stretch), 3), "Omitting alignment changed the widget stretch")
     +borrowed: Qt.QLayoutItem <- Qt.Action.requireSome(Qt.QLayoutItem, Qt.QVBoxLayout.itemAt(layout, Qt.Int32{0}))
@@ -98,7 +98,7 @@ def layout_widget(+layout: Qt.QVBoxLayout, +widget: Qt.QWidget) -> Qt.Action(Uni
     require(U32.is_eq(Qt.QLayoutItem.word(borrowed), Qt.QLayoutItem.word(taken)), "Layout take changed item identity")
     Qt.QLayoutItem.destroy(taken)
     Qt.QWidget.setObjectName(widget, "Layout item did not own the widget")
-    Qt.QVBoxLayout.addWidget__QWidget(layout, widget)
+    Qt.QVBoxLayout.addWidget(layout, widget)
     +removed: Qt.QLayoutItem <- Qt.Action.requireSome(Qt.QLayoutItem, Qt.QVBoxLayout.itemAt(layout, Qt.Int32{0}))
     Qt.QVBoxLayout.removeWidget(layout, widget)
     stale: Result<&1, &1, U32 & String, Bool> <- Qt.Action.attempt(Bool, Qt.QLayoutItem.isEmpty(removed))
@@ -109,7 +109,7 @@ def layout_case(layout: Qt.QVBoxLayout) -> Qt.Action(Unit):
 
 def grid_widget(+layout: Qt.QGridLayout, +widget: Qt.QWidget) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QGridLayout.addWidget__QWidget_Int32_Int32(layout, widget, Qt.Int32{1}, Qt.Int32{2})
+    Qt.QGridLayout.addWidget_4(layout, widget, Qt.Int32{1}, Qt.Int32{2})
     +item: Qt.QLayoutItem <- Qt.Action.requireSome(Qt.QLayoutItem, Qt.QGridLayout.itemAtPosition(layout, Qt.Int32{1}, Qt.Int32{2}))
     actual: Qt.QWidget <- Qt.Action.requireSome(Qt.QWidget, Qt.QLayoutItem.widget(item))
     alignment: Qt.Qt.AlignmentFlag <- Qt.QLayoutItem.alignment(item)
@@ -121,13 +121,13 @@ def occupied_form(+layout: Qt.QFormLayout, +original: Qt.QSpacerItem, +candidate
     Qt.QFormLayout.setItem(layout, Qt.Int32{0}, Qt.QFormLayout.ItemRole.SpanningRole(), Qt.QSpacerItem.as_QLayoutItem(original))
     rejected: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QFormLayout.setItem(layout, Qt.Int32{0}, Qt.QFormLayout.ItemRole.SpanningRole(), Qt.QSpacerItem.as_QLayoutItem(candidate)))
     error(Unit, rejected, 16)
-    alias: Qt.QLayoutItem <- Qt.Action.requireSome(Qt.QLayoutItem, Qt.QFormLayout.itemAt__Int32_QFormLayout_ItemRole(layout, Qt.Int32{0}, Qt.QFormLayout.ItemRole.SpanningRole()))
+    alias: Qt.QLayoutItem <- Qt.Action.requireSome(Qt.QLayoutItem, Qt.QFormLayout.itemAt_3(layout, Qt.Int32{0}, Qt.QFormLayout.ItemRole.SpanningRole()))
     require(U32.is_eq(Qt.QLayoutItem.word(alias), Qt.QSpacerItem.word(original)), "Rejected form insertion invalidated its existing item")
     Qt.QSpacerItem.destroy(candidate)
 
 def form_case(+layout: Qt.QFormLayout) -> Qt.Action(Unit):
-  Qt.QSpacerItem.with(Unit, Qt.QSpacerItem.new__Int32_Int32(Qt.Int32{10}, Qt.Int32{10}), original =>
-    Qt.QSpacerItem.with(Unit, Qt.QSpacerItem.new__Int32_Int32(Qt.Int32{20}, Qt.Int32{20}), candidate => occupied_form(layout, original, candidate)))
+  Qt.QSpacerItem.with(Unit, Qt.QSpacerItem.new(Qt.Int32{10}, Qt.Int32{10}), original =>
+    Qt.QSpacerItem.with(Unit, Qt.QSpacerItem.new(Qt.Int32{20}, Qt.Int32{20}), candidate => occupied_form(layout, original, candidate)))
 
 def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

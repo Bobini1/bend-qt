@@ -27,7 +27,7 @@ def changed(+array: Qt.QByteArray, +first: Qt.QByteArrayIterator, +current: Qt.Q
     stale(invalid)
 
 def range(+array: Qt.QByteArray, +first: Qt.QByteArrayIterator, last: Qt.QByteArrayIterator) -> Qt.Action(Unit):
-  Qt.QByteArrayIterator.with(Unit, Qt.QByteArray.erase__QByteArrayIterator_QByteArrayIterator(array, first, last), current => changed(array, first, current))
+  Qt.QByteArrayIterator.with(Unit, Qt.QByteArray.erase_3(array, first, last), current => changed(array, first, current))
 
 def first(+array: Qt.QByteArray, +value: Qt.QByteArrayIterator) -> Qt.Action(Unit):
   Qt.QByteArrayIterator.with(Unit, Qt.QByteArrayIterator.advance(value, Qt.Int64{2, 0}), last => range(array, value, last))

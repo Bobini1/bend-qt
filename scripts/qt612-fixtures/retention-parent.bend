@@ -23,7 +23,7 @@ def attach_validator(edit: Qt.QLineEdit, +validator: Qt.QIntValidator) -> Qt.Act
 
 def validator_case(+edit: Qt.QLineEdit) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +validator: Qt.QIntValidator <- Qt.QIntValidator.with(Qt.QIntValidator, Qt.QIntValidator.new__Int32_Int32(Qt.Int32{0}, Qt.Int32{9}), value => attach_validator(edit, value))
+    +validator: Qt.QIntValidator <- Qt.QIntValidator.with(Qt.QIntValidator, Qt.QIntValidator.new_2(Qt.Int32{0}, Qt.Int32{9}), value => attach_validator(edit, value))
     Qt.QLineEdit.setText(edit, "12")
     accepted: Bool <- Qt.QLineEdit.hasAcceptableInput(edit)
     require(Bool.not(accepted), "Scoped validator stopped validating")

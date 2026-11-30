@@ -13,19 +13,19 @@ def rejected(result: Result<&1, &1, U32 & String, Qt.QModelIndex>) -> Qt.Action(
 
 def exercise() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +source: Qt.QStandardItemModel <- Qt.QStandardItemModel.new__Int32_Int32(Qt.Int32{1}, Qt.Int32{1})
-    +foreign: Qt.QStandardItemModel <- Qt.QStandardItemModel.new__Int32_Int32(Qt.Int32{1}, Qt.Int32{1})
+    +source: Qt.QStandardItemModel <- Qt.QStandardItemModel.new_2(Qt.Int32{1}, Qt.Int32{1})
+    +foreign: Qt.QStandardItemModel <- Qt.QStandardItemModel.new_2(Qt.Int32{1}, Qt.Int32{1})
     +proxy: Qt.QIdentityProxyModel <- Qt.QIdentityProxyModel.new()
     +base: Qt.QAbstractProxyModel = Qt.QIdentityProxyModel.as_QAbstractProxyModel(proxy)
     Qt.QIdentityProxyModel.setSourceModel(proxy, Some{Qt.QStandardItemModel.as_QAbstractItemModel(source)})
-    +index: Qt.QModelIndex <- Qt.QStandardItemModel.index__Int32_Int32(source, Qt.Int32{0}, Qt.Int32{0})
+    +index: Qt.QModelIndex <- Qt.QStandardItemModel.index(source, Qt.Int32{0}, Qt.Int32{0})
     +identity: Qt.ModelData <- Qt.QModelIndex.internalPointer(index)
     +restored: Qt.QModelIndex <- Qt.QAbstractProxyModel.createSourceIndex(base, Qt.Int32{0}, Qt.Int32{0}, identity)
     valid: Bool <- Qt.QModelIndex.isValid(restored)
     row: Qt.Int32 <- Qt.QModelIndex.row(restored)
     +owner: Qt.QAbstractItemModel <- Qt.Action.requireSome(Qt.QAbstractItemModel, Qt.QModelIndex.model(restored))
     require(valid && U32.is_eq(Qt.Int32.word(row), 0) && U32.is_eq(Qt.QAbstractItemModel.word(owner), Qt.QStandardItemModel.word(source)), "The source index changed its native model identity")
-    +foreign_index: Qt.QModelIndex <- Qt.QStandardItemModel.index__Int32_Int32(foreign, Qt.Int32{0}, Qt.Int32{0})
+    +foreign_index: Qt.QModelIndex <- Qt.QStandardItemModel.index(foreign, Qt.Int32{0}, Qt.Int32{0})
     +foreign_identity: Qt.ModelData <- Qt.QModelIndex.internalPointer(foreign_index)
     result: Result<&1, &1, U32 & String, Qt.QModelIndex> <- Qt.Action.attempt(Qt.QModelIndex, Qt.QAbstractProxyModel.createSourceIndex(base, Qt.Int32{0}, Qt.Int32{0}, foreign_identity))
     rejected(result)

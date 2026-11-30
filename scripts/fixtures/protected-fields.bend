@@ -13,7 +13,7 @@ def expected(-A: Type, result: Result<&1, &1, U32 & String, A>, code: U32) -> Qt
 
 def member_view() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +decoder: Qt.QStringDecoder <- Qt.QStringDecoder.new__String("UTF-8")
+    +decoder: Qt.QStringDecoder <- Qt.QStringDecoder.new_1_String("UTF-8")
     +state: Qt.QStringConverterBase.State <- Qt.QStringDecoder.Fields.state(decoder)
     +again: Qt.QStringConverterBase.State <- Qt.QStringDecoder.Fields.state(decoder)
     require(U32.is_eq(Qt.QStringConverterBase.State.word(state), Qt.QStringConverterBase.State.word(again)), "A native member view lost its identity")
@@ -27,12 +27,12 @@ def member_view() -> Qt.Action(Unit):
 
 def painting() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    +image: Qt.QImage <- Qt.QImage.new__Int32_Int32_QImage_Format(Qt.Int32{8}, Qt.Int32{8}, Qt.QImage.Format.Format_ARGB32())
+    +image: Qt.QImage <- Qt.QImage.new_3(Qt.Int32{8}, Qt.Int32{8}, Qt.QImage.Format.Format_ARGB32())
     +engine: Qt.QPaintEngine <- Qt.Action.requireSome(Qt.QPaintEngine, Qt.QImage.paintEngine(image))
     empty: Maybe<&2, Qt.QPaintEngineState> <- Qt.QPaintEngine.Fields.state(engine)
     require(Maybe.is_none(&2, Qt.QPaintEngineState, empty), "An idle raster engine had a painter state")
     +device: Qt.QPaintDevice <- Qt.QImage.as_QPaintDevice(image)
-    +painter: Qt.QPainter <- Qt.QPainter.new__QPaintDevice(device)
+    +painter: Qt.QPainter <- Qt.QPainter.new_1(device)
     +state: Qt.QPaintEngineState <- Qt.Action.requireSome(Qt.QPaintEngineState, Qt.QPaintEngine.Fields.state(engine))
     same: Qt.QPaintEngineState <- Qt.Action.requireSome(Qt.QPaintEngineState, Qt.QPaintEngine.Fields.state(engine))
     require(U32.is_eq(Qt.QPaintEngineState.word(state), Qt.QPaintEngineState.word(same)), "Repeated state access created different identities")

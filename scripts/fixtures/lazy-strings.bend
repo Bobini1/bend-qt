@@ -38,11 +38,11 @@ def acquire_decoder(decoder: Qt.QStringDecoder) -> Qt.Action(Qt.QStringDecoder__
   Qt.QByteArray.with(Qt.QStringDecoder__EncodedData_QByteArrayView, Qt.QByteArray.fromBytes(195 <> Nil{}), bytes => acquire_input(decoder, bytes))
 
 def acquire() -> Qt.Action(Qt.QStringDecoder__EncodedData_QByteArrayView):
-  Qt.QStringDecoder.with(Qt.QStringDecoder__EncodedData_QByteArrayView, Qt.QStringDecoder.new__QStringConverter_Encoding(Qt.QStringConverter.Encoding.Utf8()), acquire_decoder)
+  Qt.QStringDecoder.with(Qt.QStringDecoder__EncodedData_QByteArrayView, Qt.QStringDecoder.new_1_QStringConverter_Encoding(Qt.QStringConverter.Encoding.Utf8()), acquire_decoder)
 
 def blocked_move(decoder: Qt.QStringDecoder, +other: Qt.QStringDecoder) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    result: Result<&1, &1, U32 & String, Qt.QStringConverter> <- Qt.Action.attempt(Qt.QStringConverter, Qt.QStringDecoder.op_assign(decoder, Qt.QStringDecoder.as_QStringConverter(other)))
+    result: Result<&1, &1, U32 & String, Qt.QStringConverter> <- Qt.Action.attempt(Qt.QStringConverter, Qt.QStringDecoder.op_assign_2_QStringConverter(decoder, Qt.QStringDecoder.as_QStringConverter(other)))
     failed(Qt.QStringConverter, 16, result)
     valid: Bool <- Qt.QStringDecoder.isValid(other)
     require(valid, "Rejected converter assignment consumed its source")
@@ -67,7 +67,7 @@ def suffix(+original: Qt.QStringDecoder__EncodedData_QByteArrayView, +copy: Qt.Q
     complete: String <- Qt.QStringDecoder__EncodedData_QByteArrayView.value(copy)
     require(String.eq(complete, "é"), "Deferred copies did not share actual converter state")
     +decoder: Qt.QStringDecoder <- Qt.Action.requireSome(Qt.QStringDecoder, Qt.QStringDecoder__EncodedData_QByteArrayView.Fields.decoder(copy))
-    Qt.QStringDecoder.with(Unit, Qt.QStringDecoder.new__QStringConverter_Encoding(Qt.QStringConverter.Encoding.Utf8()), other => blocked_move(decoder, other))
+    Qt.QStringDecoder.with(Unit, Qt.QStringDecoder.new_1_QStringConverter_Encoding(Qt.QStringConverter.Encoding.Utf8()), other => blocked_move(decoder, other))
     blocked: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QStringDecoder.destroy(decoder))
     failed(Unit, 16, blocked)
     Qt.QStringDecoder.resetState(decoder)
@@ -79,7 +79,7 @@ def copied(+original: Qt.QStringDecoder__EncodedData_QByteArrayView, +copy: Qt.Q
   Qt.QByteArray.with(Unit, Qt.QByteArray.fromBytes(169 <> Nil{}), bytes => suffix(original, copy, bytes))
 
 def decoder_record(+value: Qt.QStringDecoder__EncodedData_QByteArrayView) -> Qt.Action(Unit):
-  Qt.QStringDecoder__EncodedData_QByteArrayView.with(Unit, Qt.QStringDecoder__EncodedData_QByteArrayView.new__QStringDecoder__EncodedData_QByteArrayView(value), copy => copied(value, copy))
+  Qt.QStringDecoder__EncodedData_QByteArrayView.with(Unit, Qt.QStringDecoder__EncodedData_QByteArrayView.new_1(value), copy => copied(value, copy))
 
 def encoded_second(+original: Qt.QStringEncoder__DecodedData_QStringView, +copy: Qt.QStringEncoder__DecodedData_QStringView) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -91,13 +91,13 @@ def encoded_second(+original: Qt.QStringEncoder__DecodedData_QStringView, +copy:
     Qt.QByteArray.with(Unit, Qt.QStringEncoder__DecodedData_QStringView.value(copy), bytes => bytes_equal(66 <> Nil{}, bytes))
 
 def encoded(+value: Qt.QStringEncoder__DecodedData_QStringView) -> Qt.Action(Unit):
-  Qt.QStringEncoder__DecodedData_QStringView.with(Unit, Qt.QStringEncoder__DecodedData_QStringView.new__QStringEncoder__DecodedData_QStringView(value), copy => encoded_second(value, copy))
+  Qt.QStringEncoder__DecodedData_QStringView.with(Unit, Qt.QStringEncoder__DecodedData_QStringView.new_1(value), copy => encoded_second(value, copy))
 
 def acquire_encoder(value: Qt.QStringEncoder) -> Qt.Action(Qt.QStringEncoder__DecodedData_QStringView):
   Qt.QStringEncoder.encode(value, "A")
 
 def encoder() -> Qt.Action(Unit):
-  Qt.QStringEncoder__DecodedData_QStringView.with(Unit, Qt.QStringEncoder.with(Qt.QStringEncoder__DecodedData_QStringView, Qt.QStringEncoder.new__QStringConverter_Encoding_QStringConverterBase_Flag(Qt.QStringConverter.Encoding.Utf8(), Qt.QStringConverterBase.Flag.WriteBom()), acquire_encoder), value => encoded(value))
+  Qt.QStringEncoder__DecodedData_QStringView.with(Unit, Qt.QStringEncoder.with(Qt.QStringEncoder__DecodedData_QStringView, Qt.QStringEncoder.new_2_QStringConverter_Encoding(Qt.QStringConverter.Encoding.Utf8(), Qt.QStringConverterBase.Flag.WriteBom()), acquire_encoder), value => encoded(value))
 
 def empty(+value: Qt.QStringDecoder__EncodedData_QByteArrayView) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -132,10 +132,10 @@ def rebound_converter(+value: Qt.QStringDecoder__EncodedData_QByteArrayView, old
 def original_converter(+value: Qt.QStringDecoder__EncodedData_QByteArrayView, +old: Qt.QStringDecoder) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QStringDecoder__EncodedData_QByteArrayView.Fields.set_decoder(value, Some{old})
-    Qt.QStringDecoder.with(Unit, Qt.QStringDecoder.new__QStringConverter_Encoding(Qt.QStringConverter.Encoding.Utf8()), next => rebound_converter(value, old, next))
+    Qt.QStringDecoder.with(Unit, Qt.QStringDecoder.new_1_QStringConverter_Encoding(Qt.QStringConverter.Encoding.Utf8()), next => rebound_converter(value, old, next))
 
 def rebind(value: Qt.QStringDecoder__EncodedData_QByteArrayView) -> Qt.Action(Unit):
-  Qt.QStringDecoder.with(Unit, Qt.QStringDecoder.new__QStringConverter_Encoding(Qt.QStringConverter.Encoding.Utf8()), old => original_converter(value, old))
+  Qt.QStringDecoder.with(Unit, Qt.QStringDecoder.new_1_QStringConverter_Encoding(Qt.QStringConverter.Encoding.Utf8()), old => original_converter(value, old))
 
 def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:

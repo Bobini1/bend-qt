@@ -29,7 +29,7 @@ def bytes(+source: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QByteArray.with(Unit, Qt.QByteArray.toStdString(source), check_bytes)
     Qt.QByteArray.with(Unit, Qt.QByteArray.fromStdString(source), check_bytes)
-    Qt.QByteArray.with(Unit, Qt.QByteArray.new__QByteArray(source), check_bytes)
+    Qt.QByteArray.with(Unit, Qt.QByteArray.new_1(source), check_bytes)
     check_bytes(source)
 
 def characters(+query: Qt.QUrlQuery) -> Qt.Action(Unit):
@@ -45,7 +45,7 @@ def characters(+query: Qt.QUrlQuery) -> Qt.Action(Unit):
 
 def duration(+timer: Qt.QTimer) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QTimer.setInterval__Milliseconds(timer, Qt.Milliseconds{12345, 0})
+    Qt.QTimer.setInterval_2_Milliseconds(timer, Qt.Milliseconds{12345, 0})
     +value: Qt.Milliseconds <- Qt.QTimer.intervalAsDuration(timer)
     require(U32.is_eq(Qt.Milliseconds.lo(value), 12345) && U32.is_eq(Qt.Milliseconds.hi(value), 0), "Chrono count or unit changed")
 
@@ -55,7 +55,7 @@ def latin_value(value: Qt.QJsonValue) -> Qt.Action(Unit):
     require(String.eq(text, "éA"), "Latin1 input was treated as UTF8")
 
 def latin(source: Qt.QByteArray) -> Qt.Action(Unit):
-  Qt.QJsonValue.with(Unit, Qt.QJsonValue.new__QByteArray(source), latin_value)
+  Qt.QJsonValue.with(Unit, Qt.QJsonValue.new_1_QByteArray(source), latin_value)
 
 def json_value(value: Qt.QJsonValue) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -78,7 +78,7 @@ def json_insert(+object: Qt.QJsonObject, value: Qt.QJsonValue) -> Qt.Action(Unit
     Qt.QByteArray.with(Unit, Qt.QJsonObject.toJson(object), json_encoded)
 
 def json(object: Qt.QJsonObject) -> Qt.Action(Unit):
-  Qt.QJsonValue.with(Unit, Qt.QJsonValue.new__String("Zażółć 🎵"), value => json_insert(object, value))
+  Qt.QJsonValue.with(Unit, Qt.QJsonValue.new_1_String("Zażółć 🎵"), value => json_insert(object, value))
 
 def matrix_values() -> List<&2, Qt.F64>:
   Qt.F64{0, 1072693248} <> Qt.F64{0, 1073741824} <> Qt.F64{0, 1074266112} <> Qt.F64{0, 1074790400} <> Nil{}
@@ -110,7 +110,7 @@ def matrix(+value: Qt.QMatrix2x2) -> Qt.Action(Unit):
 
 def collator(value: Qt.QCollator) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    same: Qt.Int32 <- Qt.QCollator.compare__String_String(value, "é", "é")
+    same: Qt.Int32 <- Qt.QCollator.compare(value, "é", "é")
     require(U32.is_eq(Qt.Int32.word(same), 0), "QCollator value conversion failed")
 
 def demo() -> Qt.Action(Unit):

@@ -58,7 +58,7 @@ def filtered(+record: Qt.QTimer, +event_type: Qt.QByteArray, +event: Qt.NativeEv
     require(Bool.not(null), "Native event pointer disappeared during the handler")
     Qt.QByteArray.with(Unit, Qt.NativeEvent.xcbHeader(event), value => header(value))
     Qt.QAbstractNativeEventFilter.with(Unit, Qt.Fixture.oracle(), oracle => forward(event, event_type, oracle))
-    Qt.QTimer.setInterval__Int32(record, Qt.Int32{Qt.NativeEvent.word(event)})
+    Qt.QTimer.setInterval_2_Int32(record, Qt.Int32{Qt.NativeEvent.word(event)})
     return reply(out)
 
 def handler(record: Qt.QTimer, event_type: Qt.QByteArray, event: Qt.NativeEvent, out: Maybe<&2, Qt.Int64>) -> Qt.Action(Qt.@REPLY@):
@@ -75,7 +75,7 @@ def stale(+record: Qt.QTimer) -> Qt.Action(Unit):
     require(U32.is_ne(Qt.Int32.word(token), 0), "The handler did not record its event")
     result: Result<&1, &1, U32 & String, Bool> <- Qt.Action.attempt(Bool, Qt.NativeEvent.isNull(Qt.NativeEvent{Qt.Int32.word(token)}))
     expired(result)
-    Qt.QTimer.setInterval__Int32(record, Qt.Int32{0})
+    Qt.QTimer.setInterval_2_Int32(record, Qt.Int32{0})
 
 def dispatch(+record: Qt.QTimer, +filter: Qt.QAbstractNativeEventFilter) -> Qt.Action(Unit):
   do Qt.Action<Unit>:

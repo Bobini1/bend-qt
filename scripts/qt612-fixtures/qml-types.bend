@@ -31,26 +31,26 @@ def require(ok: Bool, message: String) -> Qt.Action(Unit):
 def load() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     engine: Qt.QQmlEngine <- Qt.QQmlEngine.new()
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new_2_Maybe_QObject(engine, None{})
     source: Qt.QByteArray <- Qt.QByteArray.fromUtf8("import QtQml\nimport Bend.Example 1.0\nQtObject { property string result: Card.greet(Card.title) }")
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, source, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "QML singleton component failed to load")
-    root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{}))
-    result: Qt.QVariant <- Qt.QQmlProperty.read__QObject_String(root, "result")
+    root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create_2_Maybe_QQmlContext(component, None{}))
+    result: Qt.QVariant <- Qt.QQmlProperty.read_2(root, "result")
     text: String <- Qt.QVariant.toString(result)
     require(String.eq(text, "Hello Bend"), "Typed singleton method failed")
 
 def load_settings(uri: String, expected: String) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     engine: Qt.QQmlEngine <- Qt.QQmlEngine.new()
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new_2_Maybe_QObject(engine, None{})
     source: Qt.QByteArray <- Qt.QByteArray.fromUtf8("import QtQml\nimport " ++ uri ++ " 1.0\nQtObject { property string result: Settings.title }")
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, source, url)
-    root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{}))
-    result: Qt.QVariant <- Qt.QQmlProperty.read__QObject_String(root, "result")
+    root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create_2_Maybe_QQmlContext(component, None{}))
+    result: Qt.QVariant <- Qt.QQmlProperty.read_2(root, "result")
     text: String <- Qt.QVariant.toString(result)
     require(String.eq(text, expected), "Instance/default singleton property failed")
 

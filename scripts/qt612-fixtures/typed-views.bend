@@ -37,7 +37,7 @@ def span(+polygon: Qt.QPolygon, +view: Qt.ArrayView_QPoint, +value: Qt.QPoint) -
 
 def polygon(+polygon: Qt.QPolygon, +value: Qt.QPoint) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QPolygon.append__QPoint(polygon, value)
+    Qt.QPolygon.append_2_QPoint(polygon, value)
     Qt.ArrayView_QPoint.with(Unit, Qt.QPolygon.data(polygon), view => span(polygon, view, value))
 
 def empty_region(view: Qt.ArrayView_QRect) -> Qt.Action(Unit):
@@ -53,7 +53,7 @@ def cbor_bytes(value: List<&2, U32>) -> Bool:
 def cbor(+writer: Qt.QCborStreamWriter, +array: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QByteArray.release(array)
-    Qt.QCborStreamWriter.append__U32(writer, 42)
+    Qt.QCborStreamWriter.append_2_U32(writer, 42)
     bytes: List<&2, U32> <- Qt.QByteArray.toBytes(array)
     require(cbor_bytes(bytes), "CBOR writer lost its retained byte array")
     Qt.QCborStreamWriter.destroy(writer)
@@ -61,22 +61,22 @@ def cbor(+writer: Qt.QCborStreamWriter, +array: Qt.QByteArray) -> Qt.Action(Unit
     error(List<&2, U32>, stale, 116)
 
 def cbor_backing(+array: Qt.QByteArray) -> Qt.Action(Unit):
-  Qt.QCborStreamWriter.with(Unit, Qt.QCborStreamWriter.new__QByteArray(array), writer => cbor(writer, array))
+  Qt.QCborStreamWriter.with(Unit, Qt.QCborStreamWriter.new_1_QByteArray(array), writer => cbor(writer, array))
 
 def xml(+writer: Qt.QXmlStreamWriter, +buffer: Qt.QStringBuffer) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QXmlStreamWriter.writeTextElement__String_String(writer, "root", "safe")
+    Qt.QXmlStreamWriter.writeTextElement(writer, "root", "safe")
     text: String <- Qt.QStringBuffer.value(buffer)
     require(String.eq(text, "<root>safe</root>"), "XML writer lost its retained string buffer")
     held: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QStringBuffer.destroy(buffer))
     error(Unit, held, 16)
 
 def xml_backing(+buffer: Qt.QStringBuffer) -> Qt.Action(Unit):
-  Qt.QXmlStreamWriter.with(Unit, Qt.QXmlStreamWriter.new__QStringBuffer(buffer), writer => xml(writer, buffer))
+  Qt.QXmlStreamWriter.with(Unit, Qt.QXmlStreamWriter.new_1_QStringBuffer(buffer), writer => xml(writer, buffer))
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QPoint.with(Unit, Qt.QPoint.new__Int32_Int32(Qt.Int32{7}, Qt.Int32{9}), value =>
+    Qt.QPoint.with(Unit, Qt.QPoint.new_2(Qt.Int32{7}, Qt.Int32{9}), value =>
       Qt.QPolygon.with(Unit, Qt.QPolygon.new(), shape => polygon(shape, value)))
     Qt.QRegion.with(Unit, Qt.QRegion.new(), value =>
       Qt.ArrayView_QRect.with(Unit, Qt.QRegion.begin(value), view => empty_region(view)))

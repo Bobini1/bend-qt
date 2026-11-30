@@ -34,7 +34,7 @@ def forbidden(state: Unit, value: Qt.QMetaProperty) -> Qt.Action(Unit):
 def property(+map: Qt.QQmlPropertyMap) -> Qt.Action(Qt.QMetaProperty):
   do Qt.Action<Qt.QMetaProperty>:
     +value: Qt.QVariant <- Qt.QVariant.fromString("Bend")
-    Qt.QQmlPropertyMap.insert__String_QVariant(map, "payload", value)
+    Qt.QQmlPropertyMap.insert_3(map, "payload", value)
     +meta: Qt.QMetaObject <- Qt.Action.requireSome(Qt.QMetaObject, Qt.QQmlPropertyMap.metaObject(map))
     index: Qt.Int32 <- Qt.QMetaObject.indexOfProperty(meta, "payload")
     Qt.QMetaObject.property(meta, index)
@@ -64,7 +64,7 @@ def invalidated_source(+self: Qt.QObject) -> Qt.Action(Unit):
       self, Qt.Qt.ConnectionType.QueuedConnection(), Unit{})
     Qt.Signal.emit(~metadataReady(), self, source)
     +value: Qt.QVariant <- Qt.QVariant.fromString("changed")
-    Qt.QQmlPropertyMap.insert__String_QVariant(map, "afterCapture", value)
+    Qt.QQmlPropertyMap.insert_3(map, "afterCapture", value)
     failed: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QCoreApplication.processEvents())
     expected(failed)
 

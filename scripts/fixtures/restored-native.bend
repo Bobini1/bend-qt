@@ -86,7 +86,7 @@ def checks() -> Qt.Action(Unit):
     http: String <- Qt.QSslConfiguration.Fields.NextProtocolHttp1_1()
     require(String.eq(http, "http/1.1"), "HTTP/1 protocol snapshot changed")
     Qt.QAccessibleTextInterface.with(Unit, Qt.Fixture.text(), value => text_demo(value))
-    Qt.QByteArray.with(Unit, Qt.QByteArray.number__U32_Int32(4294967295, Qt.Int32{10}), number)
+    Qt.QByteArray.with(Unit, Qt.QByteArray.number_2_U32(4294967295, Qt.Int32{10}), number)
     Qt.QStateMachine.with(Unit, Qt.QStateMachine.new(), machine)
     Qt.QWidget.with(Unit, Qt.QWidget.new(), retained_events)
     objects: U32 <- Qt.Runtime.liveObjects()

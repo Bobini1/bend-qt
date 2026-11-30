@@ -29,7 +29,7 @@ def option(+model: Qt.QAbstractItemModel, +index: Qt.QModelIndex, +value: Qt.QSt
   do Qt.Action<Unit>:
     Qt.QStyleOptionViewItem.Fields.set_index(value, index)
     Qt.QModelIndex.destroy(index)
-    Qt.QStyleOptionViewItem.with(Unit, Qt.QStyleOptionViewItem.new__QStyleOptionViewItem(value), copy => invalidated(model, value, copy, mode))
+    Qt.QStyleOptionViewItem.with(Unit, Qt.QStyleOptionViewItem.new_1_QStyleOptionViewItem(value), copy => invalidated(model, value, copy, mode))
 
 def index(+model: Qt.QAbstractItemModel, +value: Qt.QModelIndex, mode: U32) -> Qt.Action(Unit):
   Qt.QStyleOptionViewItem.with(Unit, Qt.QStyleOptionViewItem.new(), item => option(model, value, item, mode))
@@ -63,7 +63,7 @@ def replacement_copy(+old_model: Qt.QAbstractItemModel, +old_index: Qt.QModelInd
 def replacement_option(+old_model: Qt.QAbstractItemModel, +old_index: Qt.QModelIndex, +next_index: Qt.QModelIndex, +value: Qt.QStyleOptionViewItem) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QStyleOptionViewItem.Fields.set_index(value, old_index)
-    Qt.QStyleOptionViewItem.with(Unit, Qt.QStyleOptionViewItem.new__QStyleOptionViewItem(value), copy => replacement_copy(old_model, old_index, next_index, value, copy))
+    Qt.QStyleOptionViewItem.with(Unit, Qt.QStyleOptionViewItem.new_1_QStyleOptionViewItem(value), copy => replacement_copy(old_model, old_index, next_index, value, copy))
 
 def replacement_index(+old_model: Qt.QAbstractItemModel, +old_index: Qt.QModelIndex, +next_index: Qt.QModelIndex) -> Qt.Action(Unit):
   Qt.QStyleOptionViewItem.with(Unit, Qt.QStyleOptionViewItem.new(), value => replacement_option(old_model, old_index, next_index, value))

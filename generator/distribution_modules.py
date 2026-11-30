@@ -63,25 +63,21 @@ def merged_lock(parts, original):
                 del rows[key]
             if not rows:
                 del lock.removed[owner]
-    current = {(owner, name) for owner, rows in result.names.items() for name, _ in rows.values()}
+    current = {}
+    for owner, rows in result.names.items():
+        for key, (name, _) in rows.items():
+            identity = owner, name
+            if identity in current:
+                raise ValueError(f'Partitions assigned {name} to both {current[identity]} and {key}')
+            current[identity] = key
     result.tombstoned = [row for row in result.tombstoned if (row[0], row[1]) not in current]
     return result
 
 
 def partition_removed_names(part, published):
-    """Report package retirements and methods omitted only from this partition."""
-    from overload_names import removal_reason
-    result = {}
-    for owner in sorted(part.lock_owners):
-        rows = dict(published.removed.get(owner, {}))
-        local = part.generator.name_lock.names.get(owner, {})
-        for key, (name, shape) in published.names.get(owner, {}).items():
-            if key not in local:
-                rows[key] = dict(name=name, shape=shape, reason=removal_reason(part.generator, owner, key),
-                                 acknowledged=False)
-        if rows:
-            result[owner] = dict(sorted(rows.items()))
-    return result
+    """Report final package retirements for the classes owned by this partition."""
+    return {owner: dict(sorted(published.removed[owner].items()))
+            for owner in sorted(part.lock_owners) if published.removed.get(owner)}
 
 
 def runtime_owners(prepared, parts, qt):

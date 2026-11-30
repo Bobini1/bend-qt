@@ -25,7 +25,7 @@ def function(library: Qt.QLibrary, +value: Qt.NativeFunction) -> Qt.Action(Unit)
 
 def library(+value: Qt.QLibrary) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.NativeFunction.with(Unit, Qt.QLibrary.resolve__String(value, "abs"), fn => function(value, fn))
+    Qt.NativeFunction.with(Unit, Qt.QLibrary.resolve_2_QLibrary(value, "abs"), fn => function(value, fn))
     unloaded: Bool <- Qt.QLibrary.unload(value)
     Qt.Action.pure(Unit, Unit{})
 
@@ -35,14 +35,14 @@ def key(+value: Qt.QSslKey, +native: Qt.NativeSslKey) -> Qt.Action(Unit):
     Qt.QSslKey.clear(value)
     null: Bool <- Qt.NativeSslKey.isNull(native)
     require(null, "Empty SSL key native snapshot was not null")
-    Qt.QSslKey.with(Unit, Qt.QSslKey.new__NativeSslKey_QSsl_KeyType(native, kind), copy => Qt.Action.pure(Unit, Unit{}))
+    Qt.QSslKey.with(Unit, Qt.QSslKey.new_2_NativeSslKey(native, kind), copy => Qt.Action.pure(Unit, Unit{}))
 
 def key_owner(+value: Qt.QSslKey) -> Qt.Action(Unit):
   Qt.NativeSslKey.with(Unit, Qt.QSslKey.handle(value), native => key(value, native))
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QLibrary.with(Unit, Qt.QLibrary.new__String_QObject("libc.so.6", None{}), value => library(value))
+    Qt.QLibrary.with(Unit, Qt.QLibrary.new_2_Maybe_QObject("libc.so.6", None{}), value => library(value))
     Qt.QSslKey.with(Unit, Qt.QSslKey.new(), value => key_owner(value))
     count: U32 <- Qt.Runtime.liveObjects()
     require(U32.is_eq(count, 0), "Native interoperability scopes leaked handles")

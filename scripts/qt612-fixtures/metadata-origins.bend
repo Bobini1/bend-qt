@@ -31,7 +31,7 @@ def escaped(value: Qt.QMetaProperty) -> Qt.Action(Unit):
 
 def changed(+map: Qt.QQmlPropertyMap, +meta: Qt.QMetaObject, value: Qt.QVariant) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QQmlPropertyMap.insert__String_QVariant(map, "addedAfterMetadataBorrow", value)
+    Qt.QQmlPropertyMap.insert_3(map, "addedAfterMetadataBorrow", value)
     stale: Result<&1, &1, U32 & String, Qt.Int32> <- Qt.Action.attempt(Qt.Int32, Qt.QMetaObject.propertyCount(meta))
     error(Qt.Int32, stale, 116)
 

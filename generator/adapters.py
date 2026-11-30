@@ -680,14 +680,3 @@ def native_header_support(modules):
     if 'QtRemoteObjects' in modules:
         return '\ninline QT_IMPL_METATYPE_EXTERN(QIntHash)\n'
     return ''
-
-
-def output_parameter_name(function, index):
-    """Expand Qt's abbreviated color channels for the public getter records."""
-    name = function['arguments'][index]['name']
-    if function['declaring_class'] == 'QColor' and function['name'].removesuffix('F') in (
-            'getRgb', 'getCmyk', 'getHsl', 'getHsv'):
-        return {'r': 'red', 'g': 'green', 'b': 'blue', 'a': 'alpha', 'h': 'hue',
-                's': 'saturation', 'v': 'value', 'l': 'lightness', 'c': 'cyan',
-                'm': 'magenta', 'y': 'yellow', 'k': 'black'}.get(name, name)
-    return name

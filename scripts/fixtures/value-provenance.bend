@@ -41,7 +41,7 @@ def script_copy(+engine: Qt.QJSEngine, +original: Qt.QJSValue, +copy: Qt.QJSValu
     Qt.QVariant.with(Unit, Qt.QVariant.from_QJSValue(copy), value => script_variant(engine, copy, value))
 
 def script_original(+engine: Qt.QJSEngine, +value: Qt.QJSValue) -> Qt.Action(Unit):
-  Qt.QJSValue.with(Unit, Qt.QJSValue.new__QJSValue(value), copy => script_copy(engine, value, copy))
+  Qt.QJSValue.with(Unit, Qt.QJSValue.new_1_QJSValue(value), copy => script_copy(engine, value, copy))
 
 def script(+engine: Qt.QJSEngine) -> Qt.Action(Unit):
   Qt.QJSValue.with(Unit, Qt.QJSEngine.newObject(engine), value => script_original(engine, value))
@@ -56,10 +56,10 @@ def cursor_copy(+document: Qt.QTextDocument, original: Qt.QTextCursor, +copy: Qt
     error(Qt.Int32, 116, "stale cursor", stale)
 
 def cursor_original(+document: Qt.QTextDocument, +cursor: Qt.QTextCursor) -> Qt.Action(Unit):
-  Qt.QTextCursor.with(Unit, Qt.QTextCursor.new__QTextCursor(cursor), copy => cursor_copy(document, cursor, copy))
+  Qt.QTextCursor.with(Unit, Qt.QTextCursor.new_1_QTextCursor(cursor), copy => cursor_copy(document, cursor, copy))
 
 def document(+value: Qt.QTextDocument) -> Qt.Action(Unit):
-  Qt.QTextCursor.with(Unit, Qt.QTextDocument.find__String(value, "hello"), cursor => cursor_original(value, cursor))
+  Qt.QTextCursor.with(Unit, Qt.QTextDocument.find_2_String(value, "hello"), cursor => cursor_original(value, cursor))
 
 def property_copy(+context: Qt.QQmlContext, +object: Qt.QObject, original: Qt.QQmlProperty, +copy: Qt.QQmlProperty) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
@@ -72,16 +72,16 @@ def property_copy(+context: Qt.QQmlContext, +object: Qt.QObject, original: Qt.QQ
     require(valid, "Copied QML property lost its target")
 
 def property_original(+context: Qt.QQmlContext, +object: Qt.QObject, +property: Qt.QQmlProperty) -> Qt.Action(Unit):
-  Qt.QQmlProperty.with(Unit, Qt.QQmlProperty.new__QQmlProperty(property), copy => property_copy(context, object, property, copy))
+  Qt.QQmlProperty.with(Unit, Qt.QQmlProperty.new_1_QQmlProperty(property), copy => property_copy(context, object, property, copy))
 
 def property_object(+context: Qt.QQmlContext, +object: Qt.QObject) -> Qt.Action(Unit):
-  Qt.QQmlProperty.with(Unit, Qt.QQmlProperty.new__QObject_String_QQmlContext(object, "objectName", context), property => property_original(context, object, property))
+  Qt.QQmlProperty.with(Unit, Qt.QQmlProperty.new_3_QQmlContext(object, "objectName", context), property => property_original(context, object, property))
 
 def property_context(+context: Qt.QQmlContext) -> Qt.Action(Unit):
   Qt.QObject.with(Unit, Qt.QObject.new(), object => property_object(context, object))
 
 def property_engine(engine: Qt.QQmlEngine) -> Qt.Action(Unit):
-  Qt.QQmlContext.with(Unit, Qt.QQmlContext.new__QQmlEngine_QObject(engine, None{}), context => property_context(context))
+  Qt.QQmlContext.with(Unit, Qt.QQmlContext.new_2_QQmlEngine(engine, None{}), context => property_context(context))
 
 def script_list(+engine: Qt.QJSEngine, values: List<&2, Qt.QJSValue>) -> Qt.Action(Unit):
   match values:
@@ -111,10 +111,10 @@ def assigned(+engine: Qt.QJSEngine, +original: Qt.QJSValue, copy: Qt.QJSValue, p
     require(number, "Replacing a managed value kept a stale engine dependency")
 
 def assigned_copy(+engine: Qt.QJSEngine, +original: Qt.QJSValue, copy: Qt.QJSValue) -> Qt.Action(Unit):
-  Qt.QJSValue.with(Unit, Qt.QJSValue.new__Int32(Qt.Int32{7}), primitive => assigned(engine, original, copy, primitive))
+  Qt.QJSValue.with(Unit, Qt.QJSValue.new_1_Int32(Qt.Int32{7}), primitive => assigned(engine, original, copy, primitive))
 
 def assigned_original(+engine: Qt.QJSEngine, +original: Qt.QJSValue) -> Qt.Action(Unit):
-  Qt.QJSValue.with(Unit, Qt.QJSValue.new__QJSValue(original), copy => assigned_copy(engine, original, copy))
+  Qt.QJSValue.with(Unit, Qt.QJSValue.new_1_QJSValue(original), copy => assigned_copy(engine, original, copy))
 
 def assigned_engine(+engine: Qt.QJSEngine) -> Qt.Action(Unit):
   Qt.QJSValue.with(Unit, Qt.QJSEngine.newObject(engine), original => assigned_original(engine, original))
@@ -124,7 +124,7 @@ def checks() -> Qt.Action(Unit):
     Qt.QJSEngine.with(Unit, Qt.QJSEngine.new(), engine => script(engine))
     Qt.QJSEngine.with(Unit, Qt.QJSEngine.new(), engine => script_list_engine(engine))
     Qt.QJSEngine.with(Unit, Qt.QJSEngine.new(), engine => assigned_engine(engine))
-    Qt.QTextDocument.with(Unit, Qt.QTextDocument.new__String("hello"), value => document(value))
+    Qt.QTextDocument.with(Unit, Qt.QTextDocument.new_1_String("hello"), value => document(value))
     Qt.QQmlEngine.with(Unit, Qt.QQmlEngine.new(), property_engine)
     unknown: Result<&1, &1, U32 & String, Qt.QJSValue> <- Qt.Action.attempt(Qt.QJSValue, Qt.Fixture.unknownScript())
     error(Qt.QJSValue, 95, "unknown script", unknown)

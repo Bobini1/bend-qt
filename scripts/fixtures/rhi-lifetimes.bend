@@ -42,7 +42,7 @@ def readback(root: Qt.QRhi, buffer: Qt.QRhiBuffer, batch: Qt.QRhiResourceUpdateB
 
 def uploaded(+root: Qt.QRhi, +buffer: Qt.QRhiBuffer, +batch: Qt.QRhiResourceUpdateBatch, data: Qt.QByteArray, +probe: Qt.QObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QRhiResourceUpdateBatch.uploadStaticBuffer__QRhiBuffer_QByteArray(batch, buffer, data)
+    Qt.QRhiResourceUpdateBatch.uploadStaticBuffer(batch, buffer, data)
     Qt.QRhiResourceUpdateBatch.readBackBufferAsync(~Qt.QObject, ~read_back, batch, buffer, 0, 4, probe)
     readback(root, buffer, batch, probe)
 
@@ -105,10 +105,10 @@ def copied_binding(+buffer: Qt.QRhiBuffer, original: Qt.QRhiShaderResourceBindin
     require(U32.is_eq(size, 4), "Copied RHI descriptor lost its native buffer dependency")
 
 def binding_copy(buffer: Qt.QRhiBuffer, +binding: Qt.QRhiShaderResourceBinding) -> Qt.Action(Unit):
-  Qt.QRhiShaderResourceBinding.with(Unit, Qt.QRhiShaderResourceBinding.new__QRhiShaderResourceBinding(binding), copy => copied_binding(buffer, binding, copy))
+  Qt.QRhiShaderResourceBinding.with(Unit, Qt.QRhiShaderResourceBinding.new_1(binding), copy => copied_binding(buffer, binding, copy))
 
 def binding_buffer(+buffer: Qt.QRhiBuffer) -> Qt.Action(Unit):
-  Qt.QRhiShaderResourceBinding.with(Unit, Qt.QRhiShaderResourceBinding.uniformBuffer__Int32_QRhiShaderResourceBinding_StageFlag_QRhiBuffer(Qt.Int32{0}, Qt.QRhiShaderResourceBinding.StageFlag.VertexStage(), buffer), binding => binding_copy(buffer, binding))
+  Qt.QRhiShaderResourceBinding.with(Unit, Qt.QRhiShaderResourceBinding.uniformBuffer(Qt.Int32{0}, Qt.QRhiShaderResourceBinding.StageFlag.VertexStage(), buffer), binding => binding_copy(buffer, binding))
 
 def binding_root(root: Qt.QRhi) -> Qt.Action(Unit):
   Qt.QRhiBuffer.with(Unit, Qt.Action.requireSome(Qt.QRhiBuffer, Qt.QRhi.newBuffer(root, Qt.QRhiBuffer.Type.Static(), Qt.QRhiBuffer.UsageFlag.UniformBuffer(), 4)), value => binding_buffer(value))
@@ -125,7 +125,7 @@ def cross_descriptor(binding: Qt.QRhiShaderResourceBinding) -> Qt.Action(Unit):
   Qt.QRhi.with(Unit, Qt.QRhi.newNull(), root => cross_root(binding, root))
 
 def cross_buffer(buffer: Qt.QRhiBuffer) -> Qt.Action(Unit):
-  Qt.QRhiShaderResourceBinding.with(Unit, Qt.QRhiShaderResourceBinding.uniformBuffer__Int32_QRhiShaderResourceBinding_StageFlag_QRhiBuffer(Qt.Int32{0}, Qt.QRhiShaderResourceBinding.StageFlag.VertexStage(), buffer), cross_descriptor)
+  Qt.QRhiShaderResourceBinding.with(Unit, Qt.QRhiShaderResourceBinding.uniformBuffer(Qt.Int32{0}, Qt.QRhiShaderResourceBinding.StageFlag.VertexStage(), buffer), cross_descriptor)
 
 def cross_source(root: Qt.QRhi) -> Qt.Action(Unit):
   Qt.QRhiBuffer.with(Unit, Qt.Action.requireSome(Qt.QRhiBuffer, Qt.QRhi.newBuffer(root, Qt.QRhiBuffer.Type.Static(), Qt.QRhiBuffer.UsageFlag.UniformBuffer(), 4)), cross_buffer)
@@ -139,7 +139,7 @@ def expired_descriptor(root: Qt.QRhi, +descriptor: Qt.QRhiShaderResourceBinding)
 
 def expire_buffer(root: Qt.QRhi, buffer: Qt.QRhiBuffer) -> Qt.Action(Unit):
   Qt.QRhiShaderResourceBinding.with(Unit,
-    Qt.QRhiShaderResourceBinding.uniformBuffer__Int32_QRhiShaderResourceBinding_StageFlag_QRhiBuffer(Qt.Int32{0}, Qt.QRhiShaderResourceBinding.StageFlag.VertexStage(), buffer), descriptor => expired_descriptor(root, descriptor))
+    Qt.QRhiShaderResourceBinding.uniformBuffer(Qt.Int32{0}, Qt.QRhiShaderResourceBinding.StageFlag.VertexStage(), buffer), descriptor => expired_descriptor(root, descriptor))
 
 def expire_root(+root: Qt.QRhi) -> Qt.Action(Unit):
   Qt.QRhiBuffer.with(Unit, Qt.Action.requireSome(Qt.QRhiBuffer, Qt.QRhi.newBuffer(root, Qt.QRhiBuffer.Type.Static(), Qt.QRhiBuffer.UsageFlag.UniformBuffer(), 4)), buffer => expire_buffer(root, buffer))
@@ -190,20 +190,20 @@ def gles_surface(surface: Qt.QOffscreenSurface) -> Qt.Action(Unit):
 def frame_kind(+root: Qt.QRhi, +first: Qt.QRhiSwapChain, +second: Qt.QRhiSwapChain) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     cb: Qt.QRhiCommandBuffer <- Qt.QRhi.beginOffscreen(root)
-    wrong: Result<&1, &1, U32 & String, Qt.QRhi.FrameOpResult> <- Qt.Action.attempt(Qt.QRhi.FrameOpResult, Qt.QRhi.endFrame__QRhiSwapChain(root, first))
+    wrong: Result<&1, &1, U32 & String, Qt.QRhi.FrameOpResult> <- Qt.Action.attempt(Qt.QRhi.FrameOpResult, Qt.QRhi.endFrame(root, first))
     rejected(Qt.QRhi.FrameOpResult, 22, wrong)
     finished: Qt.QRhi.FrameOpResult <- Qt.QRhi.finish(root)
     active: Bool <- Qt.QRhi.isRecordingFrame(root)
     require(active, "RHI finish ended the active frame")
     Qt.QRhi.endOffscreen(root)
-    started: Qt.QRhi.FrameOpResult <- Qt.QRhi.beginFrame__QRhiSwapChain(root, first)
+    started: Qt.QRhi.FrameOpResult <- Qt.QRhi.beginFrame(root, first)
     wrong: Result<&1, &1, U32 & String, Qt.QRhi.FrameOpResult> <- Qt.Action.attempt(Qt.QRhi.FrameOpResult, Qt.QRhi.endOffscreenFrame(root))
     rejected(Qt.QRhi.FrameOpResult, 22, wrong)
-    wrong: Result<&1, &1, U32 & String, Qt.QRhi.FrameOpResult> <- Qt.Action.attempt(Qt.QRhi.FrameOpResult, Qt.QRhi.endFrame__QRhiSwapChain(root, second))
+    wrong: Result<&1, &1, U32 & String, Qt.QRhi.FrameOpResult> <- Qt.Action.attempt(Qt.QRhi.FrameOpResult, Qt.QRhi.endFrame(root, second))
     rejected(Qt.QRhi.FrameOpResult, 22, wrong)
     again: Result<&1, &1, U32 & String, Qt.QRhiCommandBuffer> <- Qt.Action.attempt(Qt.QRhiCommandBuffer, Qt.QRhi.beginOffscreen(root))
     rejected(Qt.QRhiCommandBuffer, 16, again)
-    ended: Qt.QRhi.FrameOpResult <- Qt.QRhi.endFrame__QRhiSwapChain(root, first)
+    ended: Qt.QRhi.FrameOpResult <- Qt.QRhi.endFrame(root, first)
     Qt.CallbackProbe.rhiExternalFrame(root, True{})
     outside: Result<&1, &1, U32 & String, Qt.QRhi.FrameOpResult> <- Qt.Action.attempt(Qt.QRhi.FrameOpResult, Qt.QRhi.endOffscreenFrame(root))
     rejected(Qt.QRhi.FrameOpResult, 1, outside)

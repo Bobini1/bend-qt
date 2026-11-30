@@ -25,7 +25,7 @@ def counted(state: Unit, parent: Qt.QModelIndex) -> Qt.Action(Qt.Int32):
 def armed(+timer: Qt.QTimer, model: Qt.QAbstractListModel) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QTimer.setSingleShot(timer, True{})
-    Qt.QTimer.start__Int32(timer, Qt.Int32{0})
+    Qt.QTimer.start_2_Int32(timer, Qt.Int32{0})
     count: Qt.Int32 <- Qt.QAbstractListModel.rowCount(model)
     require(U32.is_eq(Qt.Int32.word(count), 17), "An event handler failure changed the direct result")
 
@@ -35,12 +35,12 @@ def nested_event(+model: Qt.QAbstractListModel, +timer: Qt.QTimer) -> Qt.Action(
     Qt.Connection.with(Unit, Qt.Signal.connect(~Qt.QTimer.timeout(), ~U32, ~timed_out, timer, 47), connection => armed(timer, model))
 
 def stop(code: U32) -> Qt.Action(Unit):
-  Qt.QCoreApplication.exit__Int32(Qt.Int32{code})
+  Qt.QCoreApplication.exit_1(Qt.Int32{code})
 
 def started(+timer: Qt.QTimer, delay: U32) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QTimer.setSingleShot(timer, True{})
-    Qt.QTimer.start__Int32(timer, Qt.Int32{delay})
+    Qt.QTimer.start_2_Int32(timer, Qt.Int32{delay})
 
 # Outside any handler the failure belongs to the event loop that ran it.
 def looped(+timer: Qt.QTimer, +stopper: Qt.QTimer) -> Qt.Action(Unit):

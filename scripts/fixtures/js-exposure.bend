@@ -42,7 +42,7 @@ def migrate(+thread: Qt.QThread, +object: Qt.QObject, connection: Qt.QMetaObject
     error(String, 116, gone)
 
 def after_engine(+thread: Qt.QThread, +object: Qt.QObject) -> Qt.Action(Unit):
-  Qt.QMetaObject.Connection.with(Unit, Qt.QObject.connect__QObject_String_QObject_String(Qt.QThread.as_QObject(thread), "2finished()", object, "1deleteLater()"),
+  Qt.QMetaObject.Connection.with(Unit, Qt.QObject.connect_4_String(Qt.QThread.as_QObject(thread), "2finished()", object, "1deleteLater()"),
     connection => migrate(thread, object, connection))
 
 def held(+thread: Qt.QThread, +object: Qt.QObject) -> Qt.Action(Unit):
@@ -53,7 +53,7 @@ def held(+thread: Qt.QThread, +object: Qt.QObject) -> Qt.Action(Unit):
     error(Unit, 16, retained)
 
 def store_global(value: Qt.QJSValue, global: Qt.QJSValue) -> Qt.Action(Unit):
-  Qt.QJSValue.setProperty__String_QJSValue(global, "exposedObject", value)
+  Qt.QJSValue.setProperty_3_String(global, "exposedObject", value)
 
 def wrapper(engine: Qt.QJSEngine, value: Qt.QJSValue) -> Qt.Action(Unit):
   Qt.QJSValue.with(Unit, Qt.QJSEngine.globalObject(engine), global => store_global(value, global))
@@ -77,12 +77,12 @@ def thread(value: Qt.QThread) -> Qt.Action(Unit):
 # A variant that fails part way through conversion leaves its object free.
 def context_bad_variant(+thread: Qt.QThread, +object: Qt.QObject, context: Qt.QQmlContext, variant: Qt.QVariant) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    failed: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QQmlContext.setContextProperty__String_QVariant(context, "bad", variant))
+    failed: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QQmlContext.setContextProperty_3_QVariant(context, "bad", variant))
     error(Unit, 95, failed)
     after_engine(thread, object)
 
 def failed_context(+thread: Qt.QThread, +object: Qt.QObject, engine: Qt.QQmlEngine) -> Qt.Action(Unit):
-  Qt.QQmlContext.with(Unit, Qt.QQmlContext.new__QQmlEngine_QObject(engine, None{}), context =>
+  Qt.QQmlContext.with(Unit, Qt.QQmlContext.new_2_QQmlEngine(engine, None{}), context =>
     Qt.QVariant.with(Unit, Qt.Fixture.badExposedVariant(object), variant => context_bad_variant(thread, object, context, variant)))
 
 def failed_object(thread: Qt.QThread, +object: Qt.QObject) -> Qt.Action(Unit):
@@ -92,22 +92,22 @@ def failed_thread(thread: Qt.QThread) -> Qt.Action(Unit):
   Qt.QObject.with(Unit, Qt.QObject.new(), object => failed_object(thread, object))
 
 def context_variant(+context: Qt.QQmlContext, variant: Qt.QVariant) -> Qt.Action(Unit):
-  Qt.QQmlContext.setContextProperty__String_QVariant(context, "nested", variant)
+  Qt.QQmlContext.setContextProperty_3_QVariant(context, "nested", variant)
 
 def context(+thread: Qt.QThread, +object: Qt.QObject, +engine: Qt.QQmlEngine, +value: Qt.QQmlContext) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QQmlContext.setContextObject(value, Some{object})
-    Qt.QQmlContext.setContextProperty__String_QObject(value, "target", Some{object})
+    Qt.QQmlContext.setContextProperty_3_Maybe_QObject(value, "target", Some{object})
     Qt.QVariant.with(Unit, Qt.Fixture.exposedVariant(object), variant => context_variant(value, variant))
     Qt.QQmlContext.setContextObject(value, None{})
-    Qt.QQmlContext.setContextProperty__String_QObject(value, "target", None{})
+    Qt.QQmlContext.setContextProperty_3_Maybe_QObject(value, "target", None{})
     Qt.QQmlContext.destroy(value)
     held(thread, object)
     Qt.QQmlEngine.destroy(engine)
     after_engine(thread, object)
 
 def context_engine(+thread: Qt.QThread, +object: Qt.QObject, +engine: Qt.QQmlEngine) -> Qt.Action(Unit):
-  Qt.QQmlContext.with(Unit, Qt.QQmlContext.new__QQmlEngine_QObject(engine, None{}), value => context(thread, object, engine, value))
+  Qt.QQmlContext.with(Unit, Qt.QQmlContext.new_2_QQmlEngine(engine, None{}), value => context(thread, object, engine, value))
 
 def context_object(thread: Qt.QThread, +object: Qt.QObject) -> Qt.Action(Unit):
   Qt.QQmlEngine.with(Unit, Qt.QQmlEngine.new(), engine => context_engine(thread, object, engine))

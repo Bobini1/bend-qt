@@ -281,8 +281,9 @@ generated. Inherited Bend names share native wrappers.
 
 Native signals are `Signal` declarations, as signals declared in Bend are
 (`signals.py`). `collect` gives each signal of a class an entry named like the
-signal, with the lock identity `signal-descriptor <signature>`; overloads spell
-their Bend argument types. Its definition, such as `QSlider.rangeChanged()`,
+signal, with the lock identity `signal-descriptor <signature>`. A signal
+descriptor takes zero arguments. Overloads therefore use `_0` and the
+payload types needed to distinguish them. Its definition, such as `QSlider.rangeChanged()`,
 lists one argument descriptor per parameter, with the native type name, the
 parameter's codec and the module's schema dependency, and the class as sender:
 `Signal.connect`, `Signal.connectStateless`, `Signal.connectWith` and `Signal.emit`
@@ -453,15 +454,16 @@ reuse the proved U32-list codec, with native checks for byte values from 0 to 25
 
 ## Public names
 
-`overload_names.py` names every generated entry per receiver class and base
-name; its module documentation states the rules. In order: default variants
-are ordinary overloads; a subclass declaration hides base overloads with the
-same Bend arguments, as C++ name lookup does; Bend-equivalent overloads collapse
-to the one C++ resolution prefers for an owned value; a group with one Bend
-argument list keeps the plain name; remaining collisions spell C++ parameter
-types. An overload that passed every policy but still lacks a conversion keeps
-its siblings suffixed, so supporting it later adds a name instead of taking one.
-Ambiguity is a generation error, never a hash.
+`overload_names.py` assigns names within each receiver class and Qt method
+family. An omitted native default contributes a shorter callable form.
+C++ name hiding and Bend-equivalent argument and return types are resolved
+before naming. Count the visible Bend arguments, including an instance
+receiver. A unique shortest overload gets the bare name if the lock permits
+it. A tie at the shortest count leaves every contender numbered. Other
+overloads keep their count, with just enough argument types to distinguish
+overloads of equal length. A bare name previously used by another native
+identity stays reserved, including after retirement. Only callable Bend
+entries participate in the argument-count comparison. The generator reports any unresolved ambiguity.
 
 `callback_names.py` applies the same plain-name and suffix rules to handler
 families after `callbacks.prepare`: `Type.Virtual.method` (`.handle` installs
@@ -469,7 +471,10 @@ a handler), `Type.Handler.method` (the function type a method stores),
 `Type.methodWithHandler` and `Type.newOverride`. Virtual overloads are never
 merged, because each needs its own override. Their numeric method identifiers
 stay inside native code. `overload_names.finalize` then checks ordinary and
-handler names together against the lock.
+handler names together against the lock. For a virtual override, the four
+arguments to `.handle` determine its count. The native method's parameter
+types distinguish overloaded handlers. A signal descriptor takes zero
+arguments, and its payload types distinguish overloaded descriptors.
 
 `qt612/names.lock.json` pins each published name to its C++ identity and Bend
 shape. It is a generation input and only a complete generation updates it,

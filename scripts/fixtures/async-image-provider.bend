@@ -61,13 +61,13 @@ def engine(probe: Qt.QObject, image: Qt.QImage, engine: Qt.QQmlEngine) -> Qt.Act
 
 def image(probe: Qt.QObject, +value: Qt.QImage) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QColor.with(Unit, Qt.QColor.fromString("red"), color => Qt.QImage.fill__QColor(value, color))
+    Qt.QColor.with(Unit, Qt.QColor.fromString("red"), color => Qt.QImage.fill_2_QColor(value, color))
     Qt.QQmlEngine.with(Unit, Qt.QQmlEngine.new(), qml => engine(probe, value, qml))
 
 def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.Render.useGuiThread()
-    Qt.QObject.with(Unit, Qt.QObject.new(), probe => Qt.QImage.with(Unit, Qt.QImage.new__Int32_Int32_QImage_Format(Qt.Int32{8}, Qt.Int32{8}, Qt.QImage.Format.Format_ARGB32()), value => image(probe, value)))
+    Qt.QObject.with(Unit, Qt.QObject.new(), probe => Qt.QImage.with(Unit, Qt.QImage.new_3(Qt.Int32{8}, Qt.Int32{8}, Qt.QImage.Format.Format_ARGB32()), value => image(probe, value)))
     objects: U32 <- Qt.Runtime.liveObjects()
     data: U32 <- Qt.Runtime.liveData()
     require(U32.is_eq(objects, 0) && U32.is_eq(data, 0), "Asynchronous image callbacks leaked handles or Bend data")

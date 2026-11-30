@@ -34,7 +34,7 @@ def load(+component: Qt.QQmlComponent, data: Qt.QByteArray, url: Qt.QUrl) -> Qt.
     Qt.QQmlComponent.setData(component, data, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "Registered enum QML component was not ready")
-    Qt.QObject.with(Unit, Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{})), root)
+    Qt.QObject.with(Unit, Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create_2_Maybe_QQmlContext(component, None{})), root)
 
 def component(+value: Qt.QQmlComponent) -> Qt.Action(Unit):
   Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8("import QtQml\nimport Bend.Enums 1.0\nQtObject { property int picked: NativeEnums.ExistingFiles }"), data =>
@@ -44,7 +44,7 @@ def engine(+value: Qt.QQmlEngine) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     busy: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.Global.qmlClearTypeRegistrations())
     rejected(Unit, busy, 16)
-    Qt.QQmlComponent.with(Unit, Qt.QQmlComponent.new__QQmlEngine_QObject(value, None{}), item => component(item))
+    Qt.QQmlComponent.with(Unit, Qt.QQmlComponent.new_2_Maybe_QObject(value, None{}), item => component(item))
 
 def dynamic(meta: Qt.QMetaObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:

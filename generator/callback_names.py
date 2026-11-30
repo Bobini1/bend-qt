@@ -43,6 +43,9 @@ def _method_entries(g):
             owner=_owner(method, bend_owner), base=family + '.' + base,
             key=FAMILY_KEYS[family] + ' ' + f['minimal_signature'],
             inputs=tuple(t['bend'] for t in method['args']), result=method['result']['bend'],
+            # .handle(~S, ~f, self, state) and Internal.*.invoke(~S, ~f, pair).
+            # Their handlers' payloads distinguish otherwise identical calls.
+            naming_arity=4 if family == 'Virtual' else 3,
             # Function callbacks rewrite their signature; native parameter
             # spelling is not a stable disambiguator for them.
             cpp=None if family == 'Handler' else [a['type'] for a in f['arguments']])
@@ -58,6 +61,9 @@ def _function_entries(g):
             owner=item['owner'], base=ident(original['name']) + 'WithHandler',
             key='with-handler ' + original['minimal_signature'],
             inputs=tuple(t['bend'] for t in item['forward']), result=item['return_']['bend'],
+            # ~S, ~f, optional receiver, forwarded Qt parameters, state.
+            naming_arity=3 + int(not original['static']) + len(item['forward']),
+            naming_inputs=tuple(t['bend'] for t in [*item['forward'], *item['method']['args']]),
             cpp=[a['type'] for i, a in enumerate(original['arguments']) if i != position])))
     return entries
 
@@ -93,6 +99,7 @@ def assign(g):
     eligible = {c['name'] for c in g.callback_classes if qt_objects.eligible(g, c)}
     schemas = [(constructor, entry, dict(entry, base='newAs',
                 key=entry['key'].replace('override ', 'schema-constructor ', 1),
+                naming_arity=1 + len(entry['inputs']),  # ~schema precedes the constructor arguments.
                 result='ObjectType.Instance(schema)'))
                for constructor, _, entry in overrides if entry['owner'] in eligible]
     overload_names.assign_family(g, g.name_lock, list(methods.values()) + [e for _, e in functions]

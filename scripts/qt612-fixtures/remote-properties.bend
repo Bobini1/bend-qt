@@ -24,21 +24,21 @@ def write(property: Qt.QMetaProperty, storage: Qt.MetaStorage, value: Qt.QVarian
 
 def deserialize(metadata: Qt.QMetaObject, property: Qt.QMetaProperty, +target: Qt.MetaStorage, stream: Qt.QDataStream) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QtRemoteObjects.copyStoredProperties__QMetaObject_QDataStream_MetaStorage(metadata, stream, target)
+    Qt.QtRemoteObjects.copyStoredProperties_3_QDataStream_MetaStorage(metadata, stream, target)
     verify(property, target)
 
 def read_bytes(metadata: Qt.QMetaObject, property: Qt.QMetaProperty, target: Qt.MetaStorage, bytes: Qt.QByteArray) -> Qt.Action(Unit):
-  Qt.QDataStream.with(Unit, Qt.QDataStream.new__QByteArray(bytes), stream => deserialize(metadata, property, target, stream))
+  Qt.QDataStream.with(Unit, Qt.QDataStream.new_1_QByteArray(bytes), stream => deserialize(metadata, property, target, stream))
 
 def stream_bytes(+metadata: Qt.QMetaObject, +property: Qt.QMetaProperty, source: Qt.MetaStorage, +target: Qt.MetaStorage, +bytes: Qt.QByteArray) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    Qt.QDataStream.with(Unit, Qt.QDataStream.new__QByteArray_QIODeviceBase_OpenModeFlag(Some{bytes}, Qt.QIODeviceBase.OpenModeFlag.ReadWrite()), stream =>
-      Qt.QtRemoteObjects.copyStoredProperties__QMetaObject_MetaStorage_QDataStream(metadata, source, stream))
+    Qt.QDataStream.with(Unit, Qt.QDataStream.new_2(Some{bytes}, Qt.QIODeviceBase.OpenModeFlag.ReadWrite()), stream =>
+      Qt.QtRemoteObjects.copyStoredProperties_3_MetaStorage_QDataStream(metadata, source, stream))
     read_bytes(metadata, property, target, bytes)
 
 def wrong_storage(metadata: Qt.QMetaObject, source: Qt.MetaStorage, target: Qt.MetaStorage) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    result: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QtRemoteObjects.copyStoredProperties__QMetaObject_MetaStorage_MetaStorage(metadata, source, target))
+    result: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QtRemoteObjects.copyStoredProperties_3_MetaStorage_MetaStorage(metadata, source, target))
     rejected(result)
 
 def wrong_variant(metadata: Qt.QMetaObject, source: Qt.MetaStorage, value: Qt.QVariant) -> Qt.Action(Unit):
@@ -47,16 +47,16 @@ def wrong_variant(metadata: Qt.QMetaObject, source: Qt.MetaStorage, value: Qt.QV
 def targets(+metadata: Qt.QMetaObject, +property: Qt.QMetaProperty, +source: Qt.MetaStorage, +target: Qt.MetaStorage) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     Qt.QVariant.with(Unit, Qt.QVariant.fromString("remote 🎵"), value => write(property, source, value))
-    Qt.QtRemoteObjects.copyStoredProperties__QMetaObject_MetaStorage_MetaStorage(metadata, source, target)
+    Qt.QtRemoteObjects.copyStoredProperties_3_MetaStorage_MetaStorage(metadata, source, target)
     verify(property, target)
     Qt.QVariant.with(Unit, Qt.QVariant.fromString("wrong"), value => wrong_variant(metadata, source, value))
     Qt.QByteArray.with(Unit, Qt.QByteArray.fromUtf8(""), bytes => stream_bytes(metadata, property, source, target, bytes))
 
 def source(+meta: Qt.QMetaType, metadata: Qt.QMetaObject, property: Qt.QMetaProperty, source: Qt.MetaStorage) -> Qt.Action(Unit):
-  Qt.MetaStorage.with(Unit, Qt.Action.requireSome(Qt.MetaStorage, Qt.QMetaType.create(meta)), target => targets(metadata, property, source, target))
+  Qt.MetaStorage.with(Unit, Qt.Action.requireSome(Qt.MetaStorage, Qt.QMetaType.create_1_QMetaType(meta)), target => targets(metadata, property, source, target))
 
 def property(+meta: Qt.QMetaType, metadata: Qt.QMetaObject, property: Qt.QMetaProperty) -> Qt.Action(Unit):
-  Qt.MetaStorage.with(Unit, Qt.Action.requireSome(Qt.MetaStorage, Qt.QMetaType.create(meta)), value => source(meta, metadata, property, value))
+  Qt.MetaStorage.with(Unit, Qt.Action.requireSome(Qt.MetaStorage, Qt.QMetaType.create_1_QMetaType(meta)), value => source(meta, metadata, property, value))
 
 def metadata(meta: Qt.QMetaType, +metadata: Qt.QMetaObject) -> Qt.Action(Unit):
   do Qt.Action<Unit>:

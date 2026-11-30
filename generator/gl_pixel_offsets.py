@@ -31,9 +31,7 @@ def expand(g):
                 outputs = [p for p in plan if p['output'] or p['mutable']]
                 native = method['native_return']
                 returned = output_results.wire(g, native, outputs)
-                suffix = '_bufferOffset' + (('_' + '_'.join(map(str, indices))) if len(candidates) > 1 else '')
                 variant = dict(method, args=args, parameters=plan, outputs=outputs,
-                               bend_name=method['bend_name'] + suffix,
                                pixel_buffer_alternative=list(indices))
                 variant['return'] = returned
                 g.methods.append(variant)

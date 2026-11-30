@@ -38,14 +38,14 @@ def create_versioned(state: Unit, engine: Qt.QQmlEngine) -> Qt.Action(Qt.ObjectT
 
 def qml_text(+engine: Qt.QQmlEngine, source: String, property: String) -> Qt.Action(String):
   do Qt.Action<String>:
-    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, None{})
+    +component: Qt.QQmlComponent <- Qt.QQmlComponent.new_2_Maybe_QObject(engine, None{})
     data: Qt.QByteArray <- Qt.QByteArray.fromUtf8(source)
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, data, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)
     require(ready, "Singleton extension or revision QML did not compile")
-    root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create__QQmlContext(component, None{}))
-    value: Qt.QVariant <- Qt.QQmlProperty.read__QObject_String(root, property)
+    root: Qt.QObject <- Qt.Action.requireSome(Qt.QObject, Qt.QQmlComponent.create_2_Maybe_QQmlContext(component, None{}))
+    value: Qt.QVariant <- Qt.QQmlProperty.read_2(root, property)
     Qt.QVariant.toString(value)
 
 def reject_attached(-A: Type, result: Result<&1, &1, U32 & String, A>) -> Qt.Action(Unit):

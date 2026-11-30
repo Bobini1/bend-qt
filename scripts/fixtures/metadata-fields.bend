@@ -23,10 +23,10 @@ def copied(object: Qt.QObject, original: Qt.Qt3DCore.QNodeIdTypePair, copy: Qt.Q
     Qt.QMetaObject.with(Unit, Qt.Action.requireSome(Qt.QMetaObject, Qt.Qt3DCore.QNodeIdTypePair.Fields.type(copy)), meta => metadata(meta, "QObject"))
 
 def pair(+object: Qt.QObject, +original: Qt.Qt3DCore.QNodeIdTypePair) -> Qt.Action(Unit):
-  Qt.Qt3DCore.QNodeIdTypePair.with(Unit, Qt.Qt3DCore.QNodeIdTypePair.new__Qt3DCore_QNodeIdTypePair(original), copy => copied(object, original, copy))
+  Qt.Qt3DCore.QNodeIdTypePair.with(Unit, Qt.Qt3DCore.QNodeIdTypePair.new_1(original), copy => copied(object, original, copy))
 
 def node_id(+object: Qt.QObject, +meta: Qt.QMetaObject, id: Qt.Qt3DCore.QNodeId) -> Qt.Action(Unit):
-  Qt.Qt3DCore.QNodeIdTypePair.with(Unit, Qt.Qt3DCore.QNodeIdTypePair.new__Qt3DCore_QNodeId_QMetaObject(id, meta), value => pair(object, value))
+  Qt.Qt3DCore.QNodeIdTypePair.with(Unit, Qt.Qt3DCore.QNodeIdTypePair.new_2(id, meta), value => pair(object, value))
 
 def original_metadata(+object: Qt.QObject, +meta: Qt.QMetaObject) -> Qt.Action(Unit):
   Qt.Qt3DCore.QNodeId.with(Unit, Qt.Qt3DCore.QNodeId.new(), id => node_id(object, meta, id))

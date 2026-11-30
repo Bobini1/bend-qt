@@ -87,10 +87,10 @@ def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +translator: Qt.QTranslator <- Qt.QTranslator.newOverride()
     Qt.QTranslator.Virtual.translate.handle(~Unit, ~translated, translator, Unit{})
-    value: String <- Qt.QTranslator.translate__String_String(translator, "BendContext", "native λ")
+    value: String <- Qt.QTranslator.translate(translator, "BendContext", "native λ")
     require(String.eq(value, "translated λ"), "The native translator did not return Bend's answer")
     Qt.QTranslator.Virtual.translate.handle(~Unit, ~refused_translation, translator, Unit{})
-    failed: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QTranslator.translate__String_String(translator, "BendContext", "native λ"))
+    failed: Result<&1, &1, U32 & String, String> <- Qt.Action.attempt(String, Qt.QTranslator.translate(translator, "BendContext", "native λ"))
     expected(String, failed, 79)
     +widget: Qt.QGraphicsWidget <- Qt.QGraphicsWidget.newOverride()
     Qt.QGraphicsLayoutItem.Virtual.getContentsMargins.handle(~Unit, ~margins, Qt.QGraphicsWidget.as_QGraphicsLayoutItem(widget), Unit{})
@@ -98,7 +98,7 @@ def checks() -> Qt.Action(Unit):
     require(ok, "Native optional margin outputs were not committed")
     +engine: Qt.QPaintEngine <- Qt.QPaintEngine.newOverride()
     +probe: Qt.QObject <- Qt.QObject.new()
-    Qt.QPaintEngine.Virtual.drawLines__List_QLine_Int32.handle(~Qt.QObject, ~lines, engine, probe)
+    Qt.QPaintEngine.Virtual.drawLines_4_List_QLine.handle(~Qt.QObject, ~lines, engine, probe)
     Qt.CallbackProbe.paintLines(engine, False{})
     Qt.CallbackProbe.paintLines(engine, True{})
     name: String <- Qt.QObject.objectName(probe)
@@ -124,7 +124,7 @@ def run() -> Qt.Action(Unit):
 # Qt web modules are set up before the application object, as in C++.
 def web_application() -> Qt.Action(Qt.QApplication):
   do Qt.Action<Qt.QApplication>:
-    Qt.QCoreApplication.setAttribute__Qt_ApplicationAttribute(Qt.Qt.ApplicationAttribute.AA_ShareOpenGLContexts())
+    Qt.QCoreApplication.setAttribute(Qt.Qt.ApplicationAttribute.AA_ShareOpenGLContexts())
     Qt.QApplication.new()
 
 def main() -> IO(Unit):

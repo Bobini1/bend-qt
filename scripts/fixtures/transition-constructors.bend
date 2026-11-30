@@ -40,15 +40,15 @@ def verify(+transition: Qt.QAbstractTransition, +source: Maybe<&2, Qt.QState>) -
 def objects() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     +source: Qt.QState <- Qt.QState.new()
-    +transition: Qt.QAbstractTransition <- Qt.QAbstractTransition.newOverride__QState(Some{source})
+    +transition: Qt.QAbstractTransition <- Qt.QAbstractTransition.newOverride_1(Some{source})
     verify(transition, Some{source})
     borrowed: Result<&1, &1, U32 & String, Unit> <- Qt.Action.attempt(Unit, Qt.QAbstractTransition.destroy(transition))
     expected(Unit, borrowed, 1)
-    +event: Qt.QEventTransition <- Qt.QEventTransition.newOverride__QState(Some{source})
+    +event: Qt.QEventTransition <- Qt.QEventTransition.newOverride_1(Some{source})
     verify(Qt.QEventTransition.as_QAbstractTransition(event), Some{source})
     +empty: Qt.QAbstractTransition <- Qt.QAbstractTransition.newOverride()
     verify(empty, None{})
-    +empty_event: Qt.QEventTransition <- Qt.QEventTransition.newOverride__NoArgs()
+    +empty_event: Qt.QEventTransition <- Qt.QEventTransition.newOverride_0()
     verify(Qt.QEventTransition.as_QAbstractTransition(empty_event), None{})
     Qt.QState.destroy(source)
     stale: Result<&1, &1, U32 & String, Qt.QState> <- Qt.Action.attempt(Qt.QState, Qt.Action.requireSome(Qt.QState, Qt.QAbstractTransition.sourceState(transition)))

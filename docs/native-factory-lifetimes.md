@@ -16,7 +16,7 @@ return its `QSGNode` base:
 ```python
 do Qt.Action<Qt.QSGNode>:
   +node: Qt.QSGRectangleNode <- Qt.QQuickWindow.createRectangleNode(window)
-  Qt.QSGRectangleNode.setRect__QRectF(node, rect)
+  Qt.QSGRectangleNode.setRect(node, rect)
   Qt.QSGRectangleNode.setColor(node, color)
   return Qt.QSGRectangleNode.as_QSGNode(node)
 ```

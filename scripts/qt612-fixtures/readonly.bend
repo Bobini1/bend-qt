@@ -22,14 +22,14 @@ def check(+device: Qt.QInputDevice) -> Qt.Action(Unit):
     permission(deletion)
     second: String <- Qt.QInputDevice.objectName(device)
     require(String.eq(first, second), "Const-view rejection changed native state")
-    +again: Qt.QInputDevice <- Qt.Action.requireSome(Qt.QInputDevice, Qt.QInputDevice.primaryKeyboard__String(""))
+    +again: Qt.QInputDevice <- Qt.Action.requireSome(Qt.QInputDevice, Qt.QInputDevice.primaryKeyboard_1(""))
     require(U32.is_eq(Qt.QInputDevice.word(device), Qt.QInputDevice.word(again)), "Const getter changed native identity")
     name: String <- Qt.QInputDevice.name(again)
     return Unit{}
 
 def demo() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
-    device: Qt.QInputDevice <- Qt.Action.requireSome(Qt.QInputDevice, Qt.QInputDevice.primaryKeyboard__String(""))
+    device: Qt.QInputDevice <- Qt.Action.requireSome(Qt.QInputDevice, Qt.QInputDevice.primaryKeyboard_1(""))
     before: U32 <- Qt.Runtime.liveObjects()
     check(device)
     after: U32 <- Qt.Runtime.liveObjects()

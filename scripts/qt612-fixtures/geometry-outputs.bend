@@ -24,7 +24,7 @@ def scene(+scene: Qt.QGraphicsScene, +target: Qt.QGraphicsRectItem, +panel: Qt.Q
     unblocked(before)
     Qt.QGraphicsScene.addItem(scene, Qt.QGraphicsRectItem.as_QGraphicsItem(target))
     Qt.QGraphicsScene.addItem(scene, Qt.QGraphicsRectItem.as_QGraphicsItem(panel))
-    Qt.QGraphicsRectItem.setFlag__QGraphicsItem_GraphicsItemFlag_Bool(panel, Qt.QGraphicsItem.GraphicsItemFlag.ItemIsPanel(), True{})
+    Qt.QGraphicsRectItem.setFlag_3(panel, Qt.QGraphicsItem.GraphicsItemFlag.ItemIsPanel(), True{})
     Qt.QGraphicsRectItem.setPanelModality(panel, Qt.QGraphicsItem.PanelModality.SceneModal())
     result: Qt.QGraphicsItem.isBlockedByModalPanel.Result <- Qt.QGraphicsItem.isBlockedByModalPanel(Qt.QGraphicsRectItem.as_QGraphicsItem(target))
     check(result, Qt.QGraphicsRectItem.as_QGraphicsItem(panel))
