@@ -425,7 +425,7 @@ def generate(args, profile, source_inputs, prepared_release):
     for part in parts:
         source = part.work / 'unshared-wrappers.cpp'
         source.write_text(prefix + driver.native_source(part.generator, part.generator.api, part.headers,
-            args.qt_prefix, part.work, abi, policy).replace('// @DISPATCH@', part.native))
+            args.qt_prefix, part.work, abi, policy, part.native))
         print('Analysing native module ' + part.name, flush=True)
         rewritten, state = transform(source, compiler_flags(args.qt_prefix, args.cxx, part.profile['qt_modules'])[1:], cxx=args.cxx)
         (part.work / 'wrappers.cpp').write_text(rewritten)

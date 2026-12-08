@@ -1488,7 +1488,7 @@ def extract_api(args, profile, modules, work):
     return api, headers, modules, upstream, logdir
 
 
-def native_source(generator, api, headers, qt_prefix, work, abi, lifetime_policy):
+def native_source(generator, api, headers, qt_prefix, work, abi, lifetime_policy, dispatch):
     aliases = ''.join(f'using {name} = {source};\n' for name, source in api['typedefs'].items()
                       if name in generator.ids and '::' not in name)
     aliases += getattr(generator, 'partition_aliases', '') + representations.aliases(generator)
@@ -1505,8 +1505,10 @@ def native_source(generator, api, headers, qt_prefix, work, abi, lifetime_policy
            + gui + '#define BQT_BUNDLED_RUNTIME_NATIVE 1\n'
            + (HERE / 'templates/runtime_paths.cpp').read_text()
            + runtime + qml_suffix)
+    if sys.platform == 'darwin':
+        dispatch = buffers.gl_buffers.darwin_gl_tokens(qt_prefix, dispatch) + dispatch
     return cpp.replace('// @ABI@', abi).replace('// @LIFETIME@', cpp_tables(lifetime_policy)).replace(
-        '// @NATIVE_OBJECTS@', native_objects.traits(generator))
+        '// @NATIVE_OBJECTS@', native_objects.traits(generator)).replace('// @DISPATCH@', dispatch)
 
 
 def coverage_report(generator, api, profile, license_report, runtime_bundle, lifetime_policy, backend, measured_traits, modules, upstream, omissions):
@@ -1683,7 +1685,7 @@ def main():
     bend, effects, dispatch = generator.emit()
     argument_capacity = generator.argument_capacity
     abi = qt_targets.abi((HERE / "templates/abi.h").read_text(), argument_capacity, api['qt_headers'])
-    cpp = native_source(generator, api, headers, args.qt_prefix, args.work, abi, lifetime_policy).replace('// @DISPATCH@', dispatch)
+    cpp = native_source(generator, api, headers, args.qt_prefix, args.work, abi, lifetime_policy, dispatch)
     source = args.work / "wrappers.cpp"
     source.write_text(cpp)
     name_preflight['native_source_sha256'] = hashlib.sha256(source.read_bytes()).hexdigest()

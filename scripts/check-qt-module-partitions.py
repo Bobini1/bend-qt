@@ -120,7 +120,7 @@ def main():
     for part in parts:
         source = part.work / 'unshared-wrappers.cpp'
         emitted = prefix + native_source(part.generator, part.generator.api, part.headers,
-            args.qt_root, part.work, abi, policy).replace('// @DISPATCH@', part.native)
+            args.qt_root, part.work, abi, policy, part.native)
         if args.consumer_only:
             if not source.is_file() or source.read_text() != emitted:
                 raise RuntimeError('Native source changed; rebuild the ' + part.name + ' payload')
