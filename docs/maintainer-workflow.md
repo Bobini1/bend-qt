@@ -1,168 +1,82 @@
 # Maintainer build workflow
 
-Run these commands in Ubuntu-24.04 WSL as `bobini`, from
-`/mnt/t/Bend2/Proj1`. Install the pinned maintainer tools once with
-`bash scripts/setup-qt-generator.sh`. Consumers still import the package and
-use `bend main.bend -o app`; they do not use this workflow.
+On Ubuntu 24.04 x86-64, install the pinned Qt kit and extractor, then run the commands
+below from the repository root.
+[Generator setup](../generator/README.md)
 
-## Iterate with explicit focused checks
+## Test a binding change
 
-Prepare the reusable Qt API metadata once:
-
-```bash
+```sh
 python3 scripts/maintain-qt612.py prepare
-```
-
-This runs ApiExtractor and the metadata supplements. It does not collect the
-binding API, emit the full wrappers or compile native wrappers. Its receipt
-binds the API files to their extraction sources, pinned PySide checkout, Qt kit
-and native toolchain.
-
-Select the regression fixtures for the change:
-
-```bash
 python3 scripts/maintain-qt612.py focus --only properties
 python3 scripts/maintain-qt612.py focus --only transition-constructors --module QtStateMachine
 ```
 
-Repeat `--only` and `--module` when needed. Add `--rhi` for the existing
-version-bound RHI checks. The focused checker emits and compiles its selected
-bindings; it does not regenerate the production package or run every fixture.
-Its result is explicitly a focused result, not final package verification.
+`prepare` extracts reusable API metadata. Run it again after changing extraction code,
+profiles, headers or pinned upstream sources. If you only changed a runtime template or emitter,
+go straight to `focus`. Repeat `--only` and `--module` to select fixtures. Add `--rhi`
+for the version-bound RHI checks.
 
-Runtime-template and ordinary emitter edits reuse the prepared extraction.
-Changes to extraction code, profiles, Qt headers or pinned upstream inputs
-invalidate it. A focused invocation then asks for an explicit `prepare`; it
-never silently starts production generation. `prepare` also reuses its result
-when its content identities still match.
-Edits to the monolithic generator driver conservatively invalidate extraction.
-Changing native job counts, shard sizes, compiler memory limits, native work
-location or linker selection does not invalidate extraction. Extraction still
-checks ApiExtractor, its libclang/Qt dependencies, the Qt kit including moc,
-headers, upstream sources and relevant environment variables. Final package
-validation retains the complete native toolchain and build settings.
+## Build and test the full package
 
-## Validate one stable source state
+Prepare the bundled runtime manifest, then run full generation and the canonical check.
 
-When the implementation is ready, run:
-
-```bash
-python3 scripts/maintain-qt612.py final --runtime-manifest build/qt612/runtime-release.json
+```sh
+python3 scripts/ci-qt-build.py --qt-version 6.12.0 prepare
+python3 scripts/maintain-qt612.py final --runtime-manifest build/runtime-release-6.12.0/runtime-release.json
 ```
 
-Production generation collects the full API once. The name preflight runs
-inside that same pass, before acknowledgement and native compilation. The
-default reviewed-removal set is empty. Any new public-name removal stops the
-build before native compilation.
-
-For deliberately reviewed removals, supply a JSON file containing pairs:
+If generation would remove a public name, the build stops before compiling C++.
+For an intentional removal, put the owner and public name in a JSON file and pass it
+with `--reviewed-removals FILE`.
 
 ```json
 {"reviewed": [["NativeOwner", "PublicOwner.removedMethod"]]}
 ```
 
-The current full-scope validation, including legacy Charts/DataVisualization
-and the setup examples, can be run with:
+Add `--charts` for the Charts and DataVisualization fixtures or `--setup-examples` for the
+setup examples. The canonical checker supports `--part NAME` and `--combine` for runs split
+across machines. [Release inputs](distributions.md#release-inputs)
 
-```bash
-python3 scripts/maintain-qt612.py final \
-  --reviewed-removals build/full-property-coverage/reviewed-name-removals.json \
-  --runtime-manifest build/qt612/runtime-release.json \
-  --charts --setup-examples
-```
+## Resume an interrupted build
 
-`--charts` runs the existing fixture gate on the production generation with
-both `--complete-module QtCharts` and `--complete-module QtDataVisualization`.
-Its fixtures include `legacy-charts` and `properties`. Those two native groups
-are extracted with their own headers, because their C++ names conflict with
-Graphs.
+Run the same `final` command again. It reuses completed stages if the package, sources,
+toolchain and native dependencies still match their recorded hashes. To rerun the tests
+on an existing build, place `--force-stage canonical` before `final`. Use
+`--force` to rerun all selected stages.
 
-The required final check remains:
+`--jobs` also sets the default number of native compiler workers unless you set
+`BQT_SHARD_JOBS`. Each concurrent native job can start several compilers. If the build runs out of memory,
+lower `BQT_SHARD_JOBS` for compilation or `BQT_STATE_JOBS` for analysis. The native
+build reports give compiler timings and peak memory use. [Compiler settings](../generator/native_shards.py) ·
+[Analysis settings](../generator/shared_state.py)
 
-```bash
-python3 scripts/check-qt612.py --bundle --generator-checks --reject-system-qt
-```
+For builds on a WSL-mounted Windows drive, `native-workspace.json` shows where the compiler put its
+intermediate files. `BQT_NATIVE_WORKSPACE` accepts an absolute directory or `off`.
+[Native workspace implementation](../generator/native_workspace.py)
 
-The workflow invokes that command without reducing its checks. Its required
-deterministic regeneration is retained. Custom Qt/extractor paths are forwarded
-through the checker's supported arguments; the canonical checker still uses
-`clang++-19` and its default pinned PySide checkout.
+## Find the logs
 
-The same command with `--part NAME` runs one part and records it in
-`build/qt612/check/parts`. The parts are `consumers`, `runtime`, `native`,
-`conversions`, `callbacks`, `signals`, `regeneration` and `extension`.
-Adding `--combine` instead writes the complete receipt from recorded parts. It
-requires every part for the current package bytes, check sources and options.
-CI uses this to run the parts on separate machines; see [CI](ci.md).
+Look for the stage logs and receipts under `build/qt612-maintain/stages/`. The final `receipt.json`
+records which checks you requested and whether they all passed. Use `--state-dir`
+or `--source-work` before the subcommand to change the workflow-state or extraction
+directory. If you change how the script runs or resumes stages, run
+`python3 scripts/check-qt-maintenance-workflow.py`.
 
-Licensed distribution builds require the verified runtime manifest described in
-[release inputs](distributions.md#release-inputs). The workflow passes it to
-generation and canonical regeneration, and includes its runtime/source input
-identities in the stage cache. The canonical checker can also recover that path
-from the completed generation receipt. A focused fixture does not need release
-archives and cannot establish that the distribution is ready to publish.
+## Continuous integration
 
-## Resume without repeating valid work
+Every push to `main` and every pull request runs two workflows. **Checks** runs the
+setup examples, proofs and CI configuration tests. **Qt builds** compiles the packages
+and tests imports through a temporary BendHub registry. Both support manual runs.
+[Checks workflow](../.github/workflows/checks.yml) · [Qt builds workflow](../.github/workflows/qt-builds.yml)
 
-Repeat the same `final` command after a failure or interruption. A valid
-production package is reused while a failed canonical or Charts stage runs
-again. A changed validation script reruns validation without rebuilding an
-unchanged package. A changed generator input, package artifact, native header,
-library, toolchain or recorded symlink target invalidates the affected result.
+| Package | What CI verifies |
+| --- | --- |
+| Qt 6.12.0, Linux x86-64 | Seven jobs test the bundled package. An independent build must produce the same digest. The final job checks each test receipt against the package, test sources and options. |
+| Qt 6.12.0, Linux ARM64 and both Macs | Each runner builds the complete package, imports it into an empty Hub cache, compiles a consumer and checks its CPU architecture. The program receives a signal in Bend and sets a property on a Bend-defined object from QML. |
+| Qt 6.10.3 and 6.11.3, Linux x86-64 | Each job builds and runs Core, mixed-module and QML programs and checks callbacks, models and protected getters against its Qt version. |
 
-Receipts use SHA-256 identities, not modification times. Native dependency
-manifests cover compilation and linking, including library search-directory
-contents and linker environment. The selected linker and the Qt kit are also
-identified. Missing or inconsistent dependency evidence prevents reuse.
-The Python/kernel/host identity is recorded too; a copied receipt does not
-certify native tests on another host.
-
-Canonical regeneration refreshes name-lock history and cache diagnostics.
-Those updates do not by themselves invalidate an otherwise identical generated
-package. The completed public-name lock, package bytes, generator sources and
-dependency records remain checked.
-
-To rerun the canonical check deliberately while retaining a valid package:
-
-```bash
-python3 scripts/maintain-qt612.py --force-stage canonical final
-```
-
-`--force` reruns all selected workflow stages. It does not delete native caches.
-The native backend still decides whether individual compilation/linking units
-have valid cached inputs and outputs.
-
-`focus --jobs 2` and `final --jobs 2` also default native compilation to two
-workers by setting `BQT_SHARD_JOBS=2` in child processes when it is unset.
-The same `--jobs` value controls the existing fixture runtime builds. An
-explicit caller `BQT_SHARD_JOBS` value takes precedence for native compilation.
-
-The workflow defaults to `BQT_SHARD_OPERATIONS=512` and
-`BQT_SHARD_KEEP_GOING=1` when those variables are unset. Explicit caller values
-are preserved. `BQT_SHARD_JOBS` and `--native-jobs` remain separate controls;
-their concurrency multiplies. Use the memory measurements in the native build
-reports when choosing them.
-
-## Logs and verification boundaries
-
-The default state directory is `build/qt612-maintain`. Per-stage logs and
-receipts are under `stages/`; `receipt.json` marks the requested final scope
-complete only after every required stage and a final identity check pass.
-Use global `--state-dir` and `--source-work` before the subcommand to select
-other workflow-state or extraction locations. Production artifacts and the
-canonical checker retain their established project paths.
-
-A failed or interrupted stage retires its prior success record. Source or
-dependency changes during a command prevent that result from being reused.
-Focused results never set final verification complete. The workflow never
-publishes to the public Hub; canonical publication tests use the existing
-temporary loopback registry.
-
-The cheap workflow regression gate is:
-
-```bash
-python3 scripts/check-qt-maintenance-workflow.py
-```
-
-It tests stage orchestration with synthetic files and subprocesses. It does not
-replace native integration, the Action proofs or the full canonical check.
+Open the run for your commit to download the package or inspect a failed job's logs.
+Package artifacts are available for seven days.
+[Qt build runs](https://github.com/Bobini1/bend-qt/actions/workflows/qt-builds.yml) ·
+[Signal and QML test program](../scripts/fixtures/target-callbacks.bend)

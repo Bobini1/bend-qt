@@ -1,301 +1,132 @@
 # Embedding Qt in a Bend program
 
-The active package is `packages/qt612`. It is generated from Qt 6.12.0 headers
-with the unmodified Shiboken 6.12.0 ApiExtractor, and it requires exactly
-Qt 6.12.0, Bend 2.0.40 and a native Linux x86-64 CPU build. See
-[generator setup and extension](../generator/README.md) and the
-[consumer API and limitations](../packages/qt612/README.md).
+Qt and Bend share the process main thread. For example, when a Qt view asks a
+Bend-defined model for a value, the Bend handler runs on the spot and returns
+the value to the view. [Using the bindings](../packages/qt612/README.md)
 
 ## Distribution through BendHub
 
-The package must work through BendHub and the standard Bend workflow. A
-consumer imports it from the Hub and builds with `bend main.bend -o app`. There
-is no SDK, separate build tool or binding-specific companion install. Having Qt
-installed is acceptable; the consumer needs Qt's runtime libraries, not its
-development kit, a C++ compiler or the generator.
+Bend 2.0.40 packages reachable foreign source files with the Bend modules that
+import them. Its native compiler splices the imported C into the application.
+[Bend publisher](https://github.com/bendlang/bend/blob/v2.0.40/bend2/main.ts#L828)
 
-In Bend 2.0.40, `pkg_files` collects local Bend modules, their imported foreign
-source files, adjacent LICENSE files and the entry directory's README.md.
-Foreign imports accept `.c` and `.js`; C source is spliced into the generated
-program. The publisher does not collect a C++/CMake project or follow C
-includes to package headers. The native build compiles C11 with fixed
-libraries and limited platform detection, without package build hooks or
-dependency metadata.
-[Publisher](https://github.com/bendlang/bend/blob/v2.0.40/bend2/main.ts#L828),
-[native build](https://github.com/bendlang/bend/blob/v2.0.40/bend2/main.ts#L491),
-[foreign imports](https://github.com/bendlang/bend/blob/v2.0.40/bend2/bend.ts#L2548).
-
-The package therefore consists of `qt.bend` and C effects. Loading
-native libraries at run time is an established pattern for Hub packages. On
-9 November 2026 a fresh consumer imported
-`bend-kit-sqlite@0.1.0.1/sqlite.bend` (snapshot
-`0x1dd647736fb09289bc1eed9825ef1113`). Stock Bend 2.0.40 with Clang 19 fetched
-it into an empty cache, compiled it with the ordinary `-o` option, opened
-`:memory:`, prepared `SELECT ? + ?`, bound 19 and 23 and printed 42. Its C
-effect declares function pointers itself and loads the installed
-`libsqlite3.so.0` with dlopen and dlsym, so it needs no SQLite header or linker
-flag and does not bundle SQLite. The executable's ldd output lists only libc
-and libm. bend-kit-wire (OpenSSL), bend-kit-zlib (libz, libzstd, libbrotlidec)
-and bend-smtp (OpenSSL, loaded at run time) follow the same approach.
-[SQLite package](https://github.com/paymog/bend-kit/tree/main/sqlite),
-[C effect](https://github.com/paymog/bend-kit/blob/main/sqlite/effs/sqlite.c),
-[native dependencies](https://github.com/paymog/bend-kit#native-libraries),
-[SMTP implementation](https://github.com/kbrianps/bend-smtp/blob/main/net.c).
+The generator compiles the C++ wrappers, including the Qt inline methods and
+templates they use, on the maintainer's machine. It embeds the resulting binary
+in a C effect, so a consumer only needs to build with `bend main.bend -o app`.
+[Build the bindings](../generator/README.md)
 
 ## The packaged C effects
 
-`qt.c` holds the Bend effect adapter, the request layout shared with the C++
-side (`generator/templates/abi.h`) and the base group's compiled C++ wrappers
-as an embedded payload. Each other native group has its own `qt-<Group>.c`
-with its payload, and the bundled runtime's files are spread over
-`qt-runtime-NNNN.c` pieces. Bend compiles only the files that the program's
-reachable definitions import. The C refuses to compile for anything other than
-a native Linux x86-64 CPU build.
+`qt.c` contains the base binding and the request layout. Optional groups use separate
+`qt-<Group>.c` files so Bend links the groups a program reaches. During generation,
+the backend checks each native image's dependencies, exports and relocations.
+The [target matrix](distributions.md#native-targets) lists which packages require an installed Qt.
 
-The maintainer generator compiles each group's C++ wrappers against Qt 6.12.0
-and links them into a shared library. Packaging strips it and rejects text
-relocations, library search paths, unplanned `NEEDED` entries, exports other
-than `bqt_abi_call`, `bqt_abi_start` and `bqt_abi_stop`, and relocation
-families it does not recognise. The library is then compressed and embedded
-as base64 text.
-
-When Qt is first needed, the effect:
-
-1. extracts the bundled runtime into its cache directory, unless
-   `BEND_QT_RUNTIME` names a replacement, and points Qt's plugin and QML
-   search paths into it;
-2. dlopens the runtime's Qt libraries and rejects versions other than 6.12.0
-   reported by `qVersion()`;
-3. loads the base group's payload and resolves its three entry points.
-
-Another group's payload loads when the program first uses that group, or on
-`Modules.<Group>.load()`. A package generated without a bundled runtime instead
-dlopens the installed `libQt6Widgets.so.6`, or the path in `BEND_QT_LIBRARY`.
-
-Each payload is cached as a file. Its directory under `$XDG_CACHE_HOME/bend-qt`
-or `~/.cache/bend-qt` is named by the payload's content, next to the runtime
-directories. The first start inflates the payload with `uncompress` from the
-already required `libz.so.1`, loaded with dlopen. It writes the library under a
-temporary name, renames it into place and records a stamp of its inode, size,
-mode and modification time. A later start that reproduces the stamp dlopens the
-file directly, without decoding it, and shares its pages with other running
-programs. A file that no longer matches its stamp is decoded and written again.
-As with the runtime, running programs hold the directory, and directories
-unused for a week are removed.
-
-The library stays loaded for the life of the process. The consumer executable
-has no link-time Qt or C++ dependency.
+On the first call, the effect locates Qt and checks the exact version.
+[Bundled runtime and replacement](distributions.md#bundled-runtime-and-replacement)
+describes how it chooses the Qt installation. The effect extracts the group's
+binary into a private cache, loads it, then resolves `bqt_abi_start`,
+`bqt_abi_call` and `bqt_abi_stop`. The library stays loaded until process exit.
+[Shared ABI](../generator/templates/abi.h)
 
 ## Startup
 
-The first Qt effect starts Qt. It loads the libraries and payload as above
-and starts the runtime without an application object. As in C++, the program
-then constructs exactly one with `QCoreApplication.new`,
-`QGuiApplication.new` or `QApplication.new`, from Bend's command-line
-arguments; Qt removes the options it recognises from its own copy. A second
-construction fails with EEXIST. Until a GUI application exists, constructors
-and static functions of QtGui and QtWidgets classes, and of classes deriving
-from them, fail with ENXIO, rather than letting Qt abort the process; static
-setters of global defaults and the web modules' `initialize` precede it, as
-Qt requires. Startup is attempted once. If it fails, that effect and every
-later Qt effect fail with ELIBACC (79) and the loader's message, which
-`IO.try` can report.
+The first effect starts the binding runtime. The program constructs one application object
+with `QCoreApplication.new`, `QGuiApplication.new` or `QApplication.new`. Use `QApplication`
+for widgets. A second construction fails with EEXIST. GUI operations that require an
+application fail with ENXIO until it exists. Set any pre-construction Qt options
+before calling `new`. If loading fails, this and subsequent calls return ELIBACC
+with the loader's diagnostic. [Button and timer example](../examples/qt612/main.bend)
+
+## Actions and ownership
+
+Qt calls return `Action(A)`. Compose them in a `do Qt.Action<T>` block and use
+`IO.try(A, Qt.run(A, action))` at the application boundary. The first failure
+stops the block. `Qt.run` releases owned handles and disconnects connections in
+reverse acquisition order on both success and returned failure. Inside a block,
+use `Action.attempt` to inspect an error or `Action.finally` to register cleanup.
+[Working with actions](../examples/qt612/actions.bend) · [Proof boundary](action-proofs.md)
+
+Use `Qt.scoped(A, action)` for a shorter lifetime, or `Type.with(A, acquire, body)`
+to release one resource as soon as its body returns. If the body and cleanup both
+fail, the body error wins. Scope cleanup accepts an already-destroyed handle
+(`ESTALE`). Explicit `destroy` and `disconnect` report that error. Use these
+scopes for owned results. A handle from a borrowed getter still belongs to its
+owner. Finish any work using it before the owner can release it.
+
+To keep an acquisition beyond its current automatic scope, call
+`Type.moveToParentScope(value)`, or take responsibility for releasing it with
+`Type.detachFromScope(value)`. These operations leave Qt parenting and explicit
+`Type.with` cleanup in place. [Scope examples](../scripts/fixtures/action-scopes.bend)
+
+A parent owns its QObject children. Destroying the parent invalidates their
+handles. Some setters also keep objects alive. For example, after
+`QPushButton.setMenu`, releasing the Bend-owned menu defers deletion while the
+button still uses it. Explicitly destroying a retained object fails with `EBUSY`,
+and destroying a Qt-owned object fails with `EPERM`. Copying a handle gives you
+another reference to the same object. [Ownership](../examples/qt612/ownership.bend) ·
+[Parenting and retention](../examples/qt612/retention-parent.bend) · [Ownership of factory results](native-factory-lifetimes.md)
 
 ## One thread
 
-Qt and Bend share the process main thread.
-
-A Bend effect calls Qt directly. The generated wrapper checks its handles,
-calls the Qt function and returns the result before the effect returns. Each
-such call is one Qt operation started by Bend.
-
-Qt processes events only inside a Qt event loop: `QCoreApplication.exec`,
-`QEventLoop.exec`, `QDialog.exec`, `QCoreApplication.processEvents` and Qt's
-other blocking operations. Timers, repaints, input and signals queued from
-other threads are handled there and nowhere else. A Bend computation that runs
-for a long time without entering such a loop delays Qt's events until it does.
-
-While a Qt event loop waits, Bend's other computations keep running. The
-payload's `BendHost` object watches the main thread's event dispatcher:
-
-- Before the dispatcher blocks, it flushes Bend's buffered standard output. If
-  a Bend computation is ready, it schedules a run instead of letting Qt sleep.
-- Otherwise it asks Bend what its waiting computations wait on: Bend's wake
-  descriptor, the descriptors of parked effects and the nearest deadline. It
-  arms one `QSocketNotifier` per descriptor and a precise single-shot `QTimer`
-  for the deadline. With more than 256 descriptors it watches the first 256
-  and looks again within 10 ms.
-- When a notifier or the timer fires, it runs every ready Bend computation up
-  to its next wait. Runs happen from ordinary event dispatch, never from inside
-  the dispatcher's own bookkeeping.
-- When the dispatcher wakes, it disarms the watches. A loop that never blocks
-  still lets Bend check its sources every 10 ms.
-
-Outside a Qt event loop `BendHost` does nothing; Bend's own IO loop is in
-charge. A computation run by `BendHost` may call Qt, including starting a
-nested event loop. Package operations that wait, such as `Future_X.await` and
-QML incubation waits, run a Qt event loop in the same way until their
-condition holds.
+Outside a Qt event loop, Bend schedules its own work. Entering `exec` or calling
+`processEvents` lets Qt dispatch timers, input and repaints. Inside the loop,
+the binding installs a `QSocketNotifier` for each file descriptor Bend is waiting on
+and a single-shot `QTimer` for the nearest deadline. When a descriptor is ready
+or the timer fires, the binding resumes Bend computations until they next wait.
+A long computation that never enters Qt's dispatcher delays Qt events.
 
 ## Handlers
 
-Qt calls Bend through handlers: a connected signal, a virtual method of an
-object made by `X.newOverride`, a std::function Qt stores (`X.methodWithHandler`),
-a QML bridge call, the message handler, a converter-state cleanup or an RHI
-cleanup or readback.
+A connection, override or stored function retains a checked token for its Bend handler.
+Calling the handler runs its effects inline, so it can call another Qt method before
+returning. Object arguments are borrowed for the call. Copy a value argument if it must
+outlive the handler. A signal can lend mutable storage, as when a network handler
+fills in a QAuthenticator before returning.
 
-A handler is a closed top-level function (or closed lambda) and a `Data` state
-value, passed as template arguments `~S` and `~f` with the state as the last
-value argument. A closed function is a static closure that can be applied any
-number of times. The C effect keeps the function and state in a handler table
-and gives Qt a generation-checked token. Every call receives its own unshared
-copy of the state. Qt gives the token back when the connection closes, the
-override object is destroyed or the stored function object is deleted; the
-state is then released. Handler parameters must be plain (no `+`), because
-Bend function types include parameter quantities.
+| Handler outcome | What Qt and the caller observe |
+| --- | --- |
+| Returns a value | Qt receives the result before the call completes. A virtual method with mutable reference outputs uses a generated reply record. |
+| Returns a failure | The active Bend-started Qt operation receives the first failure, including its code and message. A running binding-managed wait or event loop exits. |
+| Requests `Qt.Virtual.base` | Qt runs the base implementation. A pure virtual with no implementation fails the operation with ENOSYS. |
+| Parks | A void handler can resume later. A call requiring an immediate result fails with EWOULDBLOCK. A handler that finishes without a required answer yields ENODATA. |
 
-When Qt calls a handler, the payload converts the C++ arguments, and the
-effect builds the handler's IO action and steps it in place, as Bend's own loop
-steps a computation. No Bend evaluation is in progress while an effect or Qt
-runs, so this is the only evaluation on the stack. The handler's effects run
-inline as well. A handler may call Qt, and Qt may then run other handlers;
-invocations nest. `IO.spawn` inside a handler starts a computation that runs
-after the handler. Qt has the handler's answer before the C++ call returns, as
-with a C++ slot or override.
+Register a closed function and a `Data` state value. The function receives a
+copy of the state first, followed by Qt's arguments. For example, pass a QObject
+handle as state if the handler needs to update that object.
 
-Arguments are valid during the call. Value arguments are copies owned by the
-call, and object arguments are borrowed handles that stay checked until the
-handler has answered. A handler copies a value to keep it.
+| To handle | Registration and example |
+| --- | --- |
+| A signal | `Signal.connect(~signal, ~S, ~handler, sender, state)` returns a connection. Use `Signal.emit` with the same declaration to emit it. [Native signals](../examples/qt612/signals.bend) · [Bend-defined signals](../examples/qt612/custom-signals.bend) |
+| A virtual method | Create the object with `Type.newOverride`, then install the handler with `DeclaringClass.Virtual.method.handle(~S, ~handler, object, state)`. [Model overrides](../examples/qt612/callbacks.bend) · [Mutable reference results](../examples/qt612/mutable-callbacks.bend) |
+| A stored function | Use the method's `WithHandler` form. Qt retains the handler until it releases the stored function. [Stored functions](../scripts/fixtures/function-callbacks.bend) |
 
-Results and failures:
-
-- A virtual method handler returns the method's result; a signal with mutable
-  reference arguments returns their new values. The answer is copied or
-  adopted before the call's scope ends.
-- A handler that fails makes the Bend-started Qt operation during which Qt ran
-  it fail with the same code and message. The first failure is kept; later
-  ones in the same operation are dropped. For example, `QPushButton.click`
-  fails with 44 when its clicked handler fails with 44. A failure ends the
-  event loop that `exec` or `QEventLoop.exec` runs, and the package's own
-  waits, at once.
-- A virtual method handler that fails with ENOSYS (38, `Qt.Virtual.base`) runs
-  the C++ base implementation. A virtual without a handler does the same; a
-  pure virtual without one fails the current operation with ENOSYS.
-- A handler that finishes without an answer Qt needs fails with ENODATA.
-- A handler that must give Qt a value cannot wait (sleep, channel, socket).
-  When it parks, the Qt call fails with EWOULDBLOCK (11). A handler that returns
-  nothing may wait; its remainder continues as an ordinary Bend computation.
-
-```mermaid
-sequenceDiagram
-    participant B as Bend computation
-    participant E as C effect
-    participant Q as Qt
-    B->>E: QPushButton.click(button)
-    E->>Q: QAbstractButton::click()
-    Q->>E: clicked handler
-    E->>B: step the handler's IO action in place
-    B-->>E: Done or Fail
-    E-->>Q: return
-    Q-->>E: click() returns
-    E-->>B: Done, or the handler's failure
-```
+For a Bend-defined QML type, the schema declares its properties, methods and signals.
+Qt also has hooks for logging and application cleanup. [Types in QML](bend-qml-types.md) ·
+[Message handlers](../scripts/fixtures/message-handlers.bend) ·
+[Application cleanup](qt-convenience-apis.md#application-cleanup-callbacks)
 
 ## Other threads
 
-Bend code runs only on the main thread, and Bend works with objects that live
-there. A generated wrapper rejects a QObject owned by another thread with
-EXDEV (18), except for documented thread-safe operations. `QObject.moveToThread`
-and `QObject.deleteLater` are ordinary Qt methods.
-
-- **Signals.** Each connection has a context object on the main thread. Qt runs
-  the handler directly when the signal is emitted on the main thread and
-  through its queued delivery when it is emitted on another thread. Queued
-  emissions are delivered when the main thread runs a Qt event loop.
-- **Virtual methods.** A virtual method Qt calls on another thread is sent to
-  the main thread with a blocking queued call, and the calling thread waits for
-  the handler. The main thread must be inside a Qt event loop to take the call.
-  A main thread that is itself waiting for the calling thread never does. If
-  the main thread cannot take the call or the object is gone, the C++ base
-  implementation runs, or a default value for a pure virtual.
-- **Runtime-defined members.** Property reads, writes, metatype queries and
-  named methods called by an object's native owner thread use that same
-  blocking dispatch. Only the main thread accesses their registry and Bend
-  storage. The caller keeps its arguments alive until the answer returns.
-- **Rendering.** Scene-graph and render callbacks run Bend handlers only under
-  Qt Quick's main-thread render loop, which `Render.useGuiThread` selects before
-  any Quick window exists. On a render thread the C++ base implementation runs.
-- **Messages.** Messages logged on other threads, or while the message handler
-  itself runs, go to the previously installed handler.
-- **Releases.** Qt may drop a handler on another thread. The token is then
-  queued and given back to Bend at the next Qt operation on the main thread.
+- Cross-thread signals queue delivery to the Qt main loop. A synchronous virtual or runtime-defined property call from a worker can block waiting for the main thread. The main thread must be dispatching events for that call.
+- Ordinary QObject operations enforce thread affinity and can return EXDEV. If a virtual call cannot reach the main thread, Qt uses the base implementation or a default for a pure virtual.
+- Call `Render.useGuiThread` before creating a Quick window to run Bend scene-graph handlers. On a render thread, Qt uses the native base implementation.
+- Worker-thread log messages go to the previous message handler. Releases from a worker are queued for Bend on the main thread.
 
 ## Exit and stopping
 
-A Qt event loop ends the usual way, for example through
-`QCoreApplication.exit__Int32(code)`, which makes `QCoreApplication.exec`
-return `code`. A typical program connects a handler that calls it and then
-runs `exec`.
-
-The effect supplies the C `main` and renames Bend's generated entry point, so
-it can tear Qt down after Bend's main returns and before the C library runs its
-exit handlers. Teardown runs pending deferred deletions, closes every
-connection, releases the objects Bend still owns, destroys the application and
-collects again. No handler runs after Bend's main has returned. The process
-then exits with Bend's status.
-
-`IO.exit`, anywhere including inside a handler, ends the process the way a C++
-program calling `exit()` does: Qt is not torn down. A fatal Bend runtime error
-ends the process with status 1, also without teardown.
-[Bend fatal errors](https://github.com/bendlang/bend/blob/v2.0.40/bend2/comp.ts#L3576).
-
-Setting `BEND_QT_CHECK_SHUTDOWN` makes teardown print `QT612_SHUTDOWN_OK
-owned=0`, or report leaked owned entries and exit with status 126. This is a
-maintainer diagnostic for deliberate external cycles; teardown never forces
-deletion in an unsafe order to hide them.
+Returning from Bend's main triggers Qt teardown before C library exit handlers. Teardown
+drains deferred deletions, disconnects handlers and releases owned objects. Qt post routines
+can run during application destruction. `IO.exit` and fatal termination bypass normal
+teardown. Set `BEND_QT_CHECK_SHUTDOWN=1` to check for owned entries left at exit.
+[Application cleanup callbacks](qt-convenience-apis.md#application-cleanup-callbacks)
 
 ## Bend runtime interface
 
-The C effect uses Bend 2.0.40's native effect interface, which is version
-specific. It relies on these facts, checked against the generated runtime and
-by the integration tests:
+When upgrading Bend, check how the interpreter invokes closures, copies handler
+state and resumes waiting IO. The Action proofs cover returned results and
+composition. The scheduler needs a native integration test. [Proof boundary](action-proofs.md)
 
-- Effects run on the main thread from `io_step`, and no evaluation is active
-  while one runs, so an effect may step an IO action inline.
-- A closed lambda or top-level function passed to an effect is a static
-  closure that can be applied repeatedly. `Clo_apply` supplies the last
-  argument; the closure environment holds the others.
-- Reusing Data state held by native code requires `term_keep` and an unshared
-  top node rebuilt with `ctr_take`; `term_drop` releases it.
-- A waiting effect parks on `io_park` with a descriptor, event mask or
-  deadline; `io_wake_fd`, `io_runs`, `io_wait` and `io_step` let `BendHost`
-  watch and continue computations.
-- Bend 2.0.40 emits its generated `main` immediately after imported C, which
-  the `main` renaming depends on. This order is undocumented.
-  [Bend emission order](https://github.com/bendlang/bend/blob/v2.0.40/bend2/comp.ts#L5880).
-
-The generated runtime exposes no version macro, so the verification harness
-checks the Bend pin. Recheck these facts before upgrading Bend.
-
-## Generation from Shiboken
-
-PySide6 uses Shiboken's Clang-based ApiExtractor to read C++ declarations and
-an XML type system to describe binding choices: ownership rules, conversions,
-exclusions and injected code where C++ signatures are insufficient.
-[Type system](https://doc.qt.io/qtforpython-6/shiboken6_generator/typesystem.html),
-[QtWidgets policy](https://github.com/pyside/pyside-setup/blob/v6.12.0/sources/pyside6/PySide6/QtWidgets/typesystem_widgets_common.xml).
-
-Shiboken's own output is C++ for Python extension modules and has no Bend
-backend. The generator reuses the unmodified extractor through a custom driver
-and discovers classes from the pinned PySide type systems. Applicable ownership
-policy informs the Bend adapters; Python-specific conversions and injected code
-are not copied.
-[Generator implementation](https://github.com/pyside/pyside-setup/blob/v6.12.0/sources/shiboken6_generator/generator/main.cpp),
-[ApiExtractor](https://github.com/pyside/pyside-setup/blob/v6.12.0/sources/shiboken6_generator/ApiExtractor/apiextractor.h).
-
-Runtime QMetaObject reflection covers properties, signals and invokable
-methods, but it cannot enumerate or call ordinary C++ methods, and inline
-methods and template instantiations may have no exported symbol. The package
-therefore uses compiled C++ wrappers, as PySide does; the maintainer's C++
-compiler handles value layouts, calling conventions, templates and cleanup.
-[Shiboken considerations](https://doc.qt.io/qtforpython-6/shiboken6_generator/considerations.html).
+Also check where Bend emits imported C relative to `main`. The effect wraps
+that entry point so it can tear down Qt after Bend returns.
+[Effect implementation](../generator/templates/effects.c)
