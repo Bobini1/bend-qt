@@ -240,8 +240,9 @@ def compile_backend(source, qt, work, cxx, modules):
     # A fresh process prevents Qt from a previous generation satisfying imports.
     command([sys.executable, '-I', '-c',
              'import ctypes, os, sys\n'
-             'images = [ctypes.CDLL(p, mode=os.RTLD_NOW | os.RTLD_LOCAL) for p in sys.argv[2:]]\n'
-             'for name in sys.argv[1].split(): getattr(images[-1], name)',
+             'frameworks = [ctypes.CDLL(p, mode=os.RTLD_NOW | os.RTLD_GLOBAL) for p in sys.argv[2:-1]]\n'
+             'native = ctypes.CDLL(sys.argv[-1], mode=os.RTLD_NOW | os.RTLD_LOCAL)\n'
+             'for name in sys.argv[1].split(): getattr(native, name)',
              ' '.join(EXPORTS), *binaries, native])
     undefined = sorted(command([tools / 'llvm-nm', '-uj', native]).stdout.splitlines())
     embedded, loader, payload = embed(native, frameworks, target)

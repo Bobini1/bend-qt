@@ -19,6 +19,13 @@ static void *bqt_darwin_core_handle;
 static char bqt_darwin_framework_dir[PATH_MAX];
 static char bqt_darwin_runtime_root[PATH_MAX];
 
+// Qt frameworks share weak C++ definitions (including metatype singletons).
+// dyld excludes RTLD_LOCAL images when coalescing those definitions. RTLD_FIRST
+// still limits explicit handle lookups to the requested image.
+static void *bqt_darwin_open_framework(const char *path) {
+    return dlopen(path, RTLD_NOW | RTLD_GLOBAL | RTLD_FIRST);
+}
+
 // dyld can reuse an already-loaded install name, including when a framework
 // was loaded through a different path. Check before loading another copy and
 // again afterwards to catch a framework search override.
@@ -63,8 +70,8 @@ static const char *bqt_darwin_core(void **library) {
             const char *error = bqt_darwin_check_image(relative, path);
             if (error) return error;
         }
-        void *core = dlopen(path, RTLD_NOW | RTLD_LOCAL | RTLD_FIRST);
-        if (!core && (!root || !*root)) core = dlopen(relative, RTLD_NOW | RTLD_LOCAL | RTLD_FIRST);
+        void *core = bqt_darwin_open_framework(path);
+        if (!core && (!root || !*root)) core = bqt_darwin_open_framework(relative);
         if (!core) return dlerror();
 
         // Discover the actual framework directory even when dyld found QtCore
@@ -123,7 +130,7 @@ static const char *bqt_darwin_load_frameworks(const char *const *names) {
         if (length < 0 || (size_t)length >= sizeof path) return "Qt framework path is too long";
         error = bqt_darwin_check_image(*names, path);
         if (error) return error;
-        if (!dlopen(path, RTLD_NOW | RTLD_LOCAL | RTLD_FIRST)) return dlerror();
+        if (!bqt_darwin_open_framework(path)) return dlerror();
         error = bqt_darwin_check_image(*names, path);
         if (error) return error;
     }

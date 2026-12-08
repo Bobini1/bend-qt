@@ -74,6 +74,8 @@ def main():
          '--output', package],
     ]
     if package_target.is_macos(args.target):
+        commands.insert(1, [sys.executable, 'scripts/check-qt-macho.py', '--frameworks', qt,
+                            '--profile', profile / 'profile.json'])
         # Exercise the loader rules on an actual partition of this generation.
         commands.append([sys.executable, 'scripts/check-qt-macho.py', '--work',
                          work / 'generation/modules/NetworkAuth'])
