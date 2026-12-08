@@ -263,6 +263,23 @@ def synthetic():
                                              'find()': ('QFoo.size', 'self () -> Bool')}})
     raises(lambda: run([entry('QFoo', size, 'Int32'), entry('QFoo', find_none, 'Bool')], corrupt), ValueError, 'Duplicate public name')
     cases.append('a lock cannot give two C++ functions one name')
+
+    def pixel_overloads(unsigned, lock):
+        f = fn('QGL', 'upload', [(unsigned, unsigned, 0, 'U32', ''),
+                                  ('const void*', 'void', 1, 'QByteArray', '')])
+        m = entry('QGL', f)
+        g = FakeGenerator([m])
+        names.assign(g, lock)
+        g.methods.append(dict(m, args=[m['args'][0], {'bend': 'GLBufferOffset'}],
+                              bend_name=m['bend_name'] + '_bufferOffset', pixel_buffer_alternative=[1]))
+        names.finalize(g, lock)
+
+    lock = names.NameLock()
+    pixel_overloads('uint', lock)
+    pixel_overloads('uint32_t', lock)
+    expect({row[3] for row in lock.carried} == {'QGL.upload', 'QGL.upload_bufferOffset'}, lock.carried)
+    expect(not lock.unacknowledged(), lock.unacknowledged())
+    cases.append('pixel-buffer adapters follow their source overload across platform typedef spellings')
     cases += families()
     return cases
 

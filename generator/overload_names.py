@@ -499,9 +499,22 @@ def finalize(g, lock):
         if name in seen:
             raise ValueError(f'Duplicate public name {name}: {seen[name]}, {k}')
         seen[name] = k
+    # Pixel-buffer adapters are expanded after their source overloads are
+    # named. If a source overload carried its lock across a typedef spelling
+    # change, its adapter can follow that same source and argument positions.
+    carried_sources = {(owner, old): new for owner, old, new, _ in lock.carried}
     for owner, rows in lock.names.items():
         for k, (name, old_shape) in list(rows.items()):
             now = current.get((owner, k))
+            if now is None:
+                source, marker, positions = k.partition(' /bufferOffset')
+                new_source = carried_sources.get((owner, source))
+                if marker and new_source:
+                    replacement = new_source + marker + positions
+                    if replacement not in rows and current.get((owner, replacement)) == (name, old_shape):
+                        rows[replacement] = rows.pop(k)
+                        lock.carried.append((owner, k, replacement, name))
+                        continue
             if now is not None:
                 if now[0] != name:
                     raise AssertionError(f'Locked name {name} would now mean {now[0]} ({k})')
