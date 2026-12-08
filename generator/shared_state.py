@@ -18,7 +18,7 @@ import subprocess
 import sys
 import time
 
-from public_records import Clang, Cursor, Location, String, Type
+from public_records import Clang, Cursor, Location, String, Type, libclang_flags
 from native_shards import Range
 
 
@@ -145,12 +145,9 @@ def _transform(path, flags, *, external=None, save_pch=None, visibility=None):
             visit(child, templated=is_template, owned=True)
 
     try:
-        clang.index = clang.createIndex(0, 0)
-        arguments = (c_char_p * len(flags))(*(str(flag).encode() for flag in flags))
         # Bodies are needed: declaration-only analysis cannot distinguish a
         # reference to a registry from a shadowing argument or member.
-        clang.tu = clang.parseTranslationUnit(clang.index, str(path).encode(), arguments,
-                                              len(flags), None, 0, 0x10 if save_pch else 0)
+        clang.translation_unit(path, flags, 0x10 if save_pch else 0)
         if not clang.tu:
             raise RuntimeError('Cannot analyse partitioned native runtime storage')
         errors = []
@@ -291,7 +288,7 @@ def _digest(path):
 def _analysis_inputs(path, flags, cxx):
     # Preprocess every time: a newly shadowing include must invalidate a cache
     # even when all files in the previous dependency list are unchanged.
-    result = subprocess.run([cxx, *flags, '-M', '-MT', 'bqt-state', str(path)],
+    result = subprocess.run([cxx, *libclang_flags(flags), '-M', '-MT', 'bqt-state', str(path)],
                             capture_output=True, text=True, check=True)
     paths = shlex.split(result.stdout.replace('\\\n', '').partition(':')[2])
     dependencies = {str(Path(name).resolve()): _digest(name) for name in sorted(set(paths))}

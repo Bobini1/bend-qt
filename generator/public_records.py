@@ -31,6 +31,17 @@ def libclang_path():
     return find_library('clang-19') or '/usr/lib/llvm-19/lib/libclang.so'
 
 
+def libclang_flags(flags):
+    if sys.platform != 'darwin':
+        return flags
+    # libclang is loaded into Python, so it cannot use a clang executable's
+    # location to find its builtin headers. Use the same LLVM 19 installation.
+    resource = Path(libclang_path()).parent / 'clang' / '19'
+    if not (resource / 'include/stdarg.h').is_file():
+        raise RuntimeError(f'Missing LLVM 19 builtin headers in {resource / "include"}')
+    return [*flags, '-resource-dir', str(resource)]
+
+
 class Clang:
     def __init__(self):
         self.lib = CDLL(libclang_path())
@@ -108,10 +119,13 @@ class Clang:
         file = c_void_p(); line = c_uint(); column = c_uint(); offset = c_uint()
         self.getSpellingLocation(self.getCursorLocation(cursor), byref(file), byref(line), byref(column), byref(offset))
         return self.string(self.getFileName(file)) if file else '', line.value
-    def parse(self, header, flags):
+    def translation_unit(self, header, flags, options=0):
+        flags = libclang_flags(flags)
         self.index = self.createIndex(0, 0)
-        argv = (c_char_p * len(flags))(*(x.encode() for x in flags))
-        self.tu = self.parseTranslationUnit(self.index, str(header).encode(), argv, len(flags), None, 0, 0)
+        argv = (c_char_p * len(flags))(*(str(flag).encode() for flag in flags))
+        self.tu = self.parseTranslationUnit(self.index, str(header).encode(), argv, len(flags), None, 0, options)
+    def parse(self, header, flags):
+        self.translation_unit(header, flags)
         if not self.tu: raise RuntimeError('libclang could not parse public record headers')
         errors = []
         for i in range(self.getNumDiagnostics(self.tu)):

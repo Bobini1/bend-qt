@@ -4,7 +4,7 @@ Only maintainer compilation changes. The partial-linked object still feeds the
 same two-export ELF payload and stock Bend consumer effect.
 """
 import argparse
-from ctypes import Structure, byref, c_char_p, c_uint, c_void_p
+from ctypes import Structure, byref, c_uint, c_void_p
 import hashlib
 import json
 import os
@@ -111,11 +111,9 @@ def inline_runtime(header, flags):
     edits = []
     facts = []
     try:
-        clang.index = clang.createIndex(0, 0)
-        argv = (c_char_p * len(flags))(*(value.encode() for value in flags))
         # Skip function bodies only in this declaration-analysis pass. PCH and
         # object compilation still parse and compile every selected body.
-        clang.tu = clang.parseTranslationUnit(clang.index, str(header).encode(), argv, len(flags), None, 0, 0x40)
+        clang.translation_unit(header, flags, 0x40)
         if not clang.tu:
             raise RuntimeError('Unable to analyse shared native declarations')
         errors = []
