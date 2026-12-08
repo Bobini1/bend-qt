@@ -12,6 +12,7 @@ import re
 import subprocess
 import sys
 import output_files
+import package_target
 import portable_paths
 
 from backend import command, compile_backend, validate_backend
@@ -1404,6 +1405,9 @@ class Generator:
 def generation_inputs(profile):
     files = [ROOT / 'LICENSE', *HERE.glob('*.py'), *HERE.glob('*.cpp'), *HERE.glob('*.h'), HERE / 'qt_targets.json',
              HERE / 'CMakeLists.txt', *HERE.glob('templates/*'), *profile.glob('*')]
+    target = package_target.host()
+    if target != package_target.LINUX:
+        files.append(profile / target / 'names.lock.json')
     return {str(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path):
             hashlib.sha256(path.read_bytes()).hexdigest()
             for path in sorted(set(files)) if path.is_file()}
@@ -1462,10 +1466,10 @@ def extract_api(args, profile, modules, work):
         args.pyside_source, args.qt_prefix, modules, work, limited_abi=profile.get('limited_abi', False))
     logdir = work / 'extractor'
     logdir.mkdir(exist_ok=True)
-    include_paths = [args.qt_prefix / 'include', args.qt_prefix / 'mkspecs/linux-g++']
-    include_paths += [args.qt_prefix / 'include' / module for module in modules]
-    from backend import versioned_include_paths
-    include_paths += versioned_include_paths(args.qt_prefix, modules)
+    from backend import qt_include_flags
+    # Shiboken and libclang must see the same headers and framework roots.
+    include_paths = [flag[2:] if flag.startswith('-I') else flag
+                     for flag in qt_include_flags(args.qt_prefix, modules)]
     extracted = command([args.extractor, headers, typesystem, work / 'api.json', logdir, *include_paths], env=extraction_env)
     (work / 'extraction.log').write_text(extracted.stdout + extracted.stderr)
     api = json.loads((work / 'api.json').read_text())
@@ -1590,12 +1594,13 @@ def coverage_report(generator, api, profile, license_report, runtime_bundle, lif
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", type=Path, default=HERE / "qt612")
-    parser.add_argument("--qt-prefix", type=Path, default=CACHE / "Qt/6.12.0/gcc_64")
-    parser.add_argument("--extractor", type=Path, default=CACHE / "build/bend-qt-extract")
+    parser.add_argument("--target", choices=package_target.TARGETS, help="Native package to build (defaults to this runner)")
+    parser.add_argument("--qt-prefix", type=Path)
+    parser.add_argument("--extractor", type=Path)
     parser.add_argument("--pyside-source", type=Path, default=CACHE / "pyside-setup")
-    parser.add_argument("--output", type=Path, default=ROOT / "packages/qt612")
-    parser.add_argument("--work", type=Path, default=ROOT / "build/qt612")
-    parser.add_argument("--cxx", default="clang++-19")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--work", type=Path)
+    parser.add_argument("--cxx")
     parser.add_argument('--runtime-manifest', type=Path,
                         help='Byte-pinned runtime files, notices and matching source-delivery artifacts for a bundled distribution')
     mode = parser.add_mutually_exclusive_group()
@@ -1607,6 +1612,10 @@ def main():
     parser.add_argument('--reviewed-name-removals', type=Path,
                         help='Reject removals outside this reviewed [owner, public_name] inventory before acknowledgement or native compilation')
     args = parser.parse_args()
+    try:
+        package_target.configure(args, ROOT, CACHE)
+    except ValueError as error:
+        parser.error(str(error))
     if args.extract_only and (args.acknowledge_removed_names or args.reviewed_name_removals):
         parser.error('Name-lock review applies to binding generation, not --extract-only')
     reviewed_digest = None
@@ -1616,9 +1625,13 @@ def main():
     source_inputs = generation_inputs(args.profile)
     extraction_source_inputs = extraction_inputs(args.profile)
     profile = json.loads((args.profile / "profile.json").read_text())
+    if args.target != package_target.LINUX:
+        if profile['minimum_qt'] != '6.12.0':
+            parser.error(f'The {args.target} backend targets Qt 6.12.0')
+        profile['package_name'] = profile.get('package_name', 'qt') + '-' + args.target
     runtime_release_inputs = None
     if not (args.extract_only or args.emit_only or args.syntax_only):
-        if profile.get('license_flavor') and not args.runtime_manifest:
+        if args.target == package_target.LINUX and profile.get('license_flavor') and not args.runtime_manifest:
             raise ValueError('A distributable Qt profile requires --runtime-manifest with verified bundled runtime, notices and corresponding source artifacts')
         if args.runtime_manifest:
             import runtime_release
@@ -1642,7 +1655,8 @@ def main():
     if args.extract_only:
         if extraction_inputs(args.profile) != extraction_source_inputs:
             raise RuntimeError('Extraction inputs changed; the API snapshot is stale')
-        names = ('api.json', 'headers.h', 'typesystem.xml', 'upstream.json',
+        json_write(args.work / 'module-plan.json', [])
+        names = ('module-plan.json', 'api.json', 'headers.h', 'typesystem.xml', 'upstream.json',
                  'qobject-interfaces.json', 'qio-pipe.json')
         json_write(args.work / 'extraction.json', dict(
             schema=1, verification_complete=True, source_sha256=extraction_source_inputs,
@@ -1652,7 +1666,7 @@ def main():
         print('API extraction written without binding collection or native wrapper compilation')
         return
     measured_traits = native_objects.refine_traits(api, args.qt_prefix, modules, args.work, args.cxx)
-    generator = Generator(api, profile, overload_names.NameLock.load(args.profile / 'names.lock.json'))
+    generator = Generator(api, profile, package_target.name_lock(args.profile, args.target))
     lifetime_policy = evaluate_tables(args.work)
     generator.collect()
     callbacks.prepare(generator)
@@ -1692,14 +1706,11 @@ def main():
             raise RuntimeError('Native proxy trait count differs from the extracted proxy inventory')
         generator.callback_native_constructible = dict(zip(
             (c['name'] for c in generator.callback_classes), proxy_traits))
-    additional = [module for module in modules if module not in ("QtCore", "QtGui", "QtWidgets")]
-    libraries = [f"    void *libraries[{len(additional) + 1}] = {{lib}};"]
-    for i, module in enumerate(additional, 1):
-        libraries += [f'    libraries[{i}] = dlopen("libQt6{module[2:]}.so.6", RTLD_NOW | RTLD_LOCAL);',
-                      f'    if (!libraries[{i}]) return dlerror();']
-    c = (HERE / "templates/effects.c").read_text()
+    from target_templates import effect_template, installed_libraries
+    c = effect_template(args.target)
+    libraries = installed_libraries(args.target, modules)
     for key, value in (("ABI", abi), ("ASSEMBLY", assembly), ("IMPORTS", imports),
-                       ("LIBRARIES", "\n".join(libraries)), ("EFFECTS", effects)):
+                       ("LIBRARIES", libraries), ("EFFECTS", effects)):
         c = c.replace("// @" + key + "@", value)
     runtime_bundle = None
     if runtime_release_inputs:
@@ -1741,6 +1752,7 @@ def main():
     # The lock is a generation input, so it changes only after a complete
     # build. The next generation reads exactly these names.
     lock = generator.name_lock
+    lock.path.parent.mkdir(parents=True, exist_ok=True)
     lock.write()
     # The completed lock records the names actually emitted above. Keep its
     # incoming identity too, while making current-artifact checks compare with
@@ -1751,7 +1763,7 @@ def main():
            for path in source_inputs.keys() | completed_inputs.keys() if path != lock_key):
         raise RuntimeError('Generator inputs changed while completing the name lock')
     dependency_manifests = list(dict.fromkeys(backend.get('native_dependency_manifests', [])))
-    json_write(args.work / "generation.json", {"generated_sha256": hashes, "source_sha256": completed_inputs,
+    json_write(args.work / "generation.json", {"generated_sha256": hashes, "source_sha256": completed_inputs, "target": args.target,
                                              "runtime_release_manifest": str(args.runtime_manifest.resolve()) if args.runtime_manifest else None,
                                              "input_name_lock_sha256": source_inputs.get(lock_key), "qt": api["qt_headers"],
                                              "extractor": api["extractor"], "profile": profile,

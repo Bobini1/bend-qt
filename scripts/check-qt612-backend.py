@@ -12,6 +12,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'generator'))
 from backend import compile_backend
+import linux_elf
+import package_target
 
 
 def run(args, **kwargs):
@@ -140,9 +142,32 @@ def check_module_cache(binary, cache):
     assert result.returncode == 125 and 'HOME' in result.stdout, result.stdout
 
 
+def check_elf_abi(native, payload, target):
+    metadata = json.loads(run(['llvm-readobj-19', '--elf-output-style=JSON', '--relocations', native]))[0]
+    assert linux_elf.validate_relocations(metadata, target) == payload['relocations']
+    [other] = set(linux_elf.ABIS) - {target}
+    try:
+        linux_elf.validate_relocations(metadata, other)
+    except RuntimeError as error:
+        assert 'Unexpected ELF format' in str(error), error
+    else:
+        raise AssertionError(f'Accepted {target} payload for {other}')
+    # A copy relocation is valid ELF, but outside the binding's supported ABI.
+    relocation = next(item['Relocation'] for section in metadata['Relocations'] for item in section['Relocs'])
+    relocation['Type']['Name'] = 'R_AARCH64_COPY' if target == package_target.LINUX_ARM64 else 'R_X86_64_COPY'
+    try:
+        linux_elf.validate_relocations(metadata, target)
+    except RuntimeError as error:
+        assert relocation['Type']['Name'] in str(error), error
+    else:
+        raise AssertionError('Accepted an unsupported ELF relocation')
+
+
 def main():
+    target = package_target.host()
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--qt-root', type=Path, default=Path.home() / '.cache/bend-qt-generator/Qt/6.12.0/gcc_64')
+    parser.add_argument('--qt-root', type=Path,
+                        default=Path.home() / '.cache/bend-qt-generator/Qt/6.12.0' / package_target.qt_kit(target))
     parser.add_argument('--work', type=Path, default=ROOT / 'build/qt612/backend-test')
     args = parser.parse_args()
     work = args.work.resolve()
@@ -152,6 +177,7 @@ def main():
     source.write_text(NATIVE)
     header.write_text('#define CACHE_VALUE 19\n')
     first, _, first_receipt = compile_backend(source, args.qt_root, work, 'clang++-19', ['QtCore'])
+    check_elf_abi(work / 'native.so', first_receipt['payload'], target)
     binary, cache, dependencies = check_consumer(work, first, 19)
     check_module_cache(binary, cache)
     second, _, second_receipt = compile_backend(source, args.qt_root, work, 'clang++-19', ['QtCore'])
@@ -190,7 +216,8 @@ def main():
     receipt = dict(first=first_receipt['payload'], consumer_dependencies=dependencies,
         unchanged_cache_hit=True, changed_header_invalidates=True, module_cache=dict(
             stat_stamp=True, rewritten=['content', 'mode', 'symlink'], concurrent_first_starts=16, needs_home=True),
-        corruption_rejected=True, missing_symbol_rejected=True,
+        corruption_rejected=True, missing_symbol_rejected=True, wrong_architecture_rejected=True,
+        unsupported_relocation_rejected=True,
         constructors=True, exceptions=True, rtti=True, thread_local_storage=True)
     (work / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
     print('PASS embedded ELF: static initialization, exceptions, RTTI, per-thread TLS, cache invalidation, '

@@ -48,33 +48,8 @@ if [[ ! -x "$qt/bin/qt-cmake" || ! -f "$qt/lib/libicui18n.so.73" ]]; then
     "$cache/venv/bin/aqt" install-qt linux desktop "$version" "$arch" \
         --archives qtbase icu --outputdir "$cache/Qt"
 fi
-if [[ "$base_only" == 0 && ! -f "$qt/include/QtQuick/QtQuick" ]]; then
-    "$cache/venv/bin/aqt" install-qt linux desktop "$version" "$arch" \
-        --archives qtdeclarative --outputdir "$cache/Qt"
-fi
-if [[ "$base_only" == 0 ]] && ! python3 - "$root/generator/qt612/profile.json" "$qt" "$root/generator/qt_targets.json" "$version" <<'PY'
-import json, sys
-from pathlib import Path
-profile, qt = Path(sys.argv[1]), Path(sys.argv[2])
-unavailable = json.load(open(sys.argv[3]))[sys.argv[4]]['unavailable_modules']
-sys.exit(any(not (qt / 'include' / name / name).exists()
-             for name in json.loads(profile.read_text())['qt_modules'] if name not in unavailable))
-PY
-then
-    canvas=(); [[ "$version" == 6.10.3 ]] || canvas=(qtcanvaspainter)
-    "$cache/venv/bin/aqt" install-qt linux desktop "$version" "$arch" \
-        --archives qtbase qtdeclarative qtsvg qttools icu \
-        --modules qt3d "${canvas[@]}" qtcharts qtconnectivity qtdatavis3d \
-        qtgraphs qthttpserver qtlocation qtmultimedia qtnetworkauth qtpdf \
-        qtpositioning qtquick3d qtquicktimeline qtremoteobjects qtscxml qtsensors qtserialbus \
-        qtserialport qtshadertools qtspeech qtwebchannel qtwebengine \
-        qtwebsockets qtwebview --outputdir "$cache/Qt"
-fi
-if [[ "$base_only" == 0 && ! -f "$qt/lib/libQt6QuickTimeline.so.6" ]]; then
-    # Quick3D's asset importer links this QML runtime dependency even though
-    # PySide has no separate C++ type-system module for it.
-    "$cache/venv/bin/aqt" install-qt linux desktop "$version" "$arch" \
-        --noarchives --modules qtquicktimeline --outputdir "$cache/Qt"
+if [[ "$base_only" == 0 ]]; then
+    bash "$root/scripts/setup-qt-modules.sh" "$cache/venv/bin/aqt" linux "$arch" "$qt"
 fi
 source="$cache/pyside-setup"
 build="$cache/build"

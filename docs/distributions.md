@@ -1,10 +1,14 @@
 # Qt package distributions
 
-The release plan is one versioned `bend-qt-bindings` package containing separately retained
+The Linux x86-64 release plan is one versioned `bend-qt-bindings` package containing separately retained
 and loaded native modules, following the module-based approach used by PySide.
 A Core-only application must not retain or load a GPL-only Qt module. Calling
 an API or declaring a type from a module must retain that module and its actual
 dependencies. QML-only module use also needs an explicit deployment dependency.
+
+Linux ARM64 and both macOS architectures use separate packages with an installed
+Qt 6.12.0. Each target has its own native payload and Hub content ID.
+[Native packages and CI checks](native-targets.md)
 
 The shared group holds Qt Core and the modules that need no GUI (Concurrent,
 D-Bus, Network, QML, Remote Objects, SCXML, WebChannel, WebSockets and XML).

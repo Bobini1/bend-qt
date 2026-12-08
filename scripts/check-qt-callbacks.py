@@ -21,10 +21,11 @@ import callbacks
 import native_objects
 import representations
 import overload_names
+import package_target
 from generate import Generator
 from adapters import native_header_support
 from lifetime import evaluate_tables, cpp_tables
-from backend import compile_backend, versioned_include_paths
+from backend import compile_backend, compiler_flags
 from upstream import prepare as prepare_upstream
 from module_partitions import production_extraction, qualify
 import qt_targets
@@ -47,6 +48,7 @@ EXAMPLES = [('callbacks', 'QT612_CALLBACKS_OK'), ('qml-types', 'QT612_QML_TYPES_
 
 # Fixture, marker, and what it needs: Qt modules, or 'rhi'.
 FIXTURES = [
+    ('target-callbacks', 'QT612_TARGET_CALLBACKS_OK native_signal=1 qml_constructor=1 qml_extension=1', ()),
     ('renderer-interface-views', 'QT_RENDERER_INTERFACE_VIEWS_OK', ()),
     ('action-scopes', 'QT612_ACTION_SCOPES_OK', ()),
     ('resource-growth', 'QT612_RESOURCE_GROWTH_OK', ()),
@@ -1716,7 +1718,7 @@ def emit_probes(g, probes, selected):
         g.emit_effect(public, params, result, operation, has_self=has_self)
 
 
-def runtime_checks(work, qt, programs, jobs=2):
+def runtime_checks(work, qt, programs, jobs=2, package=None):
     spec = importlib.util.spec_from_file_location('qt612_checks', ROOT / 'scripts/check-qt612.py')
     checks = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(checks)
@@ -1724,8 +1726,10 @@ def runtime_checks(work, qt, programs, jobs=2):
         'expected_programs': [p[0] for p in programs]}, indent=2) + '\n')
     render_env = dict(QT_QUICK_BACKEND='', QSG_RHI_BACKEND='opengl',
                       QT_QPA_PLATFORM='xcb', LIBGL_ALWAYS_SOFTWARE='1')
-    receipt = checks.check_package(work, programs, os.environ.copy(), [qt], work / 'consumer', jobs=jobs,
+    receipt = checks.check_package(package or work, programs, os.environ.copy(), [qt], work / 'consumer',
+                                  jobs=jobs, full_distribution=package is not None,
                                   runtime_overrides={name: render_env for name in ('scenegraph-material-render', 'scenegraph-material-instances')})
+    receipt['consumer_target'] = package_target.host()
     receipt['expected_programs'] = [p[0] for p in programs]
     receipt['fixture_sha256'] = {name: hashlib.sha256(source.encode()).hexdigest()
                                  for name, source, marker in programs}
@@ -1759,12 +1763,18 @@ def runtime_checks(work, qt, programs, jobs=2):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--qt-root', type=Path, default=Path.home() / '.cache/bend-qt-generator/Qt/6.12.0/gcc_64')
-    parser.add_argument('--work', type=Path, default=ROOT / 'build/qt612/callbacks')
+    target_platform = package_target.host()
+    macos = package_target.is_macos(target_platform)
+    default_work = ROOT / 'build' / package_target.directory('qt612', target_platform)
+    default_kit = Path.home() / '.cache/bend-qt-generator/Qt/6.12.0' / package_target.qt_kit(target_platform)
+    parser.add_argument('--qt-root', type=Path, default=default_kit)
+    parser.add_argument('--work', type=Path, default=default_work / 'callbacks')
     parser.add_argument('--syntax-only', action='store_true')
     parser.add_argument('--emit-only', action='store_true')
     parser.add_argument('--skip-runtime', action='store_true')
     parser.add_argument('--runtime-only', action='store_true')
+    parser.add_argument('--package', type=Path,
+                        help='Run the public target-callbacks fixture against a complete generated distribution')
     parser.add_argument('--only', action='append', default=[], help='Run only the named fixture; may be repeated')
     parser.add_argument('--skip-examples', action='store_true', help='Leave out the handler examples from examples/qt612')
     parser.add_argument('--jobs', type=int, default=2)
@@ -1774,13 +1784,21 @@ def main():
     parser.add_argument('--proxy-class', action='append', default=[], help='Also emit these override classes')
     parser.add_argument('--rhi', action='store_true', help='Include the version-bound RHI classes for lifecycle checks')
     parser.add_argument('--all-features', action='store_true', help='Run every fixture from one production extraction')
-    parser.add_argument('--source-work', type=Path, default=ROOT / 'build/qt612', help='Production generation directory; separately extracted groups supply their modules')
+    parser.add_argument('--source-work', type=Path, default=default_work, help='Production generation directory; separately extracted groups supply their modules')
     parser.add_argument('--name-lock', type=Path, help='Use the name inventory of an alternate generation profile')
     parser.add_argument('--minimal-signal-codecs', action='store_true',
                         help='Focused control only: emit primitive and fixture-referenced signal codecs')
+    parser.add_argument('--pyside-source', type=Path, help='Pinned PySide checkout used for the API extraction')
     args = parser.parse_args()
+    cxx = 'clang++' if macos else 'clang++-19'
     args.work = args.work.resolve()
     args.work.mkdir(parents=True, exist_ok=True)
+    if args.package:
+        if not args.runtime_only or args.only not in ([], ['target-callbacks']):
+            parser.error('--package requires --runtime-only and runs the target-callbacks fixture')
+        programs = runtime_programs(['target-callbacks'], [], False, False)
+        runtime_checks(args.work, args.qt_root, programs, args.jobs, package=args.package.resolve())
+        return
     if args.all_features:
         args.rhi = args.sql_signals = True
         args.module = list(dict.fromkeys([*args.module, *SUITE_MODULES]))
@@ -1800,7 +1818,7 @@ def main():
     if upstream['commit'] != target['shiboken_commit']:
         raise ValueError('The extraction does not match the pinned PySide source')
     headers, _, modules, _, _ = prepare_upstream(
-        Path.home() / '.cache/bend-qt-generator' / ('pyside-setup' if version == qt_targets.DEFAULT else 'pyside-setup-' + version), args.qt_root,
+        args.pyside_source or Path.home() / '.cache/bend-qt-generator' / ('pyside-setup' if version == qt_targets.DEFAULT else 'pyside-setup-' + version), args.qt_root,
         list(dict.fromkeys([*profile['qt_modules'], *extra_modules])), args.work, limited_abi=args.rhi)
     api, extracted, extraction_files, namespaces = production_extraction(snapshot, modules)
     missing = set(modules) - set(extracted)
@@ -1848,7 +1866,7 @@ def main():
         'fixture_headers_sha256': hashlib.sha256(coherent_headers.encode()).hexdigest(),
         'expected_programs': [p[0] for p in programs]
     }, indent=2) + '\n')
-    native_objects.refine_traits(api, args.qt_root, profile['qt_modules'], args.work, 'clang++-19')
+    native_objects.refine_traits(api, args.qt_root, profile['qt_modules'], args.work, cxx)
     name_lock = overload_names.NameLock.load(args.name_lock) if args.name_lock else None
     if name_lock: name_lock.path = None  # Focused checks never write a production lock.
     generator = Generator(api, profile, name_lock)
@@ -2044,23 +2062,17 @@ static RemoteProbe *probe_remote;
     # Keep the complete transport inputs with a reviewable emit-only snapshot.
     # Packaging it later must use the operation table that produced qt.bend.
     modules = profile['qt_modules']
-    additional = [module for module in modules if module not in ('QtCore', 'QtGui', 'QtWidgets')]
-    libraries = [f'    void *libraries[{len(additional) + 1}] = {{lib}};']
-    for i, module in enumerate(additional, 1):
-        libraries += [f'    libraries[{i}] = dlopen("libQt6{module[2:]}.so.6", RTLD_NOW | RTLD_LOCAL);',
-                      f'    if (!libraries[{i}]) return dlerror();']
+    from target_templates import effect_template, installed_libraries
+    libraries = installed_libraries(target_platform, modules)
     (args.work / 'abi.h').write_text(abi)
     (args.work / 'effects.generated.c').write_text(effects)
-    (args.work / 'libraries.generated.c').write_text('\n'.join(libraries))
-    effect = (ROOT / 'generator/templates/effects.c').read_text()
+    (args.work / 'libraries.generated.c').write_text(libraries)
+    effect = effect_template(target_platform)
     (args.work / 'effects.template.c').write_text(effect)
     if args.emit_only:
         return
     if args.syntax_only:
-        flags = ['clang++-19', '-std=c++17', '-fsyntax-only', '-ferror-limit=0', '-fexceptions', '-frtti',
-                 '-I' + str(args.qt_root / 'include'), '-I' + str(args.qt_root / 'mkspecs/linux-g++')]
-        flags += ['-I' + str(args.qt_root / 'include' / module) for module in modules]
-        flags += ['-I' + str(path) for path in versioned_include_paths(args.qt_root, modules)]
+        flags = [*compiler_flags(args.qt_root, cxx, modules), '-fsyntax-only']
         if '// BQT_AUXILIARY_BEGIN ' in source:
             import native_shards
             try:
@@ -2081,7 +2093,7 @@ static RemoteProbe *probe_remote;
     # The object compiler validates all selected bodies. A separate syntax pass
     # would repeat the expensive frontend work before producing the same objects.
     try:
-        assembly, imports, metadata = compile_backend(args.work / 'wrappers.cpp', args.qt_root, args.work, 'clang++-19', modules)
+        assembly, imports, metadata = compile_backend(args.work / 'wrappers.cpp', args.qt_root, args.work, cxx, modules)
     except subprocess.CalledProcessError as error:
         (args.work / 'backend-error.log').write_text(error.stdout + error.stderr)
         raise
@@ -2092,7 +2104,7 @@ static RemoteProbe *probe_remote;
             raise RuntimeError('The compiled override inventory has the wrong length')
         generator.callback_native_constructible = dict(zip((c['name'] for c in generator.callback_classes), measured))
         (args.work / 'callbacks.json').write_text(json.dumps(callbacks.inventory(generator), indent=2) + '\n')
-    for key, value in [('ABI', abi), ('ASSEMBLY', assembly), ('IMPORTS', imports), ('LIBRARIES', '\n'.join(libraries)), ('EFFECTS', effects)]:
+    for key, value in [('ABI', abi), ('ASSEMBLY', assembly), ('IMPORTS', imports), ('LIBRARIES', libraries), ('EFFECTS', effects)]:
         effect = effect.replace('// @' + key + '@', value)
     (args.work / 'qt.c').write_text(effect)
     print('PASS dlopen packaging: override classes and handler transport', flush=True)

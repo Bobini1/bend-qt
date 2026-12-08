@@ -57,7 +57,7 @@ static bool add(BqtRequest *r) {
     if (!application && !shutdown_host)
         return fail(r, ESHUTDOWN, "The Qt application has ended");
     auto state = std::make_unique<State>();
-    state->function = NativeFunctionCallbacks::closure<QtCleanUpFunction>(r, state.get(), reinterpret_cast<void *>(&invoke), false);
+    state->function = NativeFunctionCallbacks::closure<QtCleanUpFunction>(r, state.get(), BQT_CALLBACK_TARGET(&invoke, false));
     if (r->error) return true;
     auto view = std::make_unique<View>(View{state.get()});
     // Stable tombstones keep every published native function pointer valid.

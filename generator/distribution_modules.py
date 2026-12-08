@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+import package_target
 from portable_paths import portable
 from qt_licenses import Inventory, allows
 
@@ -341,7 +342,6 @@ def generate(args, profile, source_inputs, prepared_release):
     import module_partitions
     import native_objects
     import output_files
-    import overload_names
     import qt_targets
     import runtime_release
     from backend import compiler_flags, compile_backend, validate_backend
@@ -405,8 +405,13 @@ def generate(args, profile, source_inputs, prepared_release):
             qt=api['qt_headers'], shiboken_commit=api['shiboken_commit'], profile=profile))
         print('Compatible native module extractions prepared', flush=True)
         return
-    original = overload_names.NameLock.load(args.profile / 'names.lock.json')
+    original = package_target.name_lock(args.profile, args.target)
     parts = module_partitions.prepare_generators(records, original, selective=True)
+    if args.target != package_target.LINUX and not original.path.exists():
+        # Seed the first target lock with common names. Linux-only owners have
+        # never been published on this target. Future builds use the target lock.
+        available = {owner for part in parts for owner in part.generator.name_lock.names}
+        original.names = {owner: rows for owner, rows in original.names.items() if owner in available}
     lock = merged_lock(parts, original)
     proxy = SimpleNamespace(name_lock=lock, methods=[row for part in parts for row in part.generator.methods])
     preflight = driver.preflight_names(proxy, args.work, source_inputs,
@@ -422,7 +427,7 @@ def generate(args, profile, source_inputs, prepared_release):
         source.write_text(prefix + driver.native_source(part.generator, part.generator.api, part.headers,
             args.qt_prefix, part.work, abi, policy).replace('// @DISPATCH@', part.native))
         print('Analysing native module ' + part.name, flush=True)
-        rewritten, state = transform(source, compiler_flags(args.qt_prefix, args.cxx, part.profile['qt_modules'])[1:])
+        rewritten, state = transform(source, compiler_flags(args.qt_prefix, args.cxx, part.profile['qt_modules'])[1:], cxx=args.cxx)
         (part.work / 'wrappers.cpp').write_text(rewritten)
         driver.json_write(part.work / 'shared-state.json', state)
     if args.emit_only or args.syntax_only:
@@ -463,13 +468,15 @@ def generate(args, profile, source_inputs, prepared_release):
         reports.append(report)
         driver.json_write(part.work / 'coverage.json', report)
         manifests.extend(backend.get('native_dependency_manifests', []))
-    if prepared_release is None:
+    bundle = runtime = None
+    if prepared_release is not None:
+        owners = runtime_owners(prepared_release, parts, args.qt_prefix)
+        bundle = runtime_release.package(prepared_release, profile, args.work, owners=owners,
+                                         include_loader=False)
+        runtime = dict(bundle=bundle, selection=prepared_release['selection'])
+    elif args.target == package_target.LINUX:
         raise ValueError('The selective distribution requires verified bundled-runtime release inputs')
-    owners = runtime_owners(prepared_release, parts, args.qt_prefix)
-    bundle = runtime_release.package(prepared_release, profile, args.work, owners=owners,
-                                     include_loader=False)
-    emitted = module_partitions.selective_package(parts, abi,
-        runtime=dict(bundle=bundle, selection=prepared_release['selection']))
+    emitted = module_partitions.selective_package(parts, abi, runtime=runtime, target=args.target)
     licensing = inventory.require(profile['qt_modules'], 'gpl')
     coverage = combined_coverage(reports, parts, bundle, licensing)
     coverage['removed_names'] = lock.removed
@@ -477,14 +484,16 @@ def generate(args, profile, source_inputs, prepared_release):
         raise RuntimeError('Generator inputs changed during native module compilation; package not replaced')
     if args.reviewed_name_removals and hashlib.sha256(args.reviewed_name_removals.read_bytes()).hexdigest() != reviewed_digest:
         raise RuntimeError('Reviewed name removals changed during native module compilation; package not replaced')
-    refreshed = runtime_release.prepare(args.runtime_manifest, args.qt_prefix, profile)
-    if (refreshed['manifest_sha256'] != prepared_release['manifest_sha256']
-            or refreshed['expected_sha256'] != prepared_release['expected_sha256']):
-        raise RuntimeError('Runtime release inputs changed during native compilation; package not replaced')
+    if prepared_release is not None:
+        refreshed = runtime_release.prepare(args.runtime_manifest, args.qt_prefix, profile)
+        if (refreshed['manifest_sha256'] != prepared_release['manifest_sha256']
+                or refreshed['expected_sha256'] != prepared_release['expected_sha256']):
+            raise RuntimeError('Runtime release inputs changed during native compilation; package not replaced')
     args.output.mkdir(parents=True, exist_ok=True)
+    license_path = prepared_release['package_license'] if prepared_release else driver.ROOT / 'LICENSE'
     files = dict(emitted['assets'], **{'qt.bend': emitted['bend'], 'qt.c': emitted['c'],
         'coverage.json': json.dumps(portable(coverage, args.qt_prefix), indent=2) + '\n',
-        'LICENSE': prepared_release['package_license'].read_text()})
+        'LICENSE': license_path.read_text()})
     for name, text in files.items():
         output_files.write_text(args.output / name, text)
     # Generated C files of an earlier layout, such as runtime pieces beyond
@@ -492,6 +501,7 @@ def generate(args, profile, source_inputs, prepared_release):
     for path in args.output.glob('qt-*.c'):
         if path.name not in files:
             path.unlink()
+    lock.path.parent.mkdir(parents=True, exist_ok=True)
     lock.write()
     completed = driver.generation_inputs(args.profile)
     lock_key = str(lock.path.relative_to(driver.ROOT) if lock.path.is_relative_to(driver.ROOT) else lock.path)
@@ -501,7 +511,7 @@ def generate(args, profile, source_inputs, prepared_release):
     driver.json_write(args.work / 'generation.json', dict(
         generated_sha256={name: hashlib.sha256((args.output / name).read_bytes()).hexdigest() for name in files},
         source_sha256=completed, input_name_lock_sha256=source_inputs.get(lock_key),
-        runtime_release_manifest=str(args.runtime_manifest.resolve()), qt=api['qt_headers'],
+        target=args.target, runtime_release_manifest=str(args.runtime_manifest.resolve()) if prepared_release else None, qt=api['qt_headers'],
         extractor=api['extractor'], profile=profile, native_dependency_manifests=sorted(set(manifests)),
         native_modules=[part.name for part in parts]))
     print('Generated selective Qt distribution: ' + str(args.output), flush=True)

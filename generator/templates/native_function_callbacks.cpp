@@ -2,9 +2,84 @@ namespace NativeFunctionCallbacks {
 // Raw function pointers have no userdata. Each immutable executable stub
 // supplies a distinct stable context. Code pages and tiny inactive contexts
 // remain valid for native copies; their Bend handlers have separate lifetimes.
+#if defined(__APPLE__)
+// Apple's system libffi maps signed trampoline tables and supplies a distinct
+// code address per closure. Qt may copy these addresses beyond registration.
+template<class T> static ffi_type *darwin_ffi_type() {
+    if constexpr (std::is_void_v<T>) return &ffi_type_void;
+    else if constexpr (std::is_same_v<T, double>) return &ffi_type_double;
+    else {
+        static_assert(std::is_pointer_v<T> || std::is_lvalue_reference_v<T>,
+                      "Unsupported native callback ABI");
+        return &ffi_type_pointer;
+    }
+}
+
+template<class T> static T darwin_argument(void *storage) {
+    // At this ABI a C++ lvalue reference is passed as a pointer.
+    using Wire = std::conditional_t<std::is_reference_v<T>,
+                                    std::add_pointer_t<std::remove_reference_t<T>>, T>;
+    Wire value;
+    std::memcpy(&value, storage, sizeof(value));
+    if constexpr (std::is_reference_v<T>) return *value;
+    else return value;
+}
+
+template<class Context, class Result, class... Args> struct DarwinCallback {
+    Context *context;
+    Result (*target)(Context *, Args...);
+
+    template<size_t... I>
+    void call(void *result, void **arguments, std::index_sequence<I...>) {
+        if constexpr (std::is_void_v<Result>) {
+            target(context, darwin_argument<Args>(arguments[I])...);
+        } else {
+            auto value = target(context, darwin_argument<Args>(arguments[I])...);
+            std::memcpy(result, &value, sizeof(value));
+        }
+    }
+
+    static void invoke(ffi_cif *, void *result, void **arguments, void *user) {
+        static_cast<DarwinCallback *>(user)->call(result, arguments, std::index_sequence_for<Args...>{});
+    }
+
+    struct Signature {
+        ffi_cif cif{};
+        std::array<ffi_type *, sizeof...(Args)> arguments{darwin_ffi_type<Args>()...};
+        ffi_status status = ffi_prep_cif(&cif, FFI_DEFAULT_ABI, sizeof...(Args),
+                                         darwin_ffi_type<Result>(), arguments.data());
+    };
+};
+
+template<class Function, class Context, class Result, class... Args>
+static Function closure(BqtRequest *r, Context *context, Result (*target)(Context *, Args...)) {
+    static_assert(std::is_same_v<Function, Result (*)(Args...)>, "Qt callback signature changed");
+    using Callback = DarwinCallback<Context, Result, Args...>;
+    static typename Callback::Signature signature;
+    if (signature.status != FFI_OK) {
+        fail(r, ENOTSUP, "Unsupported macOS native callback ABI");
+        return nullptr;
+    }
+    auto binding = std::make_unique<Callback>(Callback{context, target});
+    void *code = nullptr;
+    auto *storage = static_cast<ffi_closure *>(ffi_closure_alloc(sizeof(ffi_closure), &code));
+    if (!storage) { fail(r, ENOMEM, "Cannot allocate macOS native callback"); return nullptr; }
+    if (ffi_prep_closure_loc(storage, &signature.cif, &Callback::invoke, binding.get(), code) != FFI_OK) {
+        ffi_closure_free(storage);
+        fail(r, ENOTSUP, "Cannot prepare macOS native callback");
+        return nullptr;
+    }
+    binding.release(); // Like the code address, the context must survive stale native copies.
+    return reinterpret_cast<Function>(code);
+}
+// Keep the typed function on Darwin. The Linux machine stub uses its address
+// and the ABI-specific register shift for the two-pointer signature.
+#define BQT_CALLBACK_TARGET(function, two_pointer_arguments) function
+#else
+#define BQT_CALLBACK_TARGET(function, two_pointer_arguments) reinterpret_cast<void *>(function), two_pointer_arguments
 template<class Function> static Function closure(BqtRequest *r, void *context, void *target, bool two_pointer_arguments) {
     struct Slot { void *context = nullptr, *target = nullptr; };
-    static_assert(sizeof(void *) == 8 && sizeof(Slot) == 16, "Native callback stubs require the Linux x86-64 ABI");
+    static_assert(sizeof(void *) == 8 && sizeof(Slot) == 16, "Native callback stubs require a 64-bit Linux ABI");
     struct Page { Slot *contexts; unsigned char *code; size_t used, count; };
     static auto *pages = new std::vector<Page>;
     if (pages->empty() || pages->back().used == pages->back().count) {
@@ -20,6 +95,21 @@ template<class Function> static Function closure(BqtRequest *r, void *context, v
         std::memset(code, 0x90, size_t(size));
         for (size_t i = 0; i < count; ++i) {
             auto *stub = code + i * 32;
+#if defined(__aarch64__)
+            // AAPCS64: insert the context as x0. Easing keeps its double in
+            // d0; the pointer-taking factories retain their arguments in x1/x2.
+            const uint32_t instructions[] = {
+                0xd503245f, // bti c
+                0xaa0103e2, // mov x2, x1
+                0xaa0003e1, // mov x1, x0
+                0x58000070, // ldr x16, [pc, #12] (slot address after the code)
+                0xa9404200, // ldp x0, x16, [x16] (context and target)
+                0xd61f0200, // br x16
+            };
+            std::memcpy(stub, instructions, sizeof(instructions));
+            auto pointer = reinterpret_cast<uintptr_t>(&contexts[i]);
+            std::memcpy(stub + sizeof(instructions), &pointer, sizeof(pointer));
+#else
             size_t at = 0;
             const unsigned char entry[] = {0xf3, 0x0f, 0x1e, 0xfa};
             std::memcpy(stub + at, entry, sizeof(entry)); at += sizeof(entry);
@@ -32,7 +122,11 @@ template<class Function> static Function closure(BqtRequest *r, void *context, v
             std::memcpy(stub + at, &pointer, sizeof(pointer)); at += sizeof(pointer);
             const unsigned char call[] = {0x49,0x8b,0x3b, 0x49,0x8b,0x43,0x08, 0xff,0xe0};
             std::memcpy(stub + at, call, sizeof(call));
+#endif
         }
+#if defined(__aarch64__)
+        __builtin___clear_cache(reinterpret_cast<char *>(code), reinterpret_cast<char *>(code) + size);
+#endif
         if (mprotect(memory, size_t(size), PROT_READ | PROT_EXEC)) {
             int error = errno; munmap(memory, size_t(size));
             fail(r, error, "Cannot publish native callback code"); return nullptr;
@@ -45,6 +139,8 @@ template<class Function> static Function closure(BqtRequest *r, void *context, v
     page.contexts[index] = Slot{context, target};
     return reinterpret_cast<Function>(page.code + index * 32);
 }
+
+#endif
 
 #if @HAS_EASING@
 struct EasingState {
@@ -90,7 +186,7 @@ static qreal easing_invoke(EasingState *state, qreal progress) noexcept {
 }
 static bool easing_new(BqtRequest *r) {
     auto state = std::make_unique<EasingState>();
-    state->function = closure<QEasingCurve::EasingFunction>(r, state.get(), reinterpret_cast<void *>(&easing_invoke), false);
+    state->function = closure<QEasingCurve::EasingFunction>(r, state.get(), BQT_CALLBACK_TARGET(&easing_invoke, false));
     if (r->error) return true;
     auto *pointer = state.get();
     easing_states().push_back(std::move(state));
@@ -319,7 +415,7 @@ static QAccessibleInterface *accessible_invoke(AccessibleState *state, const QSt
 }
 static bool accessible_install(BqtRequest *r) {
     auto state = std::make_unique<AccessibleState>();
-    state->function = closure<QAccessible::InterfaceFactory>(r, state.get(), reinterpret_cast<void *>(&accessible_invoke), true);
+    state->function = closure<QAccessible::InterfaceFactory>(r, state.get(), BQT_CALLBACK_TARGET(&accessible_invoke, true));
     if (r->error) return true;
     auto *pointer = state.get();
     accessible_states().push_back(std::move(state));

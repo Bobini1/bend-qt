@@ -1,9 +1,18 @@
 // Native Bend 2.0.40 runtime adapter. The generated package is self-contained.
 // Qt and Bend share the main thread: an effect calls Qt directly and returns
 // its answer, and Qt calls a Bend handler by stepping its IO action in place.
+#ifdef BQT_DARWIN_TEMPLATE
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+#if !defined(__APPLE__) || !defined(@MACOS_ARCH_MACRO@) || !TARGET_OS_OSX || defined(BEND_CUDA) || defined(BEND_METAL)
+#error "This Bend Qt package requires a native macOS @MACOS_ARCH@ CPU build"
+#endif
+#else // BQT_DARWIN_TEMPLATE
 #if !defined(__linux__) || !defined(__x86_64__) || defined(BEND_CUDA) || defined(BEND_METAL)
 #error "Bend Qt currently supports native Linux x86-64 CPU builds"
 #endif
+#endif // BQT_DARWIN_TEMPLATE
 #include <dlfcn.h>
 #include <pthread.h>
 
@@ -382,7 +391,11 @@ static int bqt_host_invoke(uint32_t token, const BqtValue *request, const char *
     bqt_handler_message = io_cstr(e, failure[1], &size);
     *message = bqt_handler_message;
     uint32_t code = (uint32_t)failure[0];
+#ifdef BQT_DARWIN_TEMPLATE
+    return code && code <= 0x7fffffffu ? bqt_darwin_native_error((int)code) : EIO;
+#else // BQT_DARWIN_TEMPLATE
     return code && code <= 0x7fffffffu ? (int)code : EIO;
+#endif // BQT_DARWIN_TEMPLATE
 }
 #else
 static int bqt_host_invoke(uint32_t token, const BqtValue *request, const char **message) {
@@ -446,6 +459,9 @@ static const char *bqt_start(void) {
     bqt_host = (BqtHost){io_argc, io_argv, bqt_host_invoke, bqt_host_release,
         bqt_host_sources, bqt_host_runnable, bqt_host_run, bqt_host_flush,
         bqt_data_exists, bqt_data_retain, bqt_data_clone, bqt_data_release, bqt_data_drain, bqt_data_count};
+#ifdef BQT_DARWIN_TEMPLATE
+    if (*bqt_darwin_runtime_root) bqt_host.runtime_root = bqt_darwin_runtime_root;
+#endif // BQT_DARWIN_TEMPLATE
 #if defined(BQT_BUNDLED_RUNTIME)
     bqt_host.runtime_root = bqt_bundle_root;
 #endif
@@ -470,7 +486,11 @@ static Term bqt_call(Env e, BqtRequest *r, BqtPack pack, bool *failed) {
     } else {
         bqt_abi_call(r);
         if (!r->error) bqt_data_adopt_value(r->scope, &r->result, r);
+#ifdef BQT_DARWIN_TEMPLATE
+        answer = r->error ? io_fail(e, bqt_darwin_public_error(r->error), r->message) : io_done(e, pack(e, r->result));
+#else // BQT_DARWIN_TEMPLATE
         answer = r->error ? io_fail(e, r->error, r->message) : io_done(e, pack(e, r->result));
+#endif // BQT_DARWIN_TEMPLATE
         if (failed) *failed = r->error != 0;
     }
     bqt_free_request(r);
@@ -496,9 +516,15 @@ static const char *bqt_load(void) {
     if ((error = bqt_runtime_load_modules(libraries))) return error;
     void *lib = libraries[0];
 #else
+#ifdef BQT_DARWIN_TEMPLATE
+    void *lib = NULL;
+    const char *core_error = bqt_darwin_core(&lib);
+    if (core_error) return core_error;
+#else // BQT_DARWIN_TEMPLATE
     const char *path = getenv("BEND_QT_LIBRARY");
     void *lib = dlopen(path ? path : "libQt6Widgets.so.6", RTLD_NOW | RTLD_LOCAL);
     if (!lib) return dlerror();
+#endif // BQT_DARWIN_TEMPLATE
 #endif
     const char *(*version)(void);
     void *address = dlsym(lib, "qVersion");

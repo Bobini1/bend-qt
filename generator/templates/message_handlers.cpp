@@ -104,7 +104,7 @@ static void message_handler_shutdown()
 
 static bool message_handler_status(BqtRequest *r)
 {
-    r->result.word = uint32_t(message_handler_state().last_error.load(std::memory_order_acquire));
+    r->result.word = uint32_t(callback_public_error(message_handler_state().last_error.load(std::memory_order_acquire)));
     return true;
 }
 

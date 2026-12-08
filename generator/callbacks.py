@@ -7,6 +7,7 @@ pure virtual is never advertised as constructible.
 import hashlib
 import re
 import subprocess
+import sys
 from pathlib import Path
 import retention
 import rendering
@@ -881,7 +882,8 @@ def cpp(g):
     lines += virtual_definitions
     if g.callback_classes:
         values = ', '.join(f'!std::is_abstract_v<BqtProxy_{ident(c["name"])}>' for c in g.callback_classes)
-        lines += ['__attribute__((used, section(".bqt.proxy_traits")))',
+        section = '__DATA,__bqt_traits' if sys.platform == 'darwin' else '.bqt.proxy_traits'
+        lines += [f'__attribute__((used, section("{section}")))',
                   'static const unsigned char bqt_proxy_traits[] = {' + values + '};']
     return '\n'.join(lines) + '\n'
 
@@ -925,8 +927,11 @@ def qml_sources(g, qt_prefix, work):
     header = Path(work) / 'callback_qml.h'
     header.write_text(helpers + ((HERE / 'templates/callback_qml.h').read_text() if g.callback_qml else ''))
     moc = Path(qt_prefix) / 'libexec/moc'
-    generated = subprocess.run([str(moc), '-I' + str(Path(qt_prefix) / 'include'),
-                                '-I' + str(Path(qt_prefix) / 'include/QtCore'), str(header)],
+    from backend import qt_header_dir
+    moc_flags = ['-I' + str(Path(qt_prefix) / 'include'), '-I' + str(qt_header_dir(Path(qt_prefix), 'QtCore'))]
+    if (Path(qt_prefix) / 'lib/QtCore.framework').is_dir():
+        moc_flags.append('-F' + str(Path(qt_prefix) / 'lib'))
+    generated = subprocess.run([str(moc), *moc_flags, str(header)],
                                check=True, text=True, capture_output=True).stdout
     # The header is already prepended to the translation unit. Eliminate its
     # generated include so no build-directory path enters the packaged source.

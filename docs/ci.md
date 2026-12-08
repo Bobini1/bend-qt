@@ -2,10 +2,12 @@
 
 The `Checks` workflow runs Python syntax checks, setup examples and Bend
 proofs on pushes to `main` and pull requests. The `Qt builds` workflow builds
-Qt 6.10.3, 6.11.3 and 6.12.0 concurrently when generator, test or build inputs
-change. Both can be started manually. A documentation-only change runs Checks.
+complete Qt 6.12.0 packages for Linux and macOS on x86-64 and ARM64 on every
+push to main and every pull request. It also builds Qt 6.10.3 and 6.11.3 on
+Linux x86-64. Both workflows can be started manually.
+[Target packages, runners and checks](native-targets.md)
 
-Each version uses Ubuntu 24.04 runners, its matching Qt binaries and pinned
+The bundled Linux x86-64 builds use Ubuntu 24.04 runners, matching Qt binaries and pinned
 PySide source revision from `generator/qt_targets.json`. LLVM 19, Bend 2.0.40
 and Lean 4.34.0 are explicit dependencies. The Bend download is checksum-checked.
 The shared `.github/actions/qt-toolchain` action installs them. SDK, source and
@@ -47,7 +49,7 @@ Those older-version checks are not described as the full Qt 6.12 canonical suite
 
 Successful validation permits creation of the package artifact. Failed jobs
 still upload diagnostics where available. Artifacts are retained for seven
-days. Package archives contain the bundled runtime, component licenses and
+days. Bundled package archives contain the Qt runtime, component licenses and
 source information. Generated packages and embedded binary payloads are
 excluded from the source repository.
 

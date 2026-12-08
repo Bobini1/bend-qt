@@ -15,6 +15,7 @@ from pathlib import Path
 import re
 import shlex
 import subprocess
+import sys
 import time
 
 from public_records import Clang, Cursor, Location, String, Type
@@ -245,7 +246,7 @@ def _fragment(path, flags, external, suffix, visible):
     return rewritten[len(before):len(rewritten) - len(after) if after else None], facts
 
 
-def transform(path, flags):
+def transform(path, flags, *, cxx='clang++-19'):
     """Resolve all bodies in bounded units, sharing the original declarations.
 
     The PCH contains the unmodified runtime. A fragment's references therefore
@@ -263,7 +264,7 @@ def transform(path, flags):
     directory = path.parent / 'shared-state-analysis'
     directory.mkdir(parents=True, exist_ok=True)
     cache, output = directory / 'cache.json', directory / 'transformed.cpp'
-    inputs = _analysis_inputs(path, flags)
+    inputs = _analysis_inputs(path, flags, cxx)
     if inputs['dependencies'][str(path)] != hashlib.sha256(source.encode()).hexdigest():
         raise RuntimeError('Native source changed before semantic analysis')
     if cache.is_file() and output.is_file():
@@ -272,7 +273,7 @@ def transform(path, flags):
             print('Reusing checked native semantic analysis: ' + str(path), flush=True)
             return output.read_text(), saved['storage']
     rewritten, facts = _bounded_transform(path, flags, source)
-    if _analysis_inputs(path, flags) != inputs:
+    if _analysis_inputs(path, flags, cxx) != inputs:
         raise RuntimeError('Native semantic analysis inputs changed; result not cached')
     temporary = output.with_suffix('.tmp')
     temporary.write_text(rewritten); temporary.replace(output)
@@ -287,10 +288,10 @@ def _digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def _analysis_inputs(path, flags):
+def _analysis_inputs(path, flags, cxx):
     # Preprocess every time: a newly shadowing include must invalidate a cache
     # even when all files in the previous dependency list are unchanged.
-    result = subprocess.run(['clang++-19', *flags, '-M', '-MT', 'bqt-state', str(path)],
+    result = subprocess.run([cxx, *flags, '-M', '-MT', 'bqt-state', str(path)],
                             capture_output=True, text=True, check=True)
     paths = shlex.split(result.stdout.replace('\\\n', '').partition(':')[2])
     dependencies = {str(Path(name).resolve()): _digest(name) for name in sorted(set(paths))}
@@ -298,9 +299,13 @@ def _analysis_inputs(path, flags):
     algorithm = {name: _digest(here / name) for name in ('shared_state.py', 'public_records.py', 'native_shards.py')}
     # Both parsers are pinned to LLVM 19, but a patched libclang build must not
     # inherit a result produced by a different binary with the same version.
-    library = Path('/usr/lib/llvm-19/lib/libclang.so').resolve()
+    if sys.platform == 'darwin':
+        from public_records import libclang_path
+        library = Path(libclang_path()).resolve()
+    else:
+        library = Path('/usr/lib/llvm-19/lib/libclang.so').resolve()
     return dict(schema=1, cwd=os.getcwd(), flags=flags,
-        compiler=subprocess.check_output(['clang++-19', '--version'], text=True),
+        compiler=subprocess.check_output([cxx, '--version'], text=True),
         libclang_sha256=_digest(library), algorithm=algorithm, dependencies=dependencies)
 
 

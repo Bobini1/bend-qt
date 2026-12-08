@@ -17,10 +17,12 @@ Its registry-driven records, command forwarding and external resource ownership
 are outside the active package and its required verification gates.
 
 All commands in this document are maintainer commands. Consumers import the
-generated package and use `bend main.bend -o app`. New distribution builds
-embed their matching Qt runtime; an installed Qt is an explicit replacement
-option. See [distributions](../docs/distributions.md) for selective module retention,
+generated package and use `bend main.bend -o app`. The Linux x86-64 distribution embeds its matching Qt runtime and supports
+an installed Qt as an explicit replacement. See [distributions](../docs/distributions.md) for selective module retention,
 runtime replacement and the remaining release validation boundary.
+
+The other three targets build the same profile against an installed Qt.
+[Native packages and CI checks](../docs/native-targets.md)
 
 ## Setup and generation
 
@@ -590,8 +592,7 @@ unwinding, RTTI and thread-local storage. The cache entry and loaded libraries
 remain held until process exit so handlers Qt holds and native finalizers
 remain valid.
 Dispatch translates allocation failure to ENOMEM and other native exceptions
-to EFAULT; partial conversions use RAII rollback. This backend supports Linux
-x86-64 only. Its cache checks the source location, compiler, flags, generated
+to EFAULT; partial conversions use RAII rollback. The ELF backend supports x86-64 and ARM64 Linux. Its cache checks the source location, compiler, flags, generated
 source, every included header and object hash before reusing a native compilation.
 
 For generated sources larger than 8 MB, `native_shards.py` splits the generated
@@ -760,8 +761,9 @@ use that open metadata as QML extension metadata; registration rejects that
 combination. Typed initializers run before QML bindings. Attached
 and extension factories receive their target and return typed QObject instances,
 which become target children before the callback pool closes. Distinct factory
-identities use W^X closure pages on the supported Linux x86-64 target, with
-separate writable contexts and immutable executable code. There is no fixed
+identities use W^X closure pages on both Linux architectures, with
+separate writable contexts and immutable executable code. macOS uses the system
+libffi closure API on both architectures. There is no fixed
 per-signature type or factory pool. QML singleton registrations retain state until their
 engines end, and transfer factory-created objects to engine ownership before
 the callback scope closes. The old numeric bridge lives under Internal.Qml.

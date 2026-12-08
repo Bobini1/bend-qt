@@ -3,6 +3,9 @@
 import importlib.util
 from pathlib import Path
 import re
+import sys
+from argparse import Namespace
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('ci_build', ROOT / 'scripts/ci-qt-build.py')
@@ -63,4 +66,42 @@ except ValueError:
     pass
 else:
     raise AssertionError('An unreviewed Qt version was accepted')
-print('PASS CI target isolation, required native validation gates and canonical parts')
+# Every released Bend host gets a native runner and independent artifacts.
+sys.path.insert(0, str(ROOT / 'generator'))
+import package_target
+expected = {
+    'linux-x86_64': ('ubuntu-24.04', 'linux', 'x86_64'),
+    'linux-arm64': ('ubuntu-24.04-arm', 'linux', 'aarch64'),
+    'macos-x86_64': ('macos-26-intel', 'darwin', 'x86_64'),
+    'macos-arm64': ('macos-26', 'darwin', 'arm64'),
+}
+assert '    paths:' not in workflow
+assert '    branches: [main]' in workflow and '  pull_request:' in workflow
+matrix = re.findall(r'^ +[-] target: (\S+)\n +runner: (\S+)$', workflow, re.M)
+assert sorted(matrix) == sorted((name, values[0]) for name, values in expected.items() if name != package_target.LINUX), matrix
+assert set(expected) == set(package_target.TARGETS)
+canonical = workflow.split('  generate-612:\n', 1)[1].split('  regenerate-612:\n', 1)[0]
+assert 'runs-on: ' + expected[package_target.LINUX][0] in canonical
+assert 'ci-qt-native-package.py --target "$TARGET"' in workflow
+profile = ROOT / 'generator/qt612'
+dirs, locks = set(), set()
+for target, (_, system, machine) in expected.items():
+    directory = 'qt612' if target == 'linux-x86_64' else 'qt612-' + target
+    args = Namespace(target=target, profile=profile, work=None, output=None, runtime_manifest=None,
+                     extractor=None, qt_prefix=None, cxx=None)
+    with patch.object(package_target.sys, 'platform', system), patch.object(package_target.platform, 'machine', return_value=machine):
+        assert package_target.host() == target
+        package_target.configure(args, ROOT, ROOT / 'build/toolchain')
+        assert args.output == ROOT / 'packages' / directory and args.work == ROOT / 'build' / directory
+        dirs.add(args.output)
+        locks.add(package_target.name_lock(profile, target).path)
+        for other in set(expected) - {target}:
+            args.output = ROOT / 'packages' / package_target.directory('qt612', other)
+            try:
+                package_target.configure(args, ROOT, ROOT / 'build/toolchain')
+            except ValueError as error:
+                assert 'package directory' in str(error)
+            else:
+                raise AssertionError(f'{target} accepted {other}’s output directory')
+assert len(dirs) == len(locks) == 4
+print('PASS four native runner architectures, package isolation and canonical release gates')

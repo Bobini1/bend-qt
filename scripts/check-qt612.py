@@ -7,6 +7,7 @@ import hashlib
 import http.server
 import json
 import os
+import platform
 from pathlib import Path
 import re
 import shutil
@@ -22,6 +23,7 @@ OUT = ROOT / "build/qt612/check"
 BEND = Path.home() / ".bend/bin/bend"
 EXAMPLES = {
     'main': 'QT612_OK', 'lifetimes': 'QT612_LIFETIMES_OK',
+    'target-callbacks': 'QT612_TARGET_CALLBACKS_OK native_signal=1 qml_constructor=1 qml_extension=1',
     'actions': 'QT612_ACTIONS_OK', 'quick': 'QT612_QUICK_OK',
     'numbers': 'QT612_NUMBERS_OK', 'containers': 'QT612_CONTAINERS_OK',
     'signals': 'QT612_SIGNALS_OK', 'references': 'QT612_REFERENCES_OK',
@@ -121,6 +123,9 @@ def qt_environment(env, qt, *, bundled_runtime=False):
     result.pop('BEND_QT_RUNTIME', None); result.pop('BEND_QT_LIBRARY', None)
     if qt is None:
         return result
+    if platform.system() == "Darwin":
+        result["BEND_QT_RUNTIME"] = str(qt)
+        return result
     result.update(LD_LIBRARY_PATH=str(qt / "lib"),
                 QT_PLUGIN_PATH=str(qt / "plugins"),
                 QT_QPA_PLATFORM_PLUGIN_PATH=str(qt / "plugins/platforms"),
@@ -181,20 +186,19 @@ def package_file_names(package_dir):
     return sorted(names)
 
 
-def package_files(package_dir):
-    root = Path(package_dir).resolve()
-    return {name: (root / name).read_bytes() for name in package_file_names(root)}
+def file_sha256(path):
+    with path.open('rb') as binary:
+        return hashlib.file_digest(binary, 'sha256').hexdigest()
 
 
-def consumer_build_slots(files, jobs):
+def consumer_build_slots(source_bytes, jobs):
     """How many consumer builds of this package fit in memory at once.
 
     The Bend compiler holds about 106 bytes per byte of package Bend source
     while it builds a consumer: 9.1 GB for the 86 MB Qt 6.12 qt.bend. Parallel
     builds past the available memory get the machine OOM-killed, as happened to
     16 GB CI runners, so builds take a slot; fixture runs stay parallel."""
-    source = sum(len(data) for name, data in files.items() if name.endswith('.bend'))
-    need = source * 128 + (512 << 20)
+    need = source_bytes * 128 + (512 << 20)
     try:
         meminfo = Path('/proc/meminfo').read_text()
         available = int(re.search(r'^MemAvailable:\s+(\d+) kB$', meminfo, re.M).group(1)) * 1024
@@ -203,19 +207,52 @@ def consumer_build_slots(files, jobs):
     return max(1, min(jobs, available // need))
 
 
-def check_package(package_dir, programs, env, runtimes, output, jobs=1, bundle=False, runtime_overrides=None):
+def native_executable_architecture(executable, env, cwd):
+    expected = platform.machine()
+    if platform.system() == 'Darwin':
+        slices = run(['lipo', '-archs', executable], env, cwd).stdout.split()
+        if slices != [expected]:
+            raise RuntimeError(f'Expected a thin {expected} consumer executable, found {slices}')
+        return expected
+    # ELF64 little-endian e_machine identifies the target even on hosts that
+    # can execute another architecture through binfmt emulation.
+    with executable.open('rb') as binary:
+        header = binary.read(20)
+    if len(header) != 20 or header[:7] != b'\x7fELF\x02\x01\x01':
+        raise RuntimeError(f'Expected a little-endian ELF64 consumer executable: {executable}')
+    machine = int.from_bytes(header[18:20], 'little')
+    actual = {62: 'x86_64', 183: 'aarch64'}.get(machine)
+    if actual != expected:
+        raise RuntimeError(f'Expected a {expected} consumer executable, found ELF machine {machine}')
+    return actual
+
+
+def check_package(package_dir, programs, env, runtimes, output, jobs=1, bundle=False, runtime_overrides=None,
+                  full_distribution=False):
     programs = list(programs)
     if not programs or jobs < 1:
         raise ValueError('Consumer checks require at least one program and one job')
     package_dir, output = Path(package_dir).resolve(), Path(output).resolve()
-    files = package_files(package_dir)
-    build_slots = consumer_build_slots(files, jobs)
+    files = package_file_names(package_dir)
+    required_fetches = {'qt.bend', 'qt.c', 'manifest'}
+    partition_sources = []
+    if full_distribution:
+        profile = json.loads((ROOT / 'generator/qt612/profile.json').read_text())
+        partition_sources = sorted('qt-' + group['name'] + '.c' for group in profile['native_modules'])
+        missing = set(partition_sources).difference(files)
+        if missing:
+            raise RuntimeError('The Hub package is missing native partition imports: ' + ', '.join(sorted(missing)))
+        if any(name == 'target-callbacks' for name, _, _ in programs):
+            widgets = next(group for group in profile['native_modules'] if 'QtWidgets' in group['qt_modules'])
+            required_fetches.add('qt-' + widgets['name'] + '.c')
+    source_bytes = sum((package_dir / name).stat().st_size for name in files if name.endswith('.bend'))
+    build_slots = consumer_build_slots(source_bytes, jobs)
     build_gate = threading.BoundedSemaphore(build_slots)
     coverage = package_dir / 'coverage.json'
     bundled_runtime = bool(json.loads(coverage.read_text()).get('bundled_runtime')) if coverage.is_file() else False
     if bundled_runtime:
         runtimes = list(dict.fromkeys([None, *runtimes]))
-    manifest = "".join(f"{hashlib.sha256(data).hexdigest()} {name}\n" for name, data in sorted(files.items()))
+    manifest = "".join(f"{file_sha256(package_dir / name)} {name}\n" for name in files)
     package = "0x" + hashlib.sha256(manifest.encode()).hexdigest()[:32]
     output.mkdir(parents=True, exist_ok=True)
     requests = []
@@ -230,10 +267,10 @@ def check_package(package_dir, programs, env, runtimes, output, jobs=1, bundle=F
         registry = tmp / "registry"
         target = registry / package
         target.mkdir(parents=True)
-        for name, data in files.items():
+        for name in files:
             destination = target / name
             destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_bytes(data)
+            destination.symlink_to(package_dir / name)
         (target / "manifest").write_text(manifest)
 
         class Handler(http.server.SimpleHTTPRequestHandler):
@@ -286,11 +323,16 @@ def check_package(package_dir, programs, env, runtimes, output, jobs=1, bundle=F
                 if compiled.returncode or compiled.stderr:
                     raise RuntimeError(f'Consumer compilation failed: {compiled.returncode}\n'
                                        + compiled.stdout[-6000:] + compiled.stderr[-6000:])
-                dependencies = run(["ldd", executable], env, consumer).stdout
+                record['architecture'] = native_executable_architecture(executable, env, consumer)
+                macos = platform.system() == 'Darwin'
+                dependency_reader = ['otool', '-L'] if macos else ['ldd']
+                dependencies = run([*dependency_reader, executable], env, consumer).stdout
                 (output / f"{label}-dependencies.log").write_text(dependencies)
-                if "libQt" in dependencies or "libstdc++" in dependencies:
+                # otool's first line names the executable itself.
+                linked = '\n'.join(dependencies.splitlines()[1:]) if macos else dependencies
+                if re.search(r"libQt|libstdc\+\+|libc\+\+\.|/Qt\w+\.framework/", linked):
                     raise RuntimeError("Consumer unexpectedly links Qt or C++ at build time")
-                record.update(validated=True, executable_sha256=hashlib.sha256(executable.read_bytes()).hexdigest(),
+                record.update(validated=True, executable_sha256=file_sha256(executable),
                               no_build_time_qt_or_cpp_link=True)
 
             def check_program(indexed):
@@ -322,6 +364,8 @@ def check_package(package_dir, programs, env, runtimes, output, jobs=1, bundle=F
                                      output / f"{name}-{label}.log", 300)
                     if tested.returncode or marker not in tested.stdout:
                         raise RuntimeError(f'Native fixture failed: {tested.returncode}\n' + tested.stdout + tested.stderr)
+                    if name == 'target-callbacks' and 'QT612_SHUTDOWN_OK owned=0' not in tested.stdout.splitlines():
+                        raise RuntimeError('Qt did not report clean shutdown after the callback fixture')
                     runs.append({"program": name, "qt_root": str(qt), "marker": marker,
                                  'build_mode': mode, 'executable': str(executable), 'arguments': arguments,
                                  'fresh_process': True, 'isolated_working_directory': True,
@@ -361,8 +405,9 @@ def check_package(package_dir, programs, env, runtimes, output, jobs=1, bundle=F
             if failures:
                 raise RuntimeError('Consumer checks failed: ' + ', '.join(item['program'] for item in failures)
                                    + f'; details: {output / "failures.json"}')
-            if {f"/{package}/qt.bend", f"/{package}/qt.c", f"/{package}/manifest"} - set(requests):
-                raise RuntimeError(f"Required Hub files were not fetched: {requests}")
+            missing = {f"/{package}/{name}" for name in required_fetches} - set(requests)
+            if missing:
+                raise RuntimeError('Required Hub files were not fetched: ' + ', '.join(sorted(missing)))
             if set(requests) - {f"/{package}/{name}" for name in (*files, "manifest")}:
                 raise RuntimeError(f"Unexpected Hub fetches: {requests}")
         finally:
@@ -370,6 +415,7 @@ def check_package(package_dir, programs, env, runtimes, output, jobs=1, bundle=F
             server.server_close()
             thread.join()
     return {"package": package, "fetches": requests, "runs": results,
+            "required_hub_files": sorted(required_fetches), "native_partition_sources": partition_sources,
             "consumer_build": "bend main.bend -o app", "generator_used_by_consumer": False,
             'build_mode': mode, 'builds': builds, 'compile_count': len(builds), 'build_slots': build_slots,
             'validation_executable': str(validation_executable), 'validation_arguments': validation_arguments}
@@ -449,9 +495,9 @@ PARTS = ('consumers', 'runtime', 'native', 'conversions', 'callbacks', 'signals'
 def generation_digest(package=ROOT / 'packages/qt612', lock=ROOT / 'generator/qt612/names.lock.json'):
     """Hashes of what a generation writes: the published files, coverage and the name lock."""
     package = Path(package)
-    digest = {name: hashlib.sha256(data).hexdigest() for name, data in package_files(package).items()}
-    digest['coverage.json'] = hashlib.sha256((package / 'coverage.json').read_bytes()).hexdigest()
-    digest['names.lock.json'] = hashlib.sha256(Path(lock).read_bytes()).hexdigest()
+    digest = {name: file_sha256(package / name) for name in package_file_names(package)}
+    digest['coverage.json'] = file_sha256(package / 'coverage.json')
+    digest['names.lock.json'] = file_sha256(Path(lock))
     return digest
 
 
@@ -502,10 +548,13 @@ def consumers(c):
             env, ROOT, timeout=2400)
         print(checked_distribution.stdout, end='', flush=True)
         distribution_check = dict(passed=True, stdout=checked_distribution.stdout.strip())
-    programs = [(name, (ROOT / f"examples/qt612/{name}.bend").read_text(), marker)
-                for name, marker in EXAMPLES.items()
-                if not args.example or name in args.example]
-    receipt = check_package(package, programs, env, c.runtimes, OUT, jobs=args.jobs, bundle=args.bundle)
+    programs = []
+    for name, marker in EXAMPLES.items():
+        if not args.example or name in args.example:
+            directory = 'scripts/fixtures' if name == 'target-callbacks' else 'examples/qt612'
+            programs.append((name, (ROOT / directory / (name + '.bend')).read_text(), marker))
+    receipt = check_package(package, programs, env, c.runtimes, OUT, jobs=args.jobs, bundle=args.bundle,
+                            full_distribution=True)
     if distribution_check is not None:
         receipt['distribution_package'] = distribution_check
     if args.bundle:

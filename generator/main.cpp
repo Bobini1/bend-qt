@@ -140,7 +140,16 @@ int main(int argc, char **argv)
         extractor.setLogDirectory(args[4]);
         auto options = extractor.createOptionsParser();
         options->handleOption("language-level", "c++17", OptionSource::CommandLine);
-        options->handleOption("include-paths", args.mid(5).join(':'), OptionSource::CommandLine);
+        QStringList includes, frameworks;
+        for (const auto &path : args.mid(5)) {
+            if (path.startsWith("-F"))
+                frameworks.append(path.mid(2));
+            else
+                includes.append(path);
+        }
+        options->handleOption("include-paths", includes.join(':'), OptionSource::CommandLine);
+        if (!frameworks.isEmpty())
+            options->handleOption("framework-include-paths", frameworks.join(':'), OptionSource::CommandLine);
         options->handleOption("clang-option", "-DQT_NO_VERSION_TAGGING", OptionSource::CommandLine);
         TypeDatabase::setApiVersion("*", BQT_QT_API_VERSION);
         const auto result = extractor.run(ApiExtractorFlag::UsePySideExtensions

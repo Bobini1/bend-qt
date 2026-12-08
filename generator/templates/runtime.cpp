@@ -60,6 +60,9 @@
 #include <map>
 #include <deque>
 #include <iterator>
+#if defined(__APPLE__)
+#include <ffi/ffi.h>
+#endif
 #include <sys/mman.h>
 #include <unistd.h>
 

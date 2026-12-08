@@ -5,6 +5,9 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 
+from package_target import LINUX
+from target_templates import effect_template, installed_libraries
+
 
 def production_extraction(work, modules=()):
     """The API and upstream modules a generation extracted for `modules`.
@@ -42,7 +45,7 @@ def production_extraction(work, modules=()):
 
 
 def function_packages(api, function):
-    source = set(re.findall(r'/(Qt[A-Z][A-Za-z0-9]+)/', function.get('source_file', '')))
+    source = set(re.findall(r'/(Qt[A-Z0-9][A-Za-z0-9]+)(?:\.framework)?/', function.get('source_file', '')))
     if source:
         return {'PySide6.' + module for module in source}
     declarations = {row['name']: row.get('package') for row in [*api['classes'], *api.get('enums', [])]}
@@ -140,7 +143,7 @@ def qualify(g, namespaces):
 
 def declaring_module(function):
     """The Qt module whose header declares a function, e.g. QtPositioning."""
-    match = re.search(r'/(Qt[A-Z0-9][A-Za-z0-9]+)/', function.get('source_file', ''))
+    match = re.search(r'/(Qt[A-Z0-9][A-Za-z0-9]+)(?:\.framework)?/', function.get('source_file', ''))
     return match[1] if match else None
 
 
@@ -559,10 +562,10 @@ def rename_c(source, prefix):
     # The cache helpers are defined once per C file and shared by its modules.
     tokens = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|//[^\n]*|/\*.*?\*/|\b[A-Za-z_]\w*', re.S)
     return tokens.sub(lambda match: prefix + match[0][4:]
-                      if match[0].startswith('bqt_') and not match[0].startswith('bqt_cache_') else match[0], source)
+                      if match[0].startswith('bqt_') and not match[0].startswith(('bqt_cache_', 'bqt_darwin_')) else match[0], source)
 
 
-def package(parts, abi):
+def package(parts, abi, *, target=LINUX):
     """Combine compiled native families behind one synchronous C transport.
 
     Each ELF retains its own local dependency scope. Handles and callbacks use
@@ -596,19 +599,15 @@ def package(parts, abi):
         # intentionally remains valid until process exit.
         'int bqt_abi_stop(void) { return bqt_part0_abi_stop(); }\n']
     modules = list(dict.fromkeys(module for part in parts for module in part.profile['qt_modules']))
-    additional = [module for module in modules if module not in ('QtCore', 'QtGui', 'QtWidgets')]
-    libraries = [f'    void *libraries[{len(additional) + 1}] = {{lib}};']
-    for index, module in enumerate(additional, 1):
-        libraries += [f'    libraries[{index}] = dlopen("libQt6{module[2:]}.so.6", RTLD_NOW | RTLD_LOCAL);',
-                      f'    if (!libraries[{index}]) return dlerror();']
-    effect = (templates / 'effects.c').read_text()
+    effect = effect_template(target)
+    libraries = installed_libraries(target, modules)
     for key, value in dict(RUNTIME=header, ABI=abi, ASSEMBLY='\n'.join(assembly),
-                           IMPORTS='\n'.join(imports), LIBRARIES='\n'.join(libraries), EFFECTS=effects(parts)).items():
+                           IMPORTS='\n'.join(imports), LIBRARIES=libraries, EFFECTS=effects(parts)).items():
         effect = effect.replace('// @' + key + '@', value)
     return merge_bend([part.bend for part in parts], getattr(parts[0], 'bend_preferences', None)), effect
 
 
-def selective_package(parts, abi, *, runtime=None):
+def selective_package(parts, abi, *, runtime=None, target=LINUX):
     """Emit one interface with separately retained and lazily loaded C modules."""
     templates = Path(__file__).with_name('templates')
     common = '#define BQT_NATIVE_PARTITIONS 1\n' + (templates / 'shared_runtime.h').read_text()
@@ -618,11 +617,7 @@ def selective_package(parts, abi, *, runtime=None):
     assembly += (templates / 'shared_runtime.c').read_text() + '\n'
     assembly += (templates / 'native_modules.c').read_text()
     assembly += loader_effect(base.name)
-    additional = [module for module in base.profile['qt_modules'] if module not in ('QtCore', 'QtGui', 'QtWidgets')]
-    libraries = [f'    void *libraries[{len(additional) + 1}] = {{lib}};']
-    for index, module in enumerate(additional, 1):
-        libraries += [f'    libraries[{index}] = dlopen("libQt6{module[2:]}.so.6", RTLD_NOW | RTLD_LOCAL);',
-                      f'    if (!libraries[{index}]) return dlerror();']
+    libraries = installed_libraries(target, base.profile['qt_modules'])
     # Validation is global metadata; only the base's actual foreign effect
     # bodies are in qt.c. Other modules have distinct foreign effect names.
     runtime_c = ''
@@ -631,10 +626,10 @@ def selective_package(parts, abi, *, runtime=None):
         runtime_c = '#define BQT_BUNDLED_RUNTIME 1\n' + runtime['bundle']['c']
         runtime_c += '\n' + loader(runtime['selection'], base.profile['qt_modules'],
             preload_modules=sorted({module for part in parts for module in part.profile['qt_modules']})) + '\n'
-    effect = (templates / 'effects.c').read_text()
+    effect = effect_template(target)
     for key, value in dict(RUNTIME=runtime_c + common, ABI='', ASSEMBLY=assembly,
                            IMPORTS='    return bqt_base_load_payload();',
-                           LIBRARIES='\n'.join(libraries), EFFECTS=__import__('effect_transport').effects(base.generator)).items():
+                           LIBRARIES=libraries, EFFECTS=__import__('effect_transport').effects(base.generator)).items():
         effect = effect.replace('// @' + key + '@', value)
     assets = {}
     for part in parts[1:]:

@@ -1,4 +1,4 @@
-"""Linux x86-64 code packaging backend. Only the maintainer runs this module."""
+"""Native code packaging backend. Only the maintainer runs this module."""
 import hashlib
 import json
 from pathlib import Path
@@ -8,6 +8,13 @@ import ctypes
 import os
 import shlex
 import time
+import platform
+import sys
+from functools import lru_cache
+
+import linux_elf
+import package_target
+from qt_targets import header_dir as qt_header_dir
 
 
 def _exports(library, symbol):
@@ -29,22 +36,40 @@ def versioned_include_paths(qt: Path, modules):
     from qt_targets import installed_version
     version = installed_version(qt)
     return [path for module in modules
-            if (qt / 'include' / module / version / module).is_dir()
-            for path in (qt / 'include' / module / version,
-                         qt / 'include' / module / version / module)]
+            if (qt_header_dir(qt, module) / version / module).is_dir()
+            for path in (qt_header_dir(qt, module) / version,
+                         qt_header_dir(qt, module) / version / module)]
 
 
-# Clang takes libstdc++'s headers and its startup objects from the newest GCC
-# it finds. Hosts with different GCC versions installed, such as a hosted CI
-# runner with GCC 14 next to Ubuntu 24.04's default GCC 13, then compile
-# different native modules. Every compile and link names GCC 13.
-GCC_INSTALL = Path('/usr/lib/gcc/x86_64-linux-gnu/13')
+@lru_cache(maxsize=1)
+def macos_sdk():
+    return command(['xcrun', '--sdk', 'macosx', '--show-sdk-path']).stdout.strip()
 
 
 def toolchain_flags():
-    if not (GCC_INSTALL / 'crtbeginS.o').is_file() or not (GCC_INSTALL / 'libstdc++.so').exists():
+    target = package_target.host()
+    if package_target.is_macos(target):
+        return ['-arch', platform.machine(), '-isysroot', macos_sdk()]
+    # Clang otherwise picks the newest GCC it finds, which changes both the
+    # C++ headers and linker startup objects on runners with multiple versions.
+    gcc = Path('/usr/lib/gcc') / linux_elf.ABIS[target].triple / '13'
+    if not (gcc / 'crtbeginS.o').is_file() or not (gcc / 'libstdc++.so').exists():
         raise RuntimeError('Native modules are built with GCC 13\'s C++ library; install libstdc++-13-dev')
-    return ['--gcc-install-dir=' + str(GCC_INSTALL)]
+    flags = ['--gcc-install-dir=' + str(gcc)]
+    if target == package_target.LINUX_ARM64:
+        # Keep atomics inline. GCC's private outlined helpers are unavailable
+        # through dlsym when checking the binding's imports against installed Qt.
+        flags.append('-mno-outline-atomics')
+    return flags
+
+
+def qt_include_flags(qt, modules):
+    if sys.platform == 'darwin':
+        flags = ['-F' + str(qt / 'lib'), '-I' + str(qt / 'include'), '-I' + str(qt / 'mkspecs/macx-clang')]
+    else:
+        flags = ['-I' + str(qt / 'include'), '-I' + str(qt / 'mkspecs/linux-g++')]
+    return [*flags, *['-I' + str(qt_header_dir(qt, m)) for m in modules],
+            *['-I' + str(path) for path in versioned_include_paths(qt, modules)]]
 
 
 def compiler_flags(qt: Path, cxx: str, modules):
@@ -59,11 +84,10 @@ def compiler_flags(qt: Path, cxx: str, modules):
     flags = [cxx, *toolchain_flags(), "-std=c++17", "-O1", "-fPIC", "-fvisibility=hidden", "-ferror-limit=0",
              "-fexceptions", "-frtti", "-ffunction-sections", "-faddrsig", "-fno-stack-protector",
              *[f"-ffile-prefix-map={path}=<QT>" for path in dict.fromkeys((Path(qt).absolute(), Path(qt).resolve()))],
-             "-DQT_NO_VERSION_TAGGING", "-DQT_NO_DEBUG", "-DNDEBUG",
-             "-I" + str(qt / "include"), "-I" + str(qt / "mkspecs/linux-g++")]
-    for module in modules:
-        flags.append("-I" + str(qt / "include" / module))
-    flags += ['-I' + str(path) for path in versioned_include_paths(qt, modules)]
+             "-DQT_NO_VERSION_TAGGING", "-DQT_NO_DEBUG", "-DNDEBUG", *qt_include_flags(qt, modules)]
+    if sys.platform == 'darwin':
+        from embedded_macho import deployment_target
+        flags.append(deployment_target(qt, platform.machine()))
     return flags
 
 
@@ -88,9 +112,21 @@ def validate_backend(source: Path, qt: Path, work: Path, cxx: str, modules):
 def compile_backend(source: Path, qt: Path, work: Path, cxx: str, modules):
     from native_workspace import open_workspace
     with open_workspace(source, work) as workspace:
-        result = _compile_backend(source, qt, workspace.work, cxx, modules, workspace)
-        workspace.publish([name for name in ('native.so', 'proxy-traits.bin') if (workspace.work / name).is_file()])
+        if sys.platform == 'darwin':
+            from embedded_macho import compile_backend as compile_macho
+            result = compile_macho(source, qt, workspace.work, cxx, modules)
+            native = 'native.dylib'
+        else:
+            result = _compile_backend(source, qt, workspace.work, cxx, modules, workspace)
+            native = 'native.so'
+        workspace.publish([name for name in (native, 'proxy-traits.bin') if (workspace.work / name).is_file()])
         return result
+
+
+def use_shards(source, text, limit):
+    return limit > 0 and 'bqt_op_' in text and (
+        source.stat().st_size > 8_000_000 or 'BQT_SHARD_OPERATIONS' in os.environ
+        or text.count('// BQT_AUXILIARY_BEGIN ') >= 128)
 
 
 def _compile_backend(source: Path, qt: Path, work: Path, cxx: str, modules, workspace):
@@ -106,9 +142,7 @@ def _compile_backend(source: Path, qt: Path, work: Path, cxx: str, modules, work
            'flags': flags, 'compiler': compiler_version}
     shard_limit = int(os.environ.get('BQT_SHARD_OPERATIONS', '2048'))
     source_text = source.read_text()
-    auxiliary_functions = source_text.count('// BQT_AUXILIARY_BEGIN ')
-    sharded = shard_limit > 0 and (source.stat().st_size > 8_000_000 or
-        'BQT_SHARD_OPERATIONS' in os.environ or auxiliary_functions >= 128) and 'bqt_op_' in source_text
+    sharded = use_shards(source, source_text, shard_limit)
     del source_text
     if sharded:
         from native_linker import select
@@ -158,8 +192,8 @@ def _compile_backend(source: Path, qt: Path, work: Path, cxx: str, modules, work
     compiled = time.monotonic()
     metadata = json.loads(command(["llvm-readobj-19", "--elf-output-style=JSON",
                                    "--file-headers", obj]).stdout)[0]
-    if metadata["FileSummary"]["Format"] != "elf64-x86-64":
-        raise RuntimeError("Only the Linux x86-64 ELF backend is implemented")
+    target = package_target.host()
+    linux_elf.validate_format(metadata, target)
     proxy_constructibility = None
     trait_bytes = work / 'proxy-traits.bin'
     # Extract just the tiny diagnostic section, without serializing hundreds
@@ -202,7 +236,7 @@ def _compile_backend(source: Path, qt: Path, work: Path, cxx: str, modules, work
         if not all(path.is_file() for path in objects):
             objects = None
     embedded, loader, payload = package(obj, qt, work, cxx, modules, command, objects=objects)
-    receipt = {"platform": "linux-x86_64", "undefined_symbols": undefined,
+    receipt = {"platform": target, "undefined_symbols": undefined,
                "compiler": compiler_version.splitlines()[0],
                "exceptions": True, "rtti": True, 'optimization': 'O1',
                'proxy_constructibility': proxy_constructibility,

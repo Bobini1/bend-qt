@@ -1,5 +1,6 @@
 """Typed opaque Bend values carried by owning Qt metatype values."""
 from pathlib import Path
+import sys
 
 HERE = Path(__file__).resolve().parent
 WORD = dict(kind='u32', bend='U32', raw='U32')
@@ -43,6 +44,7 @@ def cpp(g):
 
 def effects(g):
     operation = g.bend_data_operations['adopt']
+    stale = 'bqt_darwin_public_error(ESTALE)' if sys.platform == 'darwin' else 'ESTALE'
     return f'''
 static void __attribute__((constructor)) bqt_data_operations_register(void) {{
     bqt_data_adopt_operation = {operation};
@@ -82,7 +84,7 @@ static Term bqt_data_extract_run(Env e, Term *f, IoWork *w) {{
     if (term_tag(wire) == TAG_PAK) fields[0] = term_loc(wire);
     else spare_free(e, cls_fit(1), ctr_take(e, wire, 1, fields));
     BqtData *row = bqt_data_find((uint32_t)fields[0]);
-    if (!row) return io_fail(e, ESTALE, "Opaque Bend value has expired");
+    if (!row) return io_fail(e, {stale}, "Opaque Bend value has expired");
     if (row->witness != (uint32_t)term_aux(witness))
         return io_fail(e, EINVAL, "Opaque Bend value has a different declared type");
     return io_done(e, bqt_state_copy(e, &row->value));

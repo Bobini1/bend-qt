@@ -22,6 +22,17 @@ from public_records import Clang, Cursor, Location
 from native_workspace import diagnostic_path
 
 
+def measured_command(command, report, limit):
+    if sys.platform == 'darwin':
+        # The BSD time command does not offer GNU time's machine-readable
+        # report. Collect child usage in a dedicated process for each compiler.
+        return [sys.executable, str(Path(__file__).with_name('darwin_compiler_time.py')),
+                str(report), *map(str, command)]
+    return ['prlimit', '--as=' + str(limit) + ':' + str(limit), '--',
+            '/usr/bin/time', '-q', '-f', '{"elapsed_seconds": %e, "peak_rss_kib": %M}',
+            '-o', str(report), *map(str, command)]
+
+
 class NativeCompileFailure(RuntimeError):
     def __init__(self, name, status, log):
         self.name, self.status, self.log = name, status, log
@@ -174,7 +185,7 @@ def prepare(source_path, work, flags, maximum_operations=2048, maximum_bytes=3_0
     work.mkdir(parents=True, exist_ok=True)
     # Keep the diagnostic trait section in exactly one object; concatenating
     # multiple identical sections would corrupt the measured class inventory.
-    trait = re.compile(r'__attribute__\(\(used, section\("\.bqt\.proxy_traits"\)\)\)\s*static const unsigned char bqt_proxy_traits\[\] = \{[^;]*\};\s*')
+    trait = re.compile(r'__attribute__\(\(used, section\("(?:\.bqt\.proxy_traits|__DATA,__bqt_traits)"\)\)\)\s*static const unsigned char bqt_proxy_traits\[\] = \{[^;]*\};\s*')
     traits = trait.findall(prefix)
     if len(traits) > 1:
         raise RuntimeError('Multiple proxy trait arrays in native source')
@@ -255,9 +266,7 @@ def _check_syntax(source, work, flags, maximum_operations=2048):
     active, lock, cancelled, resources = {}, threading.Lock(), threading.Event(), []
     def run(command, name):
         report = diagnostic_path(directory / (name + '-resources.json'))
-        command = ['prlimit', '--as=' + str(limit_mib * 1024 * 1024), '--',
-            '/usr/bin/time', '-q', '-f', '{"elapsed_seconds": %e, "peak_rss_kib": %M}', '-o', str(report),
-            *map(str, command)]
+        command = measured_command(command, report, limit_mib * 1024 * 1024)
         if cancelled.is_set(): raise RuntimeError('Native syntax checking cancelled after another unit failed')
         log_path = diagnostic_path(directory / (name + '.log'))
         with log_path.open('w') as log:
@@ -291,7 +300,7 @@ def _check_syntax(source, work, flags, maximum_operations=2048):
         shared_sha256=manifest['shared_sha256'], operation_count=manifest['operation_count'],
         operation_units=manifest['shard_count'], auxiliary_functions=manifest['auxiliary_function_count'],
         auxiliary_units=manifest['auxiliary_shard_count'], checked_units=[part.name for part in sources],
-        compiler=flags[0], flags=flags[1:], compiler_jobs=jobs, compiler_address_limit_mib=limit_mib,
+        compiler=flags[0], flags=flags[1:], compiler_jobs=jobs, compiler_address_limit_mib=None if sys.platform == 'darwin' else limit_mib,
         elapsed_seconds=time.monotonic() - started, resources=resources,
         max_command_peak_rss_kib=max(item['peak_rss_kib'] for item in resources))
     (work / 'native-syntax.json').write_text(json.dumps(receipt, indent=2) + '\n')
@@ -330,8 +339,7 @@ def compile_objects(source, work, flags, maximum_operations=2048, *, combine=Tru
         return digests[path]
     def run(command, name):
         report = diagnostic_path(directory / (name + '-resources.json'))
-        args = ['prlimit', '--as=' + str(limit) + ':' + str(limit), '--',
-                '/usr/bin/time', '-q', '-f', '{"elapsed_seconds": %e, "peak_rss_kib": %M}', '-o', str(report), *map(str, command)]
+        args = measured_command(command, report, limit)
         if cancelled.is_set():
             raise RuntimeError('Native shard compilation was cancelled after another unit failed')
         log_path = diagnostic_path(directory / (name + '.log'))
@@ -463,13 +471,13 @@ def compile_objects(source, work, flags, maximum_operations=2048, *, combine=Tru
         sum_command_elapsed_seconds=sum(item['elapsed_seconds'] for item in resources),
         max_command_peak_rss_kib=max((item['peak_rss_kib'] for item in resources), default=0),
         combined_job_peak_rss_measured=False,
-        compiler_address_limit_mib=limit // 1024 // 1024,
+        compiler_address_limit_mib=None if sys.platform == 'darwin' else limit // 1024 // 1024,
         compiler_jobs=jobs, shards=resources, cached=cached), indent=2) + '\n')
     result = dict(operation_shards=manifest['shard_count'], operation_count=manifest['operation_count'],
                 auxiliary_shards=manifest['auxiliary_shard_count'],
                 auxiliary_functions=manifest['auxiliary_function_count'],
                 common_header_bytes=manifest['shared_bytes'], shared_runtime='C++17 inline ODR',
-                compiler_address_limit_mib=limit // 1024 // 1024)
+                compiler_address_limit_mib=None if sys.platform == 'darwin' else limit // 1024 // 1024)
     if not combine:
         result['object_files'] = [str(path) for path in objects]
     return result
