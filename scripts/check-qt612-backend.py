@@ -84,7 +84,7 @@ int main(void) {
 
 def cached(cache):
     """The environment of a program whose module cache is the given directory."""
-    return dict(os.environ, XDG_CACHE_HOME=str(cache))
+    return dict(os.environ, XDG_CACHE_HOME=str(cache), BEND_QT_CACHE_DIR='')
 
 
 # The cache must be private, which a mounted Windows workspace cannot express.
@@ -137,7 +137,8 @@ def check_module_cache(binary, cache):
     assert names == ['.lock', '.ready', '.use', 'native.so'], names
     shutil.rmtree(fresh)
     # The cache needs a home; it does not fall back to the working directory.
-    homeless = {key: value for key, value in os.environ.items() if key not in ('HOME', 'XDG_CACHE_HOME')}
+    homeless = {key: value for key, value in os.environ.items()
+                if key not in ('HOME', 'XDG_CACHE_HOME', 'BEND_QT_CACHE_DIR')}
     result = subprocess.run([str(binary)], env=homeless, text=True, capture_output=True)
     assert result.returncode == 125 and 'HOME' in result.stdout, result.stdout
 

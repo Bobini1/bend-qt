@@ -204,6 +204,7 @@ def main():
         if runtime:
             cache = Path.home() / '.cache/bend-qt-generator/selective-modules-runtime'
             environment['XDG_CACHE_HOME'] = str(cache)
+            environment.pop('BEND_QT_CACHE_DIR', None)
             conflicting = dict(LD_LIBRARY_PATH='/usr/lib/x86_64-linux-gnu',
                 QT_PLUGIN_PATH='/usr/lib/x86_64-linux-gnu/qt6/plugins',
                 QML_IMPORT_PATH='/usr/lib/x86_64-linux-gnu/qt6/qml')

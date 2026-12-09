@@ -45,11 +45,10 @@ The 6.10 and 6.11 PySide type systems omit Labs Style Kit's C++ bindings.
 ## Bundled runtime and replacement
 
 At first use, the loader extracts the runtime files the app uses into a private
-cache. On Linux the default is `$XDG_CACHE_HOME/bend-qt`, falling back to
-`~/.cache/bend-qt`. On macOS the default is `~/Library/Caches/bend-qt`.
-An absolute `BEND_QT_CACHE_DIR` or `XDG_CACHE_HOME`, in that order, selects
-a different parent directory on macOS. The loader verifies content when writing
-and repairs changed entries.
+cache. It creates `bend-qt/` under the first absolute directory in
+`BEND_QT_CACHE_DIR` or `XDG_CACHE_HOME`, in that order. The fallback is
+`~/.cache/bend-qt` on Linux and `~/Library/Caches/bend-qt` on macOS.
+The loader verifies content when writing and repairs changed entries.
 Cleanup skips entries that a running program holds. It can remove an unused entry after a week.
 
 Set `BEND_QT_RUNTIME` to an absolute installation prefix to use a complete replacement with

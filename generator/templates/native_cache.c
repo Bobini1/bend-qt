@@ -1,9 +1,4 @@
-#ifdef BQT_DARWIN_TEMPLATE
-// The macOS application cache holds private native modules. Each entry is a
-#else // BQT_DARWIN_TEMPLATE
-// The per-user cache of bundled Qt runtimes and decoded native modules lives
-// in $XDG_CACHE_HOME/bend-qt or ~/.cache/bend-qt. Each entry is a private
-#endif // BQT_DARWIN_TEMPLATE
+// The cache holds bundled Qt runtimes and native modules. Each entry is a private
 // directory named by a 64-digit content identity. A program holds a shared
 // lock on each entry's .use file for its lifetime and refreshes the file's time
 // when it starts. At most once a day a starting program removes the entries
@@ -50,7 +45,6 @@ BQT_CACHE_HELPER int bqt_cache_regular(int fd) {
 }
 // Creates the private cache directory and writes its path to base.
 BQT_CACHE_HELPER const char *bqt_cache_base(char base[PATH_MAX]) {
-#ifdef BQT_DARWIN_TEMPLATE
     const char *cache = getenv("BEND_QT_CACHE_DIR");
     if (!cache || cache[0] != '/') cache = getenv("XDG_CACHE_HOME");
     if (cache && cache[0] == '/') {
@@ -58,17 +52,12 @@ BQT_CACHE_HELPER const char *bqt_cache_base(char base[PATH_MAX]) {
     } else {
         const char *home = getenv("HOME");
         if (!home || home[0] != '/') return "Qt needs HOME or an absolute cache directory";
+#ifdef BQT_DARWIN_TEMPLATE
         if (snprintf(base, PATH_MAX, "%s/Library/Caches", home) >= PATH_MAX) return "Qt cache path is too long";
-    }
 #else // BQT_DARWIN_TEMPLATE
-    const char *cache=getenv("XDG_CACHE_HOME"),*home=getenv("HOME");
-    if(cache&&cache[0]=='/') {
-        if(snprintf(base,PATH_MAX,"%s",cache)>=PATH_MAX)return "Qt cache path is too long";
-    } else {
-        if(!home||home[0]!='/')return "Qt needs HOME or an absolute XDG_CACHE_HOME for its cache";
-        if(snprintf(base,PATH_MAX,"%s/.cache",home)>=PATH_MAX)return "Qt cache path is too long";
-    }
+        if (snprintf(base, PATH_MAX, "%s/.cache", home) >= PATH_MAX) return "Qt cache path is too long";
 #endif // BQT_DARWIN_TEMPLATE
+    }
     if(mkdir(base,0700)&&errno!=EEXIST)return bqt_cache_fail("cache directory",base);
     size_t n=strlen(base);
     if(n+sizeof "/bend-qt">PATH_MAX)return "Qt cache path is too long";

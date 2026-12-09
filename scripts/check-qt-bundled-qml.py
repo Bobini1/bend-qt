@@ -149,7 +149,7 @@ def main() -> IO(Unit):
     (work / 'main.bend').write_text(bend); (work / 'qt.c').write_text(c)
     for name, content in bundle['assets'].items():
         (work / name).write_text(content)
-    env = dict(os.environ, BEND_NO_TELEMETRY='1', XDG_CACHE_HOME=str(work / 'cache'),
+    env = dict(os.environ, BEND_NO_TELEMETRY='1', XDG_CACHE_HOME=str(work / 'cache'), BEND_QT_CACHE_DIR='',
                LD_LIBRARY_PATH='/usr/lib/x86_64-linux-gnu', QT_QPA_PLATFORM='offscreen',
                QT_QUICK_BACKEND='software', QSG_RENDER_LOOP='basic',
                QT_PLUGIN_PATH='/usr/lib/x86_64-linux-gnu/qt6/plugins',

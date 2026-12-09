@@ -42,7 +42,8 @@ bend main.bend -o app
 
 **Disk cache.** On the first Qt call, the program writes the bundled libraries
 and assets it uses to `$XDG_CACHE_HOME/bend-qt`. If `XDG_CACHE_HOME` is unset
-or relative, it uses `~/.cache/bend-qt`. Later runs reuse the cached files.
+or relative, it uses `~/.cache/bend-qt`. Set `BEND_QT_CACHE_DIR` to an absolute
+directory to put the `bend-qt` cache there. Later runs reuse the cached files.
 To use your own matching Qt installation, set `BEND_QT_RUNTIME` to its absolute
 prefix. [Runtime selection and distribution terms](https://github.com/Bobini1/bend-qt/blob/main/docs/distributions.md)
 

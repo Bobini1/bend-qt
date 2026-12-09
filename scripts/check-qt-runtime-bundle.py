@@ -106,6 +106,7 @@ def main() -> IO(Unit):
     shutil.rmtree(work / 'cache', ignore_errors=True)
     env = dict(os.environ, BEND_NO_TELEMETRY='1', XDG_CACHE_HOME=str(work / 'cache'))
     env.pop('BEND_QT_RUNTIME', None)
+    env.pop('BEND_QT_CACHE_DIR', None)
     run([args.bend, 'main.bend', '-o', 'app'], cwd=work, env=env)
 
     def execute():
@@ -115,6 +116,10 @@ def main() -> IO(Unit):
     assert len(set(paths)) == 1
     path = paths[0]
     assert path.name == bundle['manifest']['sha256']
+    assert path.parent == work / 'cache/bend-qt'
+    for override, parent in ((str(work / 'dedicated-cache'), work / 'dedicated-cache'), ('relative', work / 'cache')):
+        use_override = dict(env, BEND_QT_CACHE_DIR=override)
+        assert Path(run([work / 'app'], cwd=work, env=use_override)) == parent / 'bend-qt' / path.name
 
     def verify():
         for name, original in files.items():

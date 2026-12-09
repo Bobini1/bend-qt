@@ -57,7 +57,7 @@ def prepare() -> IO(Result<&1, &1, U32 & String, String>):
     (work / 'qt.bend').write_text(library)
     for name, source in bundle['assets'].items():
         (work / name).write_text(source)
-    env = dict(os.environ, BEND_NO_TELEMETRY='1', XDG_CACHE_HOME=str(work / 'cache'))
+    env = dict(os.environ, BEND_NO_TELEMETRY='1', XDG_CACHE_HOME=str(work / 'cache'), BEND_QT_CACHE_DIR='')
     env.pop('BEND_QT_RUNTIME', None)
     runs = []
     for label, modules in [('core', []), ('graphs', ['Graphs']), ('both', ['Charts', 'Graphs'])]:
