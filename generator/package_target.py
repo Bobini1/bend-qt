@@ -55,8 +55,6 @@ def configure(args, root, cache):
         for other in TARGETS:
             if other != target and resolved.is_relative_to(root / 'build' / directory('qt612', other)):
                 raise ValueError(f'{path} is reserved for the {other} build')
-    if target != LINUX and args.runtime_manifest:
-        raise ValueError(f'{target} uses installed Qt; --runtime-manifest is for the Linux x86-64 bundle')
     args.qt_prefix = args.qt_prefix or cache / 'Qt/6.12.0' / qt_kit(target)
     args.extractor = args.extractor or cache / directory('build', target) / 'bend-qt-extract'
     args.cxx = args.cxx or ('clang++' if is_macos(target) else 'clang++-19')

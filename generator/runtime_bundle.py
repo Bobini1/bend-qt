@@ -8,9 +8,14 @@ License selection and source delivery are checked before calling this packer.
 import base64
 import hashlib
 import json
+import os
 import re
 from pathlib import Path, PurePosixPath
 import zlib
+
+from package_target import LINUX
+from runtime_layout import is_native_magic
+from target_templates import select
 
 
 HERE = Path(__file__).resolve().parent
@@ -24,8 +29,37 @@ def relative_path(value):
     return value
 
 
+def framework_links(qt, files):
+    """Keep the original relative links in deployed framework and helper bundles."""
+    qt = Path(qt).resolve()
+    targets, roots = set(), set()
+    for name in files:
+        path = PurePosixPath(name)
+        bundle = next((p for p in reversed(path.parents) if p.suffix in ('.framework', '.app')), None)
+        if bundle:
+            roots.add(qt / bundle)
+            targets.update((path, *path.parents))
+    links = {}
+    for root in sorted(roots):
+        for directory, dirs, names in os.walk(root, followlinks=False):
+            for name in dirs + names:
+                path = Path(directory) / name
+                if not path.is_symlink():
+                    continue
+                value = os.readlink(path)
+                resolved = path.resolve()
+                lexical = Path(os.path.normpath(path.parent / value))
+                if os.path.isabs(value) or not lexical.is_relative_to(qt) or not resolved.is_relative_to(qt):
+                    raise ValueError(f'Framework link escapes the runtime: {path} -> {value}')
+                destination = resolved.relative_to(qt)
+                if destination in targets:
+                    links[path.relative_to(qt).as_posix()] = (value, destination.as_posix())
+    return links
+
+
 def embed(files, *, aliases=None, context=None, block_size=512 * 1024,
-          piece_size=4 * 1024 * 1024, owners=None, base_module='base'):
+          piece_size=4 * 1024 * 1024, owners=None, base_module='base', target=LINUX,
+          framework_root=None):
     """Return generated loader C, internal Bend defs and C assets.
 
     `files` maps normalized installation-relative paths to source paths.
@@ -53,10 +87,9 @@ def embed(files, *, aliases=None, context=None, block_size=512 * 1024,
         if not source.is_file():
             raise ValueError('Missing runtime input: ' + str(source))
         raw = source.read_bytes()
-        # Libraries and helper processes are ELF files; everything else is
-        # data. The source file's mode depends on the build machine's
-        # filesystem, such as a Windows drive mounted with every bit set.
-        row = dict(path=name, size=len(raw), mode=0o700 if raw[:4] == b'\x7fELF' else 0o600,
+        # A mounted filesystem can mark every file executable. Identify
+        # libraries and helper processes by their ELF or Mach-O header.
+        row = dict(path=name, size=len(raw), mode=0o700 if is_native_magic(raw[:4]) else 0o600,
                    sha256=hashlib.sha256(raw).hexdigest(), first=len(blocks), count=0)
         if selective:
             row['modules'] = owners[name]
@@ -70,13 +103,18 @@ def embed(files, *, aliases=None, context=None, block_size=512 * 1024,
     if not rows:
         raise ValueError('A runtime bundle must contain files')
     names = {r['path'] for r in rows}
-    for alias, target in aliases.items():
-        if alias in names or target not in names:
+    for alias, destination in aliases.items():
+        if alias in names or destination not in names:
             raise ValueError('A runtime alias needs a distinct real file: ' + alias)
-    all_names = names | aliases.keys()
+    links = framework_links(framework_root, files) if framework_root else {}
+    if links.keys() & (names | aliases.keys()):
+        raise ValueError('A framework link shadows another runtime file')
+    all_names = names | aliases.keys() | links.keys()
     if any(any(str(parent) in all_names for parent in PurePosixPath(name).parents) for name in all_names):
         raise ValueError('A bundled file is also a directory')
     manifest = dict(schema=1, files=rows, aliases=aliases, context=context or {})
+    if links:
+        manifest['symlinks'] = {name: value for name, (value, _) in links.items()}
     if selective:
         manifest.update(modules=modules, base_module=base_module)
     identity = hashlib.sha256(json.dumps(manifest, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
@@ -134,9 +172,21 @@ def embed(files, *, aliases=None, context=None, block_size=512 * 1024,
     indices = {r['path']: i for i, r in enumerate(rows)}
     alias_table = '\n'.join('    {' + json.dumps(alias) + ', ' + str(indices[target]) + '},'
                             for alias, target in aliases.items()) or '    {NULL, 0},'
-    from target_templates import select, LINUX
-    loader = (HERE / 'templates/runtime_bundle.c').read_text()
-    for key, value in dict(TYPES=declarations, CACHE=select((HERE / 'templates/native_cache.c').read_text(), LINUX),
+    # A link to a directory is needed whenever any file below it is retained.
+    # Keep Versions/Current as a link to A, and Resources pointing through
+    # Current, exactly as they appeared in the signed framework.
+    link_modules = {dest: set() for _, dest in links.values()}
+    if links:
+        for name, groups in owners.items():
+            path = PurePosixPath(name)
+            for candidate in (path, *path.parents):
+                if candidate.as_posix() in link_modules:
+                    link_modules[candidate.as_posix()].update(groups)
+    link_table = '\n'.join('    {' + ', '.join((json.dumps(name), json.dumps(value),
+                           mask(link_modules[dest]))) + '},' for name, (value, dest) in sorted(links.items()))
+    loader = select((HERE / 'templates/runtime_bundle.c').read_text(), target)
+    for key, value in dict(TYPES=declarations, CACHE=select((HERE / 'templates/native_cache.c').read_text(), target),
+                           SYMLINKS=link_table or '    {NULL, NULL, {0, 0}},', SYMLINK_COUNT=str(len(links)),
                            ID=identity, FILES=file_table, ALIASES=alias_table,
                            FILE_COUNT=str(len(rows)), ALIAS_COUNT=str(len(aliases)),
                            BLOCK_COUNT=str(len(blocks)), REFERENCES='\n'.join(references),

@@ -514,7 +514,12 @@ static const char *bqt_load(void) {
     if (error) return error;
     void *libraries[sizeof bqt_runtime_modules / sizeof *bqt_runtime_modules];
     if ((error = bqt_runtime_load_modules(libraries))) return error;
+#ifdef BQT_DARWIN_TEMPLATE
+    void *lib = NULL;
+    if ((error = bqt_darwin_core(&lib))) return error;
+#else // BQT_DARWIN_TEMPLATE
     void *lib = libraries[0];
+#endif // BQT_DARWIN_TEMPLATE
 #else
 #ifdef BQT_DARWIN_TEMPLATE
     void *lib = NULL;

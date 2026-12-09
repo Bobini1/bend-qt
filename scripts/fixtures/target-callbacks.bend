@@ -32,7 +32,7 @@ def checks() -> Qt.Action(Unit):
     Qt.Qml.handleCreate(~ItemType(), ~Unit, ~initialize, registration, Unit{})
     +engine: Qt.QQmlEngine <- Qt.QQmlEngine.new()
     +component: Qt.QQmlComponent <- Qt.QQmlComponent.new__QQmlEngine_QObject(engine, Qt.QObject{0})
-    source: Qt.QByteArray <- Qt.QByteArray.fromUtf8("import Bend.Target 1.0\nItemType { text: 'set from QML' }")
+    source: Qt.QByteArray <- Qt.QByteArray.fromUtf8("import Bend.Target 1.0\nimport QtQml.Models\nItemType { property ListModel rows: ListModel { ListElement { label: 'set from QML' } }; text: rows.get(0).label }")
     url: Qt.QUrl <- Qt.QUrl.new()
     Qt.QQmlComponent.setData(component, source, url)
     ready: Bool <- Qt.QQmlComponent.isReady(component)

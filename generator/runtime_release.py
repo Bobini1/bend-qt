@@ -10,11 +10,13 @@ import json
 from pathlib import Path
 from urllib.parse import urlparse
 
+from package_target import LINUX, is_macos
 from portable_paths import portable, require_portable
 from qt_licenses import Inventory, allows
 from qt_targets import installed_version
 from runtime_bundle import embed, relative_path
 from runtime_deployment import loader
+from runtime_layout import is_native_magic, runtime_data_paths, target_for_kit
 from runtime_selection import select
 
 
@@ -47,12 +49,14 @@ def checked_source(row, base):
     return result
 
 
-def prepare(manifest, qt, profile):
+def prepare(manifest, qt, profile, *, target=None):
     manifest = Path(manifest).resolve(); base = manifest.parent
     data = json.loads(manifest.read_text())
     version = installed_version(qt); flavor = profile['license_flavor']
+    target = target_for_kit(qt, target)
     if (data.get('schema') != 1 or data.get('qt') != version
-            or data.get('flavor') != flavor or profile['minimum_qt'] != version):
+            or data.get('flavor') != flavor or profile['minimum_qt'] != version
+            or data.get('target', LINUX) != target):
         raise ValueError('The runtime release manifest does not match the Qt target/flavor')
     inventory = Inventory(qt)
     inventory.require(profile['qt_modules'], flavor)
@@ -80,7 +84,7 @@ def prepare(manifest, qt, profile):
         # once so they work independently of the maintainer's current cwd.
         row['notices'] = [dict(item, file=str(checked_file(item, base))) for item in row.get('notices', [])]
         supplements[name] = row
-    selection = select(qt, flavor, supplements=supplements)
+    selection = select(qt, flavor, supplements=supplements, target=target)
     if not selection['binary_selection_complete']:
         raise ValueError('The runtime release has missing binary license/dependency evidence: '
                          + ', '.join(row['path'] for row in selection['unknown'])
@@ -95,10 +99,12 @@ def prepare(manifest, qt, profile):
             raise ValueError('No permitted asset license: ' + name)
         if not row.get('source') or not row.get('notices'):
             raise ValueError('A release asset needs source and notice evidence: ' + name)
-        # ELF assets cannot bypass the binary policy by being called data.
+        # A plugin or helper cannot bypass the binary audit by being called data.
         with source.open('rb') as stream:
-            if stream.read(4) == b'\x7fELF':
-                raise ValueError('An ELF runtime belongs in the audited binary inventory: ' + name)
+            magic = stream.read(4)
+            if is_native_magic(magic):
+                kind = 'ELF' if magic == b'\x7fELF' else 'Mach-O'
+                raise ValueError(f'The {kind} runtime belongs in the audited binary inventory: {name}')
         files[name] = source
     all_rows = [*selection['files'].values(), *data.get('assets', {}).values()]
     for row in all_rows:
@@ -122,12 +128,10 @@ def prepare(manifest, qt, profile):
     # nearest library's license covers QML, shaders, images and WebEngine data.
     omitted = []
     excluded = {row['path'] for row in selection['excluded']}
-    for top in ('qml', 'resources', 'translations'):
-        for path in sorted((Path(qt) / top).rglob('*')):
-            if path.is_file():
-                name = path.relative_to(qt).as_posix()
-                if name not in files and name not in selection['aliases'] and name not in excluded:
-                    omitted.append(name)
+    for path in runtime_data_paths(qt):
+        name = path.relative_to(qt).as_posix()
+        if name not in files and name not in selection['aliases'] and name not in excluded:
+            omitted.append(name)
     reviewed_exclusions = data.get('excluded_assets', {})
     for name in omitted:
         row = reviewed_exclusions.get(name)
@@ -180,9 +184,11 @@ def package(prepared, profile, work, *, owners=None, include_loader=True):
             require_portable(Path(files[name]).read_text(), prepared['qt'], name)
     if owners is not None:
         owners = {name: owners.get(name, {'base'}) for name in files}
-    bundle = embed(files, aliases=prepared['aliases'], context=dict(
+    target = prepared['selection']['target']
+    bundle = embed(files, aliases=prepared['aliases'], target=target,
+        framework_root=prepared['qt'] if is_macos(target) else None, context=dict(
         qt=profile['minimum_qt'], flavor=profile['license_flavor'],
-        release_sha256=prepared['release_sha256']), owners=owners)
+        target=target, release_sha256=prepared['release_sha256']), owners=owners)
     for row in bundle['manifest']['files']:
         expected = prepared['expected_sha256'].get(row['path'])
         if expected and row['sha256'] != expected:

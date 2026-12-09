@@ -11,7 +11,8 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'generator'))
 from distribution_modules import plan, runtime_owners
-from qt_licenses import Inventory
+from package_target import TARGETS
+from runtime_layout import target_for_kit
 from runtime_release import prepare
 
 
@@ -20,7 +21,8 @@ def pinned(path):
     return dict(file=str(path), sha256=hashlib.sha256(path.read_bytes()).hexdigest())
 
 
-def assemble(qt, profile, snapshots, notices, supplements, assets, output):
+def assemble(qt, profile, snapshots, notices, supplements, assets, output, target=None):
+    target = target_for_kit(qt, target)
     output = Path(output).resolve(); output.parent.mkdir(parents=True, exist_ok=True)
     legal, sources = {}, copy.deepcopy(snapshots['sources'])
     for location, row in notices['notices'].items():
@@ -48,7 +50,7 @@ def assemble(qt, profile, snapshots, notices, supplements, assets, output):
     instructions = output.parent / 'BUILDING.txt'
     lines = [
         'Rebuilding and replacing the bundled Qt runtime', '',
-        'The package contains Qt ' + profile['minimum_qt'] + ' for Linux x86-64.',
+        'The package contains Qt ' + profile['minimum_qt'] + ' for ' + target + '.',
         'First download the matching source archives in corresponding-sources.json.',
         'Verify their SHA-256 values before extracting them. Each archive has one',
         'repository root. Place the recorded submodule snapshots at their recorded',
@@ -76,11 +78,11 @@ def assemble(qt, profile, snapshots, notices, supplements, assets, output):
             lines += ['Recorded repository metadata differences', location, json.dumps(variants, indent=2), '']
     instructions.write_text('\n'.join(lines))
     legal['notices/BUILDING.txt'] = pinned(instructions)
-    manifest = dict(schema=1, qt=profile['minimum_qt'], flavor=profile['license_flavor'],
+    manifest = dict(schema=1, target=target, qt=profile['minimum_qt'], flavor=profile['license_flavor'],
         package_license=pinned(license), sources=sources, notices=legal,
         supplements=supplement_rows, assets=data['assets'], excluded_assets=data['excluded_assets'])
     output.write_text(json.dumps(manifest, indent=2) + '\n')
-    prepared = prepare(output, qt, profile)
+    prepared = prepare(output, qt, profile, target=target)
     parts = [SimpleNamespace(name=row['name'], owned_modules=row['qt_modules']) for row in plan(profile, qt)]
     owners = runtime_owners(prepared, parts, qt)
     receipt = dict(manifest_sha256=hashlib.sha256(output.read_bytes()).hexdigest(),
@@ -97,6 +99,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--qt-root', type=Path, required=True)
     parser.add_argument('--profile', type=Path, required=True)
+    parser.add_argument('--target', choices=TARGETS)
     parser.add_argument('--sources', type=Path, required=True)
     parser.add_argument('--notices', type=Path, required=True)
     parser.add_argument('--supplements', type=Path, required=True)
@@ -105,7 +108,7 @@ def main():
     args = parser.parse_args()
     read = lambda path: json.loads(path.read_text())
     receipt = assemble(args.qt_root, read(args.profile), read(args.sources), read(args.notices),
-        read(args.supplements), read(args.assets), args.output)
+        read(args.supplements), read(args.assets), args.output, args.target)
     print('QT_RUNTIME_RELEASE_PREPARED', json.dumps(receipt))
 
 

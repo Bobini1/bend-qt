@@ -64,8 +64,27 @@ def notice(row, output):
     return dict(file=str(target.resolve()), sha256=digest(target))
 
 
+def ffmpeg_libraries(qt):
+    return [p for p in sorted((Path(qt) / 'lib').iterdir())
+            if not p.is_symlink() and re.fullmatch(
+                r'lib(?:avcodec|avformat|avutil|swresample|swscale)(?:\.so\.[\d.]+|\.[\d.]+\.dylib)', p.name)]
+
+
+def ffmpeg_build(path, version):
+    strings = re.findall(rb'[\x20-\x7e]{20,}', path.read_bytes())
+    # Universal binaries contain one configuration and license per architecture.
+    configs = sorted({s.decode() for s in strings if b'--enable-shared' in s and b'--prefix=' in s})
+    licenses = sorted({s.decode() for s in strings if b' license: ' in s})
+    if (not configs or not licenses or any(not s.endswith(' license: LGPL version 2.1 or later') for s in licenses)
+            or any('--enable-gpl' in cfg or '--enable-nonfree' in cfg or 'FFmpeg-n' + version not in cfg
+                   for cfg in configs)):
+        raise ValueError('FFmpeg binary license/source build evidence is incomplete: ' + str(path))
+    return dict(binary_license_strings=licenses, binary_configuration=configs,
+                upstream_release=version, native_av_version_info=version)
+
+
 def ffmpeg_version(qt):
-    libraries = [path for path in (Path(qt) / 'lib').glob('libavutil.so.*') if not path.is_symlink()]
+    libraries = [p for p in ffmpeg_libraries(qt) if p.name.startswith('libavutil.')]
     if len(libraries) != 1:
         raise ValueError('A Qt runtime needs one unambiguous FFmpeg avutil library')
     # Query the installed binary in a fresh process, with its own Qt stub
@@ -75,7 +94,7 @@ def ffmpeg_version(qt):
             'library.av_version_info.restype = ctypes.c_char_p; '
             'print(library.av_version_info().decode())')
     result = subprocess.run([sys.executable, '-c', code, str(libraries[0])], check=True,
-        capture_output=True, text=True, env=dict(os.environ, LD_LIBRARY_PATH=str(Path(qt) / 'lib')))
+        capture_output=True, text=True, env={**os.environ, ('DYLD_LIBRARY_PATH' if sys.platform == 'darwin' else 'LD_LIBRARY_PATH'): str(Path(qt) / 'lib')})
     version = result.stdout.strip()
     if not re.fullmatch(r'[0-9]+\.[0-9]+(?:\.[0-9]+)?', version):
         raise ValueError('FFmpeg reports an unreviewed development version: ' + version)
@@ -92,17 +111,19 @@ def prepare(qt, snapshots, notices, output, cache):
         supplements[relative] = dict(sha256=digest(path), expression=license, source=source,
             notices=[legal], provenance=provenance, **extra)
 
-    icu = download('https://github.com/unicode-org/icu/releases/download/release-73-2/icu4c-73_2-src.tgz',
-        cache, repository='unicode-org/icu', revision='release-73-2')
-    header = source_files(icu, lambda path: path.endswith('/unicode/uvernum.h'))
-    if len(header) != 1 or not re.search(rb'#define\s+U_ICU_VERSION\s+"73\.2"', next(iter(header.values()))):
-        raise ValueError('ICU corresponding source has a different version')
-    legal = notice(icu, output); sources[icu['source']] = icu
-    extra_notices['notices/icu-NOTICES.txt'] = legal
-    for name in ('libicudata.so.73.2', 'libicui18n.so.73.2', 'libicuuc.so.73.2'):
-        add(qt / 'lib' / name, 'Unicode-DFS-2016', icu['source'], legal,
-            dict(source_version='73.2', source_version_header_sha256=hashlib.sha256(next(iter(header.values()))).hexdigest(),
-                 source_notice_files='Unmodified ICU source license files'))
+    macos = (qt / 'lib/QtCore.framework').is_dir()
+    if not macos:
+        icu = download('https://github.com/unicode-org/icu/releases/download/release-73-2/icu4c-73_2-src.tgz',
+            cache, repository='unicode-org/icu', revision='release-73-2')
+        header = source_files(icu, lambda path: path.endswith('/unicode/uvernum.h'))
+        if len(header) != 1 or not re.search(rb'#define\s+U_ICU_VERSION\s+"73\.2"', next(iter(header.values()))):
+            raise ValueError('ICU corresponding source has a different version')
+        legal = notice(icu, output); sources[icu['source']] = icu
+        extra_notices['notices/icu-NOTICES.txt'] = legal
+        for name in ('libicudata.so.73.2', 'libicui18n.so.73.2', 'libicuuc.so.73.2'):
+            add(qt / 'lib' / name, 'Unicode-DFS-2016', icu['source'], legal,
+                dict(source_version='73.2', source_version_header_sha256=hashlib.sha256(next(iter(header.values()))).hexdigest(),
+                     source_notice_files='Unmodified ICU source license files'))
 
     version = ffmpeg_version(qt)
     ffmpeg = download('https://ffmpeg.org/releases/ffmpeg-' + version + '.tar.xz', cache,
@@ -112,19 +133,9 @@ def prepare(qt, snapshots, notices, output, cache):
         raise ValueError('FFmpeg corresponding source has a different release')
     legal = notice(ffmpeg, output); sources[ffmpeg['source']] = ffmpeg
     extra_notices['notices/ffmpeg-NOTICES.txt'] = legal
-    for path in sorted((qt / 'lib').glob('lib*.so.*')):
-        if path.is_symlink() or not re.match(r'lib(?:avcodec|avformat|avutil|swresample|swscale)\.so\.', path.name):
-            continue
-        strings = re.findall(rb'[\x20-\x7e]{20,}', path.read_bytes())
-        configs = [text.decode() for text in strings if b'--enable-shared' in text and b'--prefix=' in text]
-        licenses = [text.decode() for text in strings if b'license: LGPL version 2.1 or later' in text]
-        if (len(configs) != 1 or not licenses or '--enable-gpl' in configs[0]
-                or '--enable-nonfree' in configs[0] or 'FFmpeg-n' + version not in configs[0]):
-            raise ValueError('FFmpeg binary license/source build evidence is incomplete: ' + str(path))
+    for path in ffmpeg_libraries(qt):
         add(path, 'LGPL-2.1-or-later', ffmpeg['source'], legal,
-            dict(binary_license_strings=licenses, binary_configuration=configs[0], upstream_release=version,
-                 native_av_version_info=version),
-            modules=['QtMultimedia'])
+            ffmpeg_build(path, version), modules=['QtMultimedia'])
     multimedia_source = next(key for key in snapshots if '/qtmultimedia.git' in key)
     multimedia = snapshots[multimedia_source]
     for path in sorted((qt / 'lib').glob('libQt6FFmpegStub-*.so.*')):
@@ -142,7 +153,9 @@ def prepare(qt, snapshots, notices, output, cache):
     matching = source_files(webengine, lambda name: name == 'src/process/main.cpp')
     if len(matching) != 1:
         raise ValueError('No exact Qt WebEngineProcess source')
-    add(qt / 'libexec/QtWebEngineProcess', expression(matching), webengine_source, notices[webengine_source],
+    helper = (qt / 'lib/QtWebEngineCore.framework/Helpers/QtWebEngineProcess.app/Contents/MacOS/QtWebEngineProcess'
+              if macos else qt / 'libexec/QtWebEngineProcess').resolve(strict=True)
+    add(helper, expression(matching), webengine_source, notices[webengine_source],
         dict(source_files={name: hashlib.sha256(raw).hexdigest() for name, raw in matching.items()},
              source_archive_sha256=webengine['sha256']), modules=['QtWebEngineCore'])
     webview_source = next(key for key in snapshots if '/qtwebview.git' in key)
@@ -150,12 +163,14 @@ def prepare(qt, snapshots, notices, output, cache):
     # Older installers already ship this backend and describe its exact bytes
     # in SPDX. Only the omitted, locally built backend needs supplemental proof.
     from qt_licenses import Inventory
-    plugin = qt / 'plugins/webview/libqtwebview_webengine.so'
+    plugin = qt / 'plugins/webview' / ('libqtwebview_darwin.dylib' if macos else 'libqtwebview_webengine.so')
     inventory = Inventory(qt)
     if plugin.relative_to(qt).as_posix() in inventory.files:
         inventory.binary(plugin, 'gpl')
         return dict(schema=1, sources=sources, supplements=supplements, notices=extra_notices,
                     boundary='Byte-pinned omitted binary evidence and upstream source/license declarations; full release closure is a separate check')
+    if macos:
+        raise ValueError('Missing Qt WebView Darwin plugin SPDX evidence')
     version = qt.parent.name
     # The setup recipe builds the plugin from its pinned source in this
     # directory, installs it into Qt and records the installed digest.

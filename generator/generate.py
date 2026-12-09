@@ -1633,11 +1633,11 @@ def main():
         profile['package_name'] = profile.get('package_name', 'qt') + '-' + args.target
     runtime_release_inputs = None
     if not (args.extract_only or args.emit_only or args.syntax_only):
-        if args.target == package_target.LINUX and profile.get('license_flavor') and not args.runtime_manifest:
+        if profile.get('license_flavor') and not args.runtime_manifest:
             raise ValueError('A distributable Qt profile requires --runtime-manifest with verified bundled runtime, notices and corresponding source artifacts')
         if args.runtime_manifest:
             import runtime_release
-            runtime_release_inputs = runtime_release.prepare(args.runtime_manifest, args.qt_prefix, profile)
+            runtime_release_inputs = runtime_release.prepare(args.runtime_manifest, args.qt_prefix, profile, target=args.target)
     import qt_targets
     qt_targets.target(profile['minimum_qt'])
     if profile.get('native_modules'):
@@ -1734,7 +1734,7 @@ def main():
     if runtime_release_inputs:
         # Native compilation can take hours. Recheck source-delivery artifacts
         # and the release manifest as well as the generator's own inputs.
-        refreshed = runtime_release.prepare(args.runtime_manifest, args.qt_prefix, profile)
+        refreshed = runtime_release.prepare(args.runtime_manifest, args.qt_prefix, profile, target=args.target)
         if (refreshed['manifest_sha256'] != runtime_release_inputs['manifest_sha256']
                 or refreshed['expected_sha256'] != runtime_release_inputs['expected_sha256']):
             raise RuntimeError('Runtime release inputs changed during the build; package artifacts were not replaced')

@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import package_target
 from portable_paths import portable
 from qt_licenses import Inventory, allows
+from runtime_layout import module_binary
 
 
 def plan(profile, qt):
@@ -66,7 +67,7 @@ def merged_lock(parts, original):
 
 
 def runtime_owners(prepared, parts, qt):
-    """Attribute files by module roots and actual ELF dependency closure."""
+    """Attribute files by module roots, native dependencies and framework membership."""
     qt = Path(qt).resolve()
     selection = prepared['selection']
     binaries = selection['files']; dependencies = selection['dependencies']
@@ -78,7 +79,7 @@ def runtime_owners(prepared, parts, qt):
             evidence = inventory.modules.get(module, {}).get('evidence')
             if evidence:
                 evidence_owners.setdefault(evidence, set()).add(part.name)
-            path = qt / 'lib' / ('lib' + module.replace('Qt', 'Qt6', 1) + '.so.6')
+            path = module_binary(qt, module)
             if path.is_file():
                 relative = path.resolve().relative_to(qt).as_posix()
                 if relative not in binaries:
@@ -161,10 +162,29 @@ def runtime_owners(prepared, parts, qt):
             # They must not become shared merely because they lack an
             # independently selected public Qt module.
             owners[name] = set()
+    # Signed frameworks are deployed as units. Their resource seals cover
+    # version metadata, headers and nested helper bundles as well as code.
+    frameworks = {}
+    framework_of = {}
+    for name in binaries:
+        path = Path(name)
+        for parent in path.parents:
+            if parent.suffix == '.framework' and path.name == parent.stem:
+                frameworks[parent] = name
+    if frameworks:
+        for name in prepared['files']:
+            framework_of[name] = next((frameworks[parent] for parent in Path(name).parents
+                                       if parent in frameworks), None)
+
     # A file's dependencies travel with every module that needs that file.
     def propagate(*, libraries_only=False):
         while True:
             changed = False
+            for name, framework in framework_of.items():
+                if framework and name in owners:
+                    before = len(owners[name])
+                    owners[name].update(owners[framework])
+                    changed |= before != len(owners[name])
             for name, children in dependencies.items():
                 if libraries_only and not name.startswith('lib/'):
                     continue
@@ -198,10 +218,14 @@ def runtime_owners(prepared, parts, qt):
         linked = owners[name] | set().union(*(dependency_owner(child) for child in dependencies.get(name, [])))
         owners[name] = attribute(linked, evidence_owners.get(binaries[name].get('evidence'), set())) or {'base'}
     propagate()
+    directory_owners = {}
+    for name in binaries:
+        directory_owners.setdefault(Path(name).parent, set()).update(owners[name])
     for name, row in prepared['manifest'].get('assets', {}).items():
-        directory = str(Path(name).parent)
-        nearby = [value for path, value in owners.items() if path in binaries and str(Path(path).parent) == directory]
-        native_owners = set().union(*nearby)
+        if framework := framework_of.get(name):
+            owners[name] = set(owners[framework])
+            continue
+        native_owners = directory_owners.get(Path(name).parent, set())
         if row.get('modules'):
             unknown = set(row['modules']) - set(module_groups)
             if unknown:
@@ -241,7 +265,7 @@ def runtime_owners(prepared, parts, qt):
                     # (e.g. QtCanvasPainter and QtQuickControls2). Those are
                     # native library dependencies rather than QML URIs.
                     if uri in module_groups:
-                        library = qt / 'lib' / ('libQt6' + uri[2:] + '.so.6')
+                        library = module_binary(qt, uri)
                         child = library.resolve().relative_to(qt).as_posix()
                         if child in owners:
                             before = len(owners[child]); owners[child].update(owners[name])
@@ -468,14 +492,11 @@ def generate(args, profile, source_inputs, prepared_release):
         reports.append(report)
         driver.json_write(part.work / 'coverage.json', report)
         manifests.extend(backend.get('native_dependency_manifests', []))
-    bundle = runtime = None
-    if prepared_release is not None:
-        owners = runtime_owners(prepared_release, parts, args.qt_prefix)
-        bundle = runtime_release.package(prepared_release, profile, args.work, owners=owners,
-                                         include_loader=False)
-        runtime = dict(bundle=bundle, selection=prepared_release['selection'])
-    elif args.target == package_target.LINUX:
+    if prepared_release is None:
         raise ValueError('The selective distribution requires verified bundled-runtime release inputs')
+    owners = runtime_owners(prepared_release, parts, args.qt_prefix)
+    bundle = runtime_release.package(prepared_release, profile, args.work, owners=owners, include_loader=False)
+    runtime = dict(bundle=bundle, selection=prepared_release['selection'])
     emitted = module_partitions.selective_package(parts, abi, runtime=runtime, target=args.target)
     licensing = inventory.require(profile['qt_modules'], 'gpl')
     coverage = combined_coverage(reports, parts, bundle, licensing)
@@ -484,13 +505,12 @@ def generate(args, profile, source_inputs, prepared_release):
         raise RuntimeError('Generator inputs changed during native module compilation; package not replaced')
     if args.reviewed_name_removals and hashlib.sha256(args.reviewed_name_removals.read_bytes()).hexdigest() != reviewed_digest:
         raise RuntimeError('Reviewed name removals changed during native module compilation; package not replaced')
-    if prepared_release is not None:
-        refreshed = runtime_release.prepare(args.runtime_manifest, args.qt_prefix, profile)
-        if (refreshed['manifest_sha256'] != prepared_release['manifest_sha256']
-                or refreshed['expected_sha256'] != prepared_release['expected_sha256']):
-            raise RuntimeError('Runtime release inputs changed during native compilation; package not replaced')
+    refreshed = runtime_release.prepare(args.runtime_manifest, args.qt_prefix, profile, target=args.target)
+    if (refreshed['manifest_sha256'] != prepared_release['manifest_sha256']
+            or refreshed['expected_sha256'] != prepared_release['expected_sha256']):
+        raise RuntimeError('Runtime release inputs changed during native compilation; package not replaced')
     args.output.mkdir(parents=True, exist_ok=True)
-    license_path = prepared_release['package_license'] if prepared_release else driver.ROOT / 'LICENSE'
+    license_path = prepared_release['package_license']
     files = dict(emitted['assets'], **{'qt.bend': emitted['bend'], 'qt.c': emitted['c'],
         'coverage.json': json.dumps(portable(coverage, args.qt_prefix), indent=2) + '\n',
         'LICENSE': license_path.read_text()})
@@ -511,7 +531,7 @@ def generate(args, profile, source_inputs, prepared_release):
     driver.json_write(args.work / 'generation.json', dict(
         generated_sha256={name: hashlib.sha256((args.output / name).read_bytes()).hexdigest() for name in files},
         source_sha256=completed, input_name_lock_sha256=source_inputs.get(lock_key),
-        target=args.target, runtime_release_manifest=str(args.runtime_manifest.resolve()) if prepared_release else None, qt=api['qt_headers'],
+        target=args.target, runtime_release_manifest=str(args.runtime_manifest.resolve()), qt=api['qt_headers'],
         extractor=api['extractor'], profile=profile, native_dependency_manifests=sorted(set(manifests)),
         native_modules=[part.name for part in parts]))
     print('Generated selective Qt distribution: ' + str(args.output), flush=True)

@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+from types import SimpleNamespace
 import subprocess
 import sys
 import tarfile
@@ -13,6 +14,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'generator'))
 from runtime_release import prepare, package
+from distribution_modules import runtime_owners
 
 
 def sha(path):
@@ -69,12 +71,40 @@ def main():
         value = copy.deepcopy(data); value['sources'] = {}; rejected(value, 'Missing matching corresponding source')
         value = copy.deepcopy(data); del value['package_license']; rejected(value, 'component-aware package LICENSE')
         value = copy.deepcopy(data); value['flavor'] = 'gpl'; rejected(value, 'does not match')
+        value = copy.deepcopy(data); value['target'] = 'macos-arm64'; rejected(value, 'does not match')
         value = copy.deepcopy(data); value['sources'][repository]['sha256'] = '0' * 64; rejected(value, 'input changed')
         value = copy.deepcopy(data); value['assets']['qml/Fixture/qmldir']['expression'] = 'GPL-3.0-only'; rejected(value, 'No permitted asset license')
         value = copy.deepcopy(data); value['assets'] = {}; rejected(value, 'Unclassified installed runtime asset')
         value = copy.deepcopy(data); value['assets']['qml/Fixture/qmldir'].update(file=str(binary), sha256=sha(binary)); rejected(value, 'ELF runtime belongs')
+        macho = base / 'unexpected-dylib'; macho.write_bytes(b'\xcf\xfa\xed\xfe' + bytes(60))
+        value = copy.deepcopy(data); value['assets']['qml/Fixture/qmldir'].update(file=str(macho), sha256=sha(macho)); rejected(value, 'Mach-O runtime belongs')
         value = copy.deepcopy(data); value['notices']['notices/fixture.txt']['sha256'] = '0' * 64; rejected(value, 'input changed')
         notice.write_text('Tampered notice\n'); rejected(data, 'input changed')
+
+        # A framework resource must follow its own binary even if its SBOM
+        # reports multiple modules from the same source repository.
+        parts, files, binaries, assets = [], {}, {}, {}
+        for module, group in [('QtCore', 'base'), ('QtGraphs', 'Graphs')]:
+            framework = qt / 'lib' / (module + '.framework')
+            directory = framework / 'Versions/A'
+            directory.mkdir(parents=True)
+            library = directory / module
+            library.write_bytes(b'framework fixture')
+            (framework / module).symlink_to('Versions/A/' + module)
+            path = library.relative_to(qt).as_posix()
+            files[path] = library
+            expression = 'GPL-3.0-only' if module == 'QtGraphs' else 'LGPL-3.0-only'
+            binaries[path] = dict(expression=expression)
+            resource = directory / 'Resources/Info.plist'
+            name = resource.relative_to(qt).as_posix()
+            files[name] = resource
+            assets[name] = dict(expression=expression, modules=['QtCore', 'QtGraphs'])
+            parts.append(SimpleNamespace(name=group, owned_modules=[module]))
+        dependencies = {name: [] for name in binaries}
+        owners = runtime_owners(dict(selection=dict(files=binaries, dependencies=dependencies),
+            manifest=dict(assets=assets), files=files), parts, qt)
+        assert owners['lib/QtCore.framework/Versions/A/Resources/Info.plist'] == {'base'}
+        assert owners['lib/QtGraphs.framework/Versions/A/Resources/Info.plist'] == {'Graphs'}
     (report / 'receipt.json').write_text(json.dumps(dict(passed=True, real_elf=True,
         missing_source_rejected=True, changed_archive_rejected=True, changed_notice_rejected=True,
         gpl_asset_rejected=True, unclassified_asset_rejected=True, elf_asset_bypass_rejected=True,

@@ -63,11 +63,11 @@ jobs:
           compression-level: 0
 
   # Linux x86-64 uses the bundled, independently regenerated package below.
-  installed-612:
-    name: Qt 6.12.0 full package (${{ matrix.target }})
+  native-612:
+    name: Qt 6.12.0 bundled package (${{ matrix.target }})
     strategy:
       fail-fast: false
-      matrix:
+      matrix: &native-targets
         include:
           - target: linux-arm64
             runner: ubuntu-24.04-arm
@@ -96,6 +96,16 @@ jobs:
         run: python3 scripts/check-qt-darwin-errors.py
       - name: Generate the complete package and test it through a fresh Hub import
         run: python3 scripts/ci-qt-native-package.py --target "$TARGET" --work "$WORK"
+      - name: Save consumer for a runner without the Qt toolchain
+        run: tar -C "$WORK/checks" -czf "$WORK/consumer.tar.gz" receipt.json consumer/target-callbacks
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qt-consumer-${{ matrix.target }}
+          path: ${{ env.WORK }}/consumer.tar.gz
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
       - name: Upload the verified package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -114,6 +124,46 @@ jobs:
             ${{ env.WORK }}/**/backend.json
             ${{ env.WORK }}/**/receipt.json
             ${{ env.WORK }}/**/failures.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  clean-native-612:
+    name: Run bundled Qt without a kit (${{ matrix.target }})
+    needs: native-612
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix: *native-targets
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install host runtime libraries
+        if: runner.os == 'Linux'
+        run: bash scripts/ci-apt-install.sh --runtime-only
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qt-consumer-${{ matrix.target }}
+          path: build/clean-consumer
+      - name: Exercise the packaged Widgets and QML runtime
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          tar -C build/clean-consumer -xzf build/clean-consumer/consumer.tar.gz
+          python3 scripts/check-qt-target-bundle.py --target "$TARGET" \
+            --executable build/clean-consumer/consumer/target-callbacks \
+            --build-receipt build/clean-consumer/receipt.json --output build/clean-consumer/clean.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: qt-clean-runtime-${{ matrix.target }}-${{ github.run_attempt }}
+          path: |
+            build/clean-consumer/clean.json
+            build/clean-consumer/clean.log
           if-no-files-found: warn
           retention-days: 7
 

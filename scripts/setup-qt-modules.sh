@@ -38,7 +38,14 @@ if missing:
 PY
 }
 missing="$(check_modules headers)"
-if [[ -n "$missing" ]]; then
+# macOS signs installer payloads after producing its SPDX file hashes.
+# Retain the checked archives used for this kit for the release audit.
+install=("$aqt" install-qt "$host" desktop "$version" "$arch" --outputdir "$output")
+if [[ -n "${BQT_QT_ARCHIVES:-}" ]]; then
+    mkdir -p "$BQT_QT_ARCHIVES"
+    install+=(--keep --archive-dest "$BQT_QT_ARCHIVES")
+fi
+if [[ -n "$missing" || -n "${BQT_QT_ARCHIVES:-}" ]]; then
     archives=(qtbase qtdeclarative qtsvg qttools)
     [[ "$host" == mac ]] || archives+=(icu)
     modules=(qt3d qtcharts qtconnectivity qtdatavis3d qtgraphs qthttpserver qtlocation
@@ -46,8 +53,7 @@ if [[ -n "$missing" ]]; then
         qtscxml qtsensors qtserialbus qtserialport qtshadertools qtspeech qtwebchannel qtwebengine
         qtwebsockets qtwebview)
     [[ "$version" == 6.10.3 ]] || modules+=(qtcanvaspainter)
-    "$aqt" install-qt "$host" desktop "$version" "$arch" --outputdir "$output" \
-        --archives "${archives[@]}" --modules "${modules[@]}"
+    "${install[@]}" --archives "${archives[@]}" --modules "${modules[@]}"
     missing="$(check_modules headers)"
     if [[ -n "$missing" ]]; then
         printf 'The Qt %s %s kit is missing required module headers:\n%s\n' "$version" "$arch" "$missing" >&2
@@ -56,8 +62,7 @@ if [[ -n "$missing" ]]; then
 fi
 # Quick3D's asset importer also links QuickTimeline, which has no PySide module.
 if [[ ! -f "$qt/lib/libQt6QuickTimeline.so.6" && ! -e "$qt/lib/QtQuickTimeline.framework" ]]; then
-    "$aqt" install-qt "$host" desktop "$version" "$arch" --outputdir "$output" \
-        --noarchives --modules qtquicktimeline
+    "${install[@]}" --noarchives --modules qtquicktimeline
 fi
 if [[ "$host" == linux* ]]; then
     check_modules dependencies

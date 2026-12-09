@@ -24,8 +24,8 @@ xvfb-run -a -s '-screen 0 1280x1024x24' python3 scripts/ci-qt-build.py --qt-vers
 Look in `packages/qt612/` for the generated package and `build/qt612/` for the
 extracted API, logs and generation receipt. The setup script keeps the Qt kit and
 pinned extractor under `~/.cache/bend-qt-generator`. Before compilation, `prepare`
-checks the corresponding source and license notices for the bundled runtime. Linux ARM64 and both macOS architectures build on
-native runners against an installed Qt 6.12.0. See the [release inputs](../docs/distributions.md#release-inputs)
+checks the corresponding source and license notices for the bundled runtime.
+Linux ARM64 and both macOS builds use the matching native runner and Qt kit. See the [release inputs](../docs/distributions.md#release-inputs)
 and [native target matrix](../docs/distributions.md#native-targets).
 
 While editing property bindings, you can run just the property test. Prepare the

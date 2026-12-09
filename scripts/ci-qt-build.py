@@ -9,6 +9,8 @@ import subprocess
 import sys
 import tarfile
 
+from qt_release_commands import prepare_commands
+
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = json.loads((ROOT / 'generator/qt_targets.json').read_text())
 # The Qt 6.12 gate is too large for one hosted runner. Its generation moves
@@ -42,32 +44,12 @@ def configuration(version):
 
 def commands(c, stage, parts=()):
     release = c['release']
-    sources = release / 'sources.json'
-    notices = release / 'notices/notices.json'
-    supplements = release / 'supplements.json'
-    audit = release / 'asset-audit.json'
-    assets = release / 'assets.json'
     manifest = release / 'runtime-release.json'
     profile = c['profile'] / 'profile.json'
+    py = sys.executable
     common = ['--qt-root', c['qt']]
-    # Runtime asset planning imports the same pinned REUSE resolver as the
-    # audit. Keep every preparation subprocess in the maintainer environment.
-    py = str(c['cache'] / 'venv/bin/python') if stage == 'prepare' else sys.executable
     if stage == 'prepare':
-        return [
-            [py, 'generator/qt_sources.py', *common, '--output', sources],
-            [py, 'generator/runtime_notices.py', *common, '--sources', sources,
-             '--output', release / 'notices'],
-            [py, 'generator/runtime_supplements.py', *common, '--sources', sources,
-             '--notices', notices, '--output', supplements],
-            [c['cache'] / 'venv/bin/python', 'scripts/audit-qt-runtime-assets.py',
-             *common, '--sources', sources, '--flavor', 'gpl', '--output', audit],
-            [py, 'generator/runtime_assets.py', *common, '--profile', profile,
-             '--sources', sources, '--audit', audit, '--output', assets],
-            [py, 'scripts/prepare-qt-runtime-release.py', *common, '--profile', profile,
-             '--sources', sources, '--notices', notices, '--supplements', supplements,
-             '--assets', assets, '--output', manifest],
-        ]
+        return prepare_commands(c['cache'] / 'venv/bin/python', c['qt'], profile, release, 'linux-x86_64')
     if stage == 'generate':
         return [[py, 'generator/generate.py', '--profile', c['profile'],
                  '--qt-prefix', c['qt'], '--extractor', c['extractor'],

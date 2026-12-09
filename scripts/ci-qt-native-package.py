@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a complete installed-Qt package and test it through a fresh BendHub import."""
+"""Build a complete bundled Qt package and test it through a fresh BendHub import."""
 import argparse
 import hashlib
 import json
@@ -13,12 +13,7 @@ import tarfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'generator'))
 import package_target
-
-INSTALLED_TARGETS = {
-    package_target.LINUX_ARM64: ('linux_arm64', 'linux_gcc_arm64'),
-    package_target.MAC_X64: ('mac', 'clang_64'),
-    package_target.MAC: ('mac', 'clang_64'),
-}
+from qt_release_commands import prepare_commands
 
 
 def archive_verified_package(work, package, profile, target):
@@ -34,6 +29,11 @@ def archive_verified_package(work, package, profile, target):
     if (generation['target'] != target or receipt['consumer_target'] != target
             or receipt['verification_complete'] is not True):
         raise ValueError(f'Cannot archive {target} without matching generation and consumer receipts')
+    release = json.loads((work / 'release/runtime-release.receipt.json').read_text())
+    if (generation.get('runtime_release_manifest') != str(work / 'release/runtime-release.json')
+            or release['verification_complete'] is not True
+            or not any(run['qt_root'] == 'None' for run in receipt['runs'])):
+        raise ValueError(f'Cannot archive {target} without a verified bundled runtime and default launch')
     archive = work / 'package.tar.gz'
     temporary = archive.with_suffix('.tmp')
     try:
@@ -46,6 +46,7 @@ def archive_verified_package(work, package, profile, target):
                 output.add(source, arcname=f'{package.name}/{name}')
             output.add(generation_file, arcname='generation.json')
             output.add(receipt_file, arcname='receipt.json')
+            output.add(work / 'release/runtime-release.receipt.json', arcname='runtime-release.receipt.json')
             output.add(profile / target / 'names.lock.json', arcname='names.lock.json')
             output.add(work / 'checks/consumer/target-callbacks', arcname='consumer/target-callbacks')
         temporary.replace(archive)
@@ -56,26 +57,26 @@ def archive_verified_package(work, package, profile, target):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--target', required=True, choices=INSTALLED_TARGETS)
+    parser.add_argument('--target', required=True, choices=tuple(t for t in package_target.TARGETS if t != package_target.LINUX))
     parser.add_argument('--work', type=Path, required=True)
     args = parser.parse_args()
     if args.target != package_target.host():
         parser.error(f'{args.target} requires a matching native runner')
-    host, arch = INSTALLED_TARGETS[args.target]
     work = args.work.resolve()
     profile = ROOT / 'generator/qt612'
     package = work / package_target.directory(profile.name, args.target)
     qt = Path(os.environ['BQT_QT_PREFIX'])
-    commands = [
-        ['bash', 'scripts/setup-qt-modules.sh', os.environ['BQT_AQT'], host, arch, qt],
-        [sys.executable, 'generator/generate.py', '--profile', profile, '--target', args.target,
-         '--qt-prefix', qt, '--extractor', os.environ['BQT_EXTRACTOR'],
-         '--pyside-source', os.environ['BQT_PYSIDE_SOURCE'], '--work', work / 'generation',
-         '--output', package],
-    ]
+    release = work / 'release'
+    python = os.environ['BQT_RELEASE_PYTHON']
+    commands = prepare_commands(python, qt, profile / 'profile.json', release, args.target)
     if package_target.is_macos(args.target):
-        commands.insert(1, [sys.executable, 'scripts/check-qt-macho.py', '--frameworks', qt,
+        commands.insert(0, [sys.executable, 'scripts/check-qt-macho.py', '--frameworks', qt,
                             '--profile', profile / 'profile.json'])
+    commands.append([python, 'generator/generate.py', '--profile', profile, '--target', args.target,
+                     '--qt-prefix', qt, '--extractor', os.environ['BQT_EXTRACTOR'],
+                     '--pyside-source', os.environ['BQT_PYSIDE_SOURCE'], '--work', work / 'generation',
+                     '--runtime-manifest', release / 'runtime-release.json', '--output', package])
+    if package_target.is_macos(args.target):
         # Exercise the loader rules on an actual partition of this generation.
         commands.append([sys.executable, 'scripts/check-qt-macho.py', '--work',
                          work / 'generation/modules/NetworkAuth'])

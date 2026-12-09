@@ -3,7 +3,6 @@
 // @CACHE@
 #include <sys/stat.h>
 #include <sys/file.h>
-#include <sys/syscall.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <limits.h>
@@ -29,6 +28,13 @@ static const BqtBundleFile bqt_bundle_files[] = {
 static const struct { const char *path; size_t target; } bqt_bundle_aliases[] = {
 // @ALIASES@
 };
+typedef struct BqtBundleLink {
+    const char *path, *value;
+    uint64_t modules[2];
+} BqtBundleLink;
+static const BqtBundleLink bqt_bundle_symlinks[] = {
+// @SYMLINKS@
+};
 static const BqtBundleBlock *bqt_bundle_blocks[@BLOCK_COUNT@ + 1];
 static int bqt_bundle_invalid;
 static uint64_t bqt_bundle_active[2] = @ACTIVE_MODULES@;
@@ -40,6 +46,14 @@ void bqt_bundle_enable(size_t index) {
 }
 static int bqt_bundle_selected(const BqtBundleFile *file) {
     return (file->modules[0] & bqt_bundle_active[0]) || (file->modules[1] & bqt_bundle_active[1]);
+}
+static int bqt_bundle_link_selected(const BqtBundleLink *link) {
+    return (link->modules[0] & bqt_bundle_active[0]) || (link->modules[1] & bqt_bundle_active[1]);
+}
+static int bqt_bundle_link_matches(int directory, const char *name, const char *value) {
+    char buffer[PATH_MAX];
+    ssize_t n=readlinkat(directory,name,buffer,sizeof buffer);
+    return n>=0 && (size_t)n==strlen(value) && !memcmp(buffer,value,(size_t)n);
 }
 static int bqt_bundle_contains(const char *relative) {
     for (size_t i = 0; i < @FILE_COUNT@; ++i)
@@ -150,8 +164,14 @@ static int bqt_bundle_digit(unsigned char c) {
 // its mode or replacing it changes the digest, and the next start verifies
 // and repairs the directory by content again.
 static void bqt_bundle_stat_update(BqtSha256 *s, const char *path, const struct stat *st) {
+    const struct timespec modified =
+#ifdef BQT_DARWIN_TEMPLATE
+        st->st_mtimespec;
+#else // BQT_DARWIN_TEMPLATE
+        st->st_mtim;
+#endif // BQT_DARWIN_TEMPLATE
     uint64_t fields[6]={(uint64_t)st->st_dev,(uint64_t)st->st_ino,(uint64_t)st->st_size,(uint64_t)st->st_mode,
-                        (uint64_t)st->st_mtim.tv_sec,(uint64_t)st->st_mtim.tv_nsec};
+                        (uint64_t)modified.tv_sec,(uint64_t)modified.tv_nsec};
     bqt_sha_update(s,(const unsigned char*)path,strlen(path)+1);
     bqt_sha_update(s,(const unsigned char*)fields,sizeof fields);
 }
@@ -171,6 +191,10 @@ static int bqt_bundle_signature(int root, const char *identity, char out[66]) {
            ||!S_ISREG(a.st_mode)||a.st_dev!=b.st_dev||a.st_ino!=b.st_ino)return 0;
         bqt_bundle_stat_update(&s,bqt_bundle_aliases[i].path,&a);
     }
+    for(size_t i=0;i<@SYMLINK_COUNT@;i++) {
+        const BqtBundleLink *link=&bqt_bundle_symlinks[i];
+        if(bqt_bundle_link_selected(link) && !bqt_bundle_link_matches(root,link->path,link->value))return 0;
+    }
     bqt_sha_finish(&s,out);out[64]='\n';out[65]=0;return 1;
 }
 // The shared lock on the runtime's .use file lasts for the process lifetime.
@@ -179,10 +203,15 @@ static int bqt_bundle_use=-1;
 // Writes every selected file that does not already match its content. Each
 // decoded file is hashed as it is written and committed by rename.
 static const char *bqt_bundle_extract(int root) {
-    const char *error=NULL;void *zlib=dlopen("libz.so.1",RTLD_NOW|RTLD_LOCAL);
+    const char *error=NULL;
+#ifdef BQT_DARWIN_TEMPLATE
+    void *zlib=dlopen("/usr/lib/libz.1.dylib",RTLD_NOW|RTLD_LOCAL);
+#else // BQT_DARWIN_TEMPLATE
+    void *zlib=dlopen("libz.so.1",RTLD_NOW|RTLD_LOCAL);
+#endif // BQT_DARWIN_TEMPLATE
     int (*unpack)(unsigned char*,unsigned long*,const unsigned char*,unsigned long)=NULL;
     if(zlib){void *p=dlsym(zlib,"uncompress");memcpy(&unpack,&p,sizeof p);}
-    if(!unpack){if(zlib)dlclose(zlib);return "Bundled Qt needs the system zlib runtime (libz.so.1)";}
+    if(!unpack){if(zlib)dlclose(zlib);return "Bundled Qt needs the system zlib runtime";}
     for(size_t i=0;i<@FILE_COUNT@&&!error;i++) {
         const BqtBundleFile *file=&bqt_bundle_files[i];char name[NAME_MAX+1];
         if(!bqt_bundle_selected(file))continue;
@@ -221,6 +250,9 @@ static const char *bqt_bundle_extract(int root) {
         char digest[65];
         if(!error){bqt_sha_finish(&sha,digest);if(strcmp(digest,file->sha256))error="Bundled Qt file failed its content check";}
         if(!error&&fchmod(fd,file->mode))error=bqt_bundle_fail("runtime file mode",file->path);
+#ifdef BQT_DARWIN_TEMPLATE
+        if(!error&&fsync(fd))error=bqt_bundle_fail("runtime file sync",file->path);
+#endif // BQT_DARWIN_TEMPLATE
         close(fd);
         if(!error&&renameat(dir,temp,dir,name))error=bqt_bundle_fail("runtime file commit",file->path);
         if(error)unlinkat(dir,temp,0);close(dir);
@@ -243,12 +275,29 @@ static const char *bqt_bundle_extract(int root) {
         }
         if(dir>=0)close(dir);if(target>=0)close(target);
     }
+    for(size_t i=0;i<@SYMLINK_COUNT@&&!error;i++) {
+        const BqtBundleLink *link=&bqt_bundle_symlinks[i];
+        if(!bqt_bundle_link_selected(link))continue;
+        char name[NAME_MAX+1];
+        int dir=bqt_bundle_parent(root,link->path,name);
+        if(dir<0){error=bqt_bundle_fail("framework link directory",link->path);break;}
+        if(!bqt_bundle_link_matches(dir,name,link->value)) {
+            char temp[64];snprintf(temp,sizeof temp,".bqt-link-%ld-%zu",(long)getpid(),i);
+            unlinkat(dir,temp,0);
+            if(symlinkat(link->value,dir,temp)||renameat(dir,temp,dir,name)) {
+                error=bqt_bundle_fail("framework link",link->path);
+                unlinkat(dir,temp,0);
+            }
+        }
+        close(dir);
+    }
     dlclose(zlib);return error;
 }
 
 static const char *bqt_bundle_materialize(void) {
     const char *override=getenv("BEND_QT_RUNTIME");
     if(override&&*override) {
+        if(*override!='/')return "BEND_QT_RUNTIME must be an absolute Qt installation prefix";
         if(!realpath(override,bqt_bundle_root))return bqt_bundle_fail("explicit runtime override",override);
         return NULL;
     }

@@ -12,6 +12,7 @@ import re
 import tarfile
 
 from qt_licenses import Inventory, allows
+from runtime_layout import module_binary, runtime_data_paths
 
 
 def digest(path):
@@ -116,7 +117,7 @@ def prepare(qt, profile, sources, audit):
             if module in selected:
                 modules.setdefault(location, set()).add(module)
                 expressions.setdefault(location, set()).add(row['expression'])
-            elif (qt / 'lib' / ('libQt6' + module[2:] + '.so.6')).is_file():
+            elif module_binary(qt, module).is_file():
                 runtime_expressions.setdefault(location, set()).add(row['expression'])
     for location, values in runtime_expressions.items():
         expressions.setdefault(location, values)
@@ -127,6 +128,10 @@ def prepare(qt, profile, sources, audit):
                         if qmldir_uri(path.read_text()) in tool_uris]
 
     def excluded(path):
+        # The signed framework resource envelope can seal headers, .prl files
+        # and tooling metadata together with runtime resources.
+        if any(part.endswith('.framework') for part in path.relative_to(qt).parts):
+            return None
         if any(path.is_relative_to(directory) for directory in tool_directories):
             return 'QML assets for a standalone Qt developer tool; its application registers the required tool-specific types'
         if path.suffix in ('.o', '.a', '.prl', '.cmake'):
@@ -193,11 +198,10 @@ def prepare(qt, profile, sources, audit):
         add(name, origins, ' AND '.join('(' + value + ')' for value in sorted(licenses)),
             dict(kind='generated-qmldir', uri=uri, declarations=declarations, emitters=emitters,
                  installed_sha256=digest(path)))
-    for top in ('qml', 'resources', 'translations'):
-        for path in sorted((qt / top).rglob('*')):
-            if path.is_file() and (reason := excluded(path)):
-                name = path.relative_to(qt).as_posix()
-                exclusions.setdefault(name, dict(sha256=digest(path), reason=reason))
+    for path in runtime_data_paths(qt):
+        if reason := excluded(path):
+            name = path.relative_to(qt).as_posix()
+            exclusions.setdefault(name, dict(sha256=digest(path), reason=reason))
     return dict(schema=1, assets=assets, excluded_assets=exclusions,
         boundary='Byte-pinned installed data, original source/REUSE expressions and generated metadata provenance; native behavior and complete release validation remain separate gates')
 

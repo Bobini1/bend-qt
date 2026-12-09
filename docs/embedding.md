@@ -20,7 +20,7 @@ in a C effect, so a consumer only needs to build with `bend main.bend -o app`.
 `qt.c` contains the base binding and the request layout. Optional groups use separate
 `qt-<Group>.c` files so Bend links the groups a program reaches. During generation,
 the backend checks each native image's dependencies, exports and relocations.
-The [target matrix](distributions.md#native-targets) lists which packages require an installed Qt.
+Each package carries the Qt runtime for its [target OS and CPU](distributions.md#native-targets).
 
 On the first call, the effect locates Qt and checks the exact version.
 [Bundled runtime and replacement](distributions.md#bundled-runtime-and-replacement)

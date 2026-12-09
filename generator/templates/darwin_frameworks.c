@@ -1,4 +1,4 @@
-// Each retained module preloads its frameworks from the same installed Qt kit.
+// Each retained module preloads its frameworks from the same runtime.
 // These helpers are shared by all the foreign C bodies in a Bend executable.
 #ifndef BQT_DARWIN_FRAMEWORKS
 #define BQT_DARWIN_FRAMEWORKS
@@ -18,6 +18,7 @@
 static void *bqt_darwin_core_handle;
 static char bqt_darwin_framework_dir[PATH_MAX];
 static char bqt_darwin_runtime_root[PATH_MAX];
+static const char *bqt_darwin_bundle_prefix;
 
 // Qt frameworks share weak C++ definitions (including metatype singletons).
 // dyld excludes RTLD_LOCAL images when coalescing those definitions. RTLD_FIRST
@@ -55,7 +56,7 @@ static const char *bqt_darwin_check_image(const char *relative, const char *path
 
 static const char *bqt_darwin_core(void **library) {
     if (!bqt_darwin_core_handle) {
-        const char *root = getenv("BEND_QT_RUNTIME");
+        const char *root = bqt_darwin_bundle_prefix ? bqt_darwin_bundle_prefix : getenv("BEND_QT_RUNTIME");
         const char *relative = "QtCore.framework/Versions/A/QtCore";
         char path[PATH_MAX];
         int length;
@@ -87,11 +88,11 @@ static const char *bqt_darwin_core(void **library) {
             char requested[PATH_MAX];
             if (!realpath(path, requested) || strcmp(requested, resolved)) {
                 dlclose(core);
-                return "The loaded QtCore framework is outside BEND_QT_RUNTIME";
+                return "The loaded QtCore framework is outside the selected runtime";
             }
             if (!realpath(root, bqt_darwin_runtime_root)) {
                 dlclose(core);
-                return "Cannot resolve BEND_QT_RUNTIME";
+                return "Cannot resolve the selected Qt runtime";
             }
         }
         const char suffix[] = "/QtCore.framework/";

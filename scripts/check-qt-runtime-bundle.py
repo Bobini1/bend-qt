@@ -48,9 +48,23 @@ def main():
         files[f'lib/nested/file-{n}'] = path
     files['NOTICE'] = source / 'notice'
     files['NOTICE'].write_text('Qt test data, not a redistributable Qt runtime.\n')
+    framework = source / 'lib/QtFixture.framework'
+    version = framework / 'Versions/A'
+    (version / 'Resources').mkdir(parents=True, exist_ok=True)
+    binary = version / 'QtFixture'
+    binary.write_bytes(b'\xcf\xfa\xed\xfe' + bytes(60))
+    plist = version / 'Resources/Info.plist'
+    plist.write_text('fixture')
+    for path in (binary, plist):
+        files[path.relative_to(source).as_posix()] = path
+    for link, value in {'Versions/Current': 'A', 'QtFixture': 'Versions/Current/QtFixture',
+                        'Resources': 'Versions/Current/Resources'}.items():
+        path = framework / link
+        path.unlink(missing_ok=True)
+        path.symlink_to(value)
     aliases = {'lib/alias': 'lib/nested/file-600001'}
-    bundle = embed(files, aliases=aliases, block_size=65536, piece_size=131072)
-    second = embed(files, aliases=aliases, block_size=65536, piece_size=131072)
+    bundle = embed(files, aliases=aliases, framework_root=source, block_size=65536, piece_size=131072)
+    second = embed(files, aliases=aliases, framework_root=source, block_size=65536, piece_size=131072)
     assert bundle == second, 'Non-deterministic bundle'
     for bad in ('../escape', '/absolute', 'a/../b', './x', 'a//b', 'a\\b', 'x\x00y'):
         try:
@@ -106,8 +120,13 @@ def main() -> IO(Unit):
         for name, original in files.items():
             current = path / name
             assert current.read_bytes() == original.read_bytes(), name
-            assert current.stat().st_mode & 0o777 == (0o700 if name.endswith('/file-65') else 0o600), name
+            assert current.stat().st_mode & 0o777 == (0o700 if name.endswith(('/file-65', '/QtFixture')) else 0o600), name
         assert (path / 'lib/alias').stat().st_ino == (path / aliases['lib/alias']).stat().st_ino
+        restored = path / framework.relative_to(source)
+        assert (restored / 'Versions/Current').readlink() == Path('A')
+        assert (restored / 'Resources').readlink() == Path('Versions/Current/Resources')
+        assert (restored / 'Resources/Info.plist').read_bytes() == plist.read_bytes()
+        assert (restored / 'QtFixture').read_bytes() == binary.read_bytes()
 
     verify()
     # A verified directory is stamped; a later start trusts unchanged stats and
@@ -152,6 +171,9 @@ def main() -> IO(Unit):
     (path / 'lib/nested/file-65').chmod(0o600)
     (path / 'lib/alias').unlink()
     (path / 'lib/alias').symlink_to('/etc/passwd')
+    current_version = path / framework.relative_to(source) / 'Versions/Current'
+    current_version.unlink()
+    current_version.symlink_to('wrong-version')
     assert execute() == path; verify()
     assert stamp.stat().st_ino != before.st_ino, 'A repaired directory kept its old stamp'
     (path / 'NOTICE').unlink()

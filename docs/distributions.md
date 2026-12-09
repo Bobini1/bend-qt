@@ -2,25 +2,19 @@
 
 ## Native targets
 
-Choose the package for the OS and CPU where the executable will run. Each Qt 6.12.0
-package has its own Hub content ID and contains the full binding profile for its target.
+Choose the package for the OS and CPU where the executable will run. Each package
+has its own Hub content ID and bundles the Qt 6.12.0 libraries, plugins and QML
+files for that target. The host supplies system libraries and graphics drivers.
 
-| Target | CI runner | Generated directory | Qt at runtime |
-| --- | --- | --- | --- |
-| Linux x86-64 | `ubuntu-24.04` | `qt612` | Bundled Qt 6.12.0 |
-| Linux ARM64 | `ubuntu-24.04-arm` | `qt612-linux-arm64` | Installed Qt 6.12.0 |
-| macOS Intel | `macos-26-intel` | `qt612-macos-x86_64` | Installed Qt 6.12.0 frameworks |
-| macOS Apple Silicon | `macos-26` | `qt612-macos-arm64` | Installed Qt 6.12.0 frameworks |
+| Target | CI runner | Generated directory |
+| --- | --- | --- |
+| Linux x86-64 | `ubuntu-24.04` | `qt612` |
+| Linux ARM64 | `ubuntu-24.04-arm` | `qt612-linux-arm64` |
+| macOS Intel | `macos-26-intel` | `qt612-macos-x86_64` |
+| macOS Apple Silicon | `macos-26` | `qt612-macos-arm64` |
 
 Build with Bend 2.0.40 and `bend main.bend -o app`. Older packages bundle Qt
 on Linux x86-64. [Qt 6.10.3](../packages/qt610/README.md) · [Qt 6.11.3](../packages/qt611/README.md)
-
-On Linux ARM64, add the Qt kit's `lib` directory to `LD_LIBRARY_PATH` if you
-installed Qt outside the system search path. On macOS, set `BEND_QT_RUNTIME`
-to the kit directory containing `lib`, `plugins` and `qml` if the loader can't
-find the frameworks. The macOS loader caches bindings in `~/Library/Caches/bend-qt`.
-An absolute `BEND_QT_CACHE_DIR` takes precedence over `XDG_CACHE_HOME` on macOS.
-Both select the parent of the `bend-qt` cache directory.
 
 ## Runtime selection
 
@@ -50,9 +44,12 @@ The 6.10 and 6.11 PySide type systems omit Labs Style Kit's C++ bindings.
 
 ## Bundled runtime and replacement
 
-At first use, the Linux x86-64 loader extracts the retained runtime and native bindings into
-a private cache under `$XDG_CACHE_HOME/bend-qt`, defaulting to `~/.cache/bend-qt`. It
-verifies content when writing, reuses files whose stamps match and repairs changed entries.
+At first use, the loader extracts the runtime files the app uses into a private
+cache. On Linux the default is `$XDG_CACHE_HOME/bend-qt`, falling back to
+`~/.cache/bend-qt`. On macOS the default is `~/Library/Caches/bend-qt`.
+An absolute `BEND_QT_CACHE_DIR` or `XDG_CACHE_HOME`, in that order, selects
+a different parent directory on macOS. The loader verifies content when writing
+and repairs changed entries.
 Cleanup skips entries that a running program holds. It can remove an unused entry after a week.
 
 Set `BEND_QT_RUNTIME` to an absolute installation prefix to use a complete replacement with

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Native toolchain and installed Qt for the four-platform Hub checks.
+# Native toolchain for building and checking bundled Qt packages.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 target="${1:?usage: setup-qt-target.sh TARGET}"
@@ -26,13 +26,12 @@ case "$target" in
     else
         qt_host=linux; qt_arch=linux_gcc_64; kit=gcc_64
     fi
-    qt_archives=(qtbase qtdeclarative icu)
     cxx=clang++-19
     platform_flags=()
     ;;
   macos-*)
     qt_host=mac; qt_arch=clang_64; kit=macos
-    qt_archives=(qtbase qtdeclarative)
+    export BQT_QT_ARCHIVES="${BQT_QT_ARCHIVES:-$cache/installer-archives/$qt_version/$qt_arch}"
     cxx=/usr/bin/clang++
     if [[ "$target" == macos-arm64 ]]; then
         if ! brew list --versions llvm@19 >/dev/null; then brew install llvm@19; fi
@@ -54,6 +53,7 @@ case "$target" in
                 "$prefix/bin/llvm-config" "$prefix/bin/llvm-nm" "$prefix/bin/llvm-otool" \
                 "$prefix/bin/llvm-objdump" "$prefix/bin/llvm-objcopy"
             mv "$stage/kit" "$llvm"
+            rm "$stage/llvm.tar.xz"
         fi
     fi
     command -v ninja >/dev/null || brew install ninja
@@ -64,14 +64,14 @@ case "$target" in
 esac
 
 qt="$cache/Qt/$qt_version/$kit"
-tools="$cache/smoke-tools"
-python3 -m venv "$tools"
-"$tools/bin/pip" install 'aqtinstall==3.3.0'
-quick_headers="$(PYTHONPATH="$root/generator" python3 -c \
-    'from qt_targets import header_dir; import sys; print(header_dir(sys.argv[1], "QtQuick"))' "$qt")"
-if [[ ! -x "$qt/bin/qt-cmake" || ! -f "$quick_headers/QtQuick" ]]; then
-    "$tools/bin/aqt" install-qt "$qt_host" desktop "$qt_version" "$qt_arch" \
-        --archives "${qt_archives[@]}" --outputdir "$cache/Qt"
+tools="$cache/venv"
+if [[ ! -x "$tools/bin/python" ]]; then
+    python3 -m venv "$tools"
+fi
+"$tools/bin/python" -m pip install 'aqtinstall==3.3.0' 'reuse==5.1.1'
+bash "$root/scripts/setup-qt-modules.sh" "$tools/bin/aqt" "$qt_host" "$qt_arch" "$qt"
+if [[ "$qt_host" == linux* ]]; then
+    bash "$root/scripts/setup-qt-webview-backend.sh" "$qt"
 fi
 if [[ ! -d "$pyside/.git" ]]; then
     git clone --depth 1 --branch "v$qt_version" https://github.com/pyside/pyside-setup.git "$pyside"
@@ -88,8 +88,9 @@ if [[ -n "${GITHUB_ENV:-}" ]]; then
         echo "BQT_QT_PREFIX=$qt"
         echo "BQT_EXTRACTOR=$build/bend-qt-extract"
         echo "BQT_PYSIDE_SOURCE=$pyside"
-        echo "BQT_AQT=$tools/bin/aqt"
+        echo "BQT_RELEASE_PYTHON=$tools/bin/python"
         if [[ "$target" == macos-* ]]; then
+            echo "BQT_QT_ARCHIVES=$BQT_QT_ARCHIVES"
             echo "BQT_LIBCLANG=$llvm/lib/libclang.dylib"
         else
             echo "CC=clang-19"

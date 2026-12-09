@@ -9,6 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'generator'))
 from qt_licenses import Inventory, SourceInventory, allows
+from runtime_layout import runtime_data_paths
 
 
 def main():
@@ -25,10 +26,7 @@ def main():
         from source_licensing import Resolver
         resolver = Resolver(json.loads(args.sources.read_text())['sources'])
     with resolver as reuse:
-      for top in ('qml', 'resources', 'translations'):
-        for path in sorted((qt / top).rglob('*')):
-            if not path.is_file() or path.suffix in ('.so', '.o'):
-                continue
+        for path in runtime_data_paths(qt):
             relative = path.relative_to(qt).as_posix()
             if relative in inventory.files:
                 evidence = inventory.files[relative]
@@ -38,9 +36,15 @@ def main():
                     row['evidence'] = inventory.binary(path, args.flavor)
             else:
                 row = dict(path=relative, source=sources.match(path, args.flavor))
-                if reuse and row['source']['candidates']:
-                    row['source'] = reuse.resolve(row['source'], args.flavor)
-                decision = row['source']['allowed']
+                if row['source']['candidates']:
+                    if reuse:
+                        row['source'] = reuse.resolve(row['source'], args.flavor)
+                    decision = row['source']['allowed']
+                else:
+                    evidence = inventory.framework_asset(path, row['source']['sha256'])
+                    if evidence:
+                        row = dict(path=relative, evidence=evidence)
+                    decision = allows(evidence['expression'], args.flavor) if evidence else None
             (included if decision is True else excluded if decision is False else unknown).append(row)
     result = dict(schema=1, flavor=args.flavor, included=included, excluded=excluded, unknown=unknown,
         evidence_sha256={**inventory.evidence, **sources.evidence}, verification_complete=False,
