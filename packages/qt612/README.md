@@ -1,5 +1,10 @@
 # Qt 6.12.0 for Bend
 
+Build native Bend applications with Qt Widgets, Qt Quick, and QML. This package
+bundles Qt 6.12.0 for Linux x86-64 and targets Bend 2.0.40.
+
+## Example
+
 This timer prints `Timer fired` and exits. Save it as `main.bend` next to the
 package's `qt.bend`. With a BendHub package, use its `0x<hash>/qt.bend`
 import path instead.
