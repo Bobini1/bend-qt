@@ -86,10 +86,31 @@ import importlib.util
 import json
 probe='lib/libprobe.'+extension
 files[probe]=work/('libprobe.'+extension)
-bundle=embed(files,aliases=aliases,framework_root=kit if mac else None,target=target)
+framework_root=None
+if mac:
+    import hashlib
+    from runtime_layout import is_framework_header
+    from runtime_release import deploy_frameworks
+    def digest(p):
+        with p.open('rb') as binary: return hashlib.file_digest(binary,'sha256').hexdigest()
+    headers={n:{'sha256':digest(p)} for n,p in files.items() if is_framework_header(n)}
+    assert headers
+    files={n:p for n,p in files.items() if n not in headers}
+    expected={n:digest(p) for n,p in files.items()}
+    manifest=work/'fixture-manifest.json'
+    data={'excluded_assets':headers}
+    framework_root=deploy_frameworks(kit,manifest,data,files,expected,work/'deployment')
+    # Repeat verification using only the signed and hashed manifest reference.
+    assert deploy_frameworks(kit,manifest,json.loads(manifest.read_text()),files,expected,None)==framework_root
+    print(f'Staged Qt frameworks, removed {len(headers)} SDK headers, verified deployed signatures',flush=True)
+bundle=embed(files,aliases=aliases,framework_root=framework_root,target=target)
 src=bundle['c']+loader(selection,list(modules))+'''
 static Term run_smoke(Env e, Term *fields, IoWork *work){
     void *modules[4];
+    if (getenv("BQT_TEST_EXTRACT")) {
+        const char *extraction=bqt_bundle_materialize();
+        return extraction ? io_fail(e,EIO,extraction) : io_done(e, io_str(e, bqt_bundle_root, strlen(bqt_bundle_root)));
+    }
     const char* error=bqt_runtime_prepare();
     if (!error) error=bqt_runtime_load_modules(modules);
     char path[PATH_MAX];

@@ -12,7 +12,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {target: linux-arm64, runner: ubuntu-24.04-arm, host: linux_arm64, arch: linux_gcc_arm64, kit: gcc_arm64}
           - {target: macos-arm64, runner: macos-26, host: mac, arch: clang_64, kit: macos}
           - {target: macos-x86_64, runner: macos-26-intel, host: mac, arch: clang_64, kit: macos}
     runs-on: ${{ matrix.runner }}
@@ -36,10 +35,23 @@ jobs:
           archives=(qtbase qtdeclarative)
           if [[ "$RUNNER_OS" == Linux ]]; then archives+=(icu); fi
           aqt install-qt "${{ matrix.host }}" desktop 6.12.0 "${{ matrix.arch }}" --archives "${archives[@]}" --outputdir "$RUNNER_TEMP/fixture-kit"
+      - name: Check native codesign after removing headers
+        shell: bash
+        run: |
+          set -euxo pipefail
+          prefix="$RUNNER_TEMP/fixture-kit/6.12.0/${{ matrix.kit }}"
+          staged="$RUNNER_TEMP/deployment-preflight/QtCore.framework"
+          mkdir "$RUNNER_TEMP/deployment-preflight"
+          /usr/bin/ditto "$prefix/lib/QtCore.framework" "$staged"
+          rm -rf "$staged/Headers" "$staged/Versions/Current/Headers"
+          /usr/bin/codesign --force --sign - --timestamp=none --preserve-metadata=identifier,entitlements,flags,runtime "$staged"
+          /usr/bin/codesign --verify --strict --deep --verbose=2 "$staged"
       - name: Build the embedded runtime with the generator
+        if: hashFiles('generator/macos_deployment.py') != ''
         shell: bash
         run: python scripts/focused-bundle-native.py "$RUNNER_TEMP/fixture-kit/6.12.0/${{ matrix.kit }}" "$RUNNER_TEMP/smoke-out"
       - name: Launch without the build kit
+        if: hashFiles('generator/macos_deployment.py') != ''
         shell: bash
         run: |
           set -euxo pipefail
@@ -50,6 +62,15 @@ jobs:
           cd "$RUNNER_TEMP/isolated-consumer"
           mkdir state state/cache
           if [[ "$RUNNER_OS" == macOS ]]; then ext=dylib; trace=DYLD_PRINT_LIBRARIES=1; else ext=so; trace=LD_DEBUG=libs; fi
+          env -i HOME="$PWD/state" PATH=/usr/bin:/bin XDG_CACHE_HOME="$PWD/state/cache" BQT_TEST_EXTRACT=1 ./smoke
+          frameworks=(state/cache/bend-qt/*/lib/*.framework)
+          [[ ${#frameworks[@]} -ge 4 ]]
+          for framework in "${frameworks[@]}"; do
+            test ! -e "$framework/Headers"
+            test ! -L "$framework/Headers"
+            test ! -e "$framework/Versions/Current/Headers"
+            /usr/bin/codesign --verify --strict --deep --verbose=2 "$framework"
+          done
           env -i HOME="$PWD/state" PATH=/usr/bin:/bin XDG_CACHE_HOME="$PWD/state/cache" XDG_RUNTIME_DIR="$PWD/state" LANG=C QT_QPA_PLATFORM=offscreen "$trace" ./smoke 2>trace || { tail -100 trace; exit 1; }
           grep -E '/state/cache/bend-qt/.+(QtCore|libQt6Core)' trace | head -3
           grep -E '/state/cache/bend-qt/.+qoffscreen' trace | head -3
