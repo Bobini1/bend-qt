@@ -61,32 +61,6 @@ else:
 
 selection=dict(target=target,files=files,dependencies=deps,aliases=aliases,module_paths=modules,preload_order=order)
 print(f'Packing {len(files)} Qt files for {target}, {sum(p.stat().st_size for p in files.values())} bytes',flush=True)
-bundle=embed(files,aliases=aliases,framework_root=kit if mac else None,target=target)
-preamble='''#define _GNU_SOURCE
-#define BQT_BUNDLE_STANDALONE 1
-typedef unsigned long Term, Env, IoWork;
-#define term_pak(...) 0
-#define io_eff(...) ((void)0)
-#define CID(...) 1
-#define FID(...) 1
-'''
-src=preamble+bundle['c'].replace('#ifdef CID(native_Runtime_bundleHost)','#if 1')+loader(selection,list(modules))
-for text in bundle['assets'].values():
-    src+='\n'+text
-src+='''
-int main(int argc, char **argv){
-    void *modules[4];
-    const char* error=bqt_runtime_prepare();
-    if (!error) error=bqt_runtime_load_modules(modules);
-    if(error){fprintf(stderr,"Qt setup: %s\\n", error);return 1;}
-    void *plugin=dlopen(argv[1],RTLD_NOW|RTLD_LOCAL);
-    if(!plugin){fprintf(stderr,"Probe: %s\\n",dlerror());return 2;}
-    int (*test)(int,char **,const char *)=(int(*)(int,char **,const char *))dlsym(plugin,"probe");
-    return test ? test(1,argv,bqt_bundle_root) : 3;
-}
-'''
-(work/'entry.c').write_text(src)
-sp.run(['cc','-O0',work/'entry.c','-o',work/'smoke',*([] if mac else ['-ldl'])],check=True)
 (work/'probe.cpp').write_text('''#include <QtWidgets/QApplication>
 #include <QtWidgets/QPushButton>
 #include <QtQml/QQmlEngine>
@@ -108,3 +82,59 @@ extern "C" int probe(int argc,char **argv,const char* root){
 ''')
 flags=['-F'+str(kit/'lib'),'-dynamiclib'] if mac else ['-shared']
 sp.run(['c++','-std=c++17','-fPIC','-I'+str(kit/'include'),*flags,work/'probe.cpp','-o',work/('libprobe.'+extension),*[kit/m for m in modules.values()]],check=True)
+import importlib.util
+import json
+probe='lib/libprobe.'+extension
+files[probe]=work/('libprobe.'+extension)
+bundle=embed(files,aliases=aliases,framework_root=kit if mac else None,target=target)
+src=bundle['c']+loader(selection,list(modules))+'''
+static Term run_smoke(Env e, Term *fields, IoWork *work){
+    void *modules[4];
+    const char* error=bqt_runtime_prepare();
+    if (!error) error=bqt_runtime_load_modules(modules);
+    char path[PATH_MAX];
+    if (!error) error=bqt_runtime_path(path,sizeof path,"@PROBE@");
+    if (!error) {
+        void *plugin=dlopen(path,RTLD_NOW|RTLD_LOCAL);
+        if (!plugin) error=dlerror();
+        else {
+            int (*test)(int,char **,const char *)=(int(*)(int,char **,const char *))dlsym(plugin,"probe");
+            if (!test || test(io_argc, io_argv, bqt_bundle_root)) error="Widget or QML check failed";
+        }
+    }
+    return error ? io_fail(e,EIO,error) : io_done(e, io_str(e, bqt_bundle_root, strlen(bqt_bundle_root)));
+}
+static void __attribute__((constructor)) register_smoke(void){
+    io_eff(CID(smoke),run_smoke);
+}
+'''.replace('@PROBE@',probe)
+package=work/'package'; package.mkdir(exist_ok=True)
+(package/'qt.c').write_text(src)
+(package/'qt.bend').write_text('import Base\n'+bundle['bend']+'''
+def smoke() -> IO(Result<&1, &1, U32 & String, String>):
+  import "./qt.c"
+''')
+(package/'coverage.json').write_text(json.dumps({'bundled_runtime':True}))
+for n,c in bundle['assets'].items(): (package/n).write_text(c)
+consumer='''import Base
+import ../../packages/qt612/qt.bend as Qt
+def main() -> IO(Unit):
+  do IO<Unit>:
+    root: String <- IO.try(String, Qt.smoke())
+    IO.print("Bend consumer loaded Qt from " ++ root)
+'''
+spec=importlib.util.spec_from_file_location('qt_check',ROOT/'scripts/check-qt612.py')
+checker=importlib.util.module_from_spec(spec);spec.loader.exec_module(checker)
+cache=work/'build-cache';cache.mkdir(exist_ok=True)
+env=dict(os.environ,BEND_NO_TELEMETRY='1',QT_QPA_PLATFORM='offscreen',XDG_CACHE_HOME=str(cache),BEND_QT_CACHE_DIR=str(cache))
+diagnostics=work/'hub'; marker='QT_SMOKE qt=6.12.0 widgets=1 qml=1'
+try:
+    receipt=checker.check_package(package,[('smoke',consumer,marker)],env,[None],diagnostics,jobs=1)
+except Exception:
+    for log in sorted(diagnostics.glob('*.log')):
+        print(log.name, log.read_text()[-6000:], flush=True)
+    raise
+fetches={p.rsplit('/',1)[-1] for p in receipt['fetches']}
+assert {'qt.bend','qt.c','manifest',*bundle['assets']}<=fetches
+print(f'Fresh stock Bend native build fetched {len(fetches)} files; architecture {receipt["builds"][0]["architecture"]}', flush=True)
+shutil.copy2(diagnostics/'smoke',work/'smoke')
