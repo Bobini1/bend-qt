@@ -1,4 +1,5 @@
 """Deploy signed Qt frameworks without the SDK headers sealed by the installer."""
+import errno
 import hashlib
 import json
 import mmap
@@ -26,7 +27,7 @@ def _unsigned_slices(path):
         slices = {}
         for index in range(count):
             cpu, subtype, start, size, align = struct.unpack_from('>5I', raw, 8 + 20 * index)
-            if start + size > len(raw) or start % (1 << align):
+            if align > 30 or start + size > len(raw) or start % (1 << align):
                 raise ValueError(f'Invalid universal Qt binary slice: {path}')
             magic, actual_cpu, actual_subtype, _, commands, load_size = struct.unpack_from('<6I', raw, start)
             if (magic, actual_cpu, actual_subtype) != (0xfeedfacf, cpu, subtype) or load_size + 32 > size:
@@ -86,8 +87,7 @@ def _frameworks(files):
     for name in files:
         p = Path(name)
         if len(p.parts) >= 5 and p.parts[0] == 'lib' and p.parts[1].endswith('.framework'):
-            if p.parts[2] == 'Versions' and p.name == Path(p.parts[1]).stem:
-                roots.add(Path(*p.parts[:2]))
+            roots.add(Path(*p.parts[:2]))
     if not roots:
         raise ValueError('No signed Qt frameworks in the deployment inventory')
     return sorted(roots)
@@ -163,8 +163,11 @@ def stage(qt, destination, files, expected_sha256):
         receipt = staged / 'deployment.json'
         receipt.write_bytes(raw)
         published = destination / hashlib.sha256(raw).hexdigest()
-        if not published.exists():
+        try:
             staged.rename(published)
+        except OSError as error:
+            if error.errno not in (errno.EEXIST, errno.ENOTEMPTY):
+                raise
         return published / receipt.name
 
 

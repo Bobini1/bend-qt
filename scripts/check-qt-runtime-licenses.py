@@ -7,12 +7,67 @@ import os
 import plistlib
 from pathlib import Path
 import sys
+import struct
 import tempfile
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'generator'))
 from qt_licenses import Inventory, SourceInventory, allows
+import macos_deployment
+
+
+def check_framework_deployment():
+    # A minimal universal container exercises the binary fingerprint independent
+    # of Apple's signing service. Native CI also signs the actual Qt frameworks.
+    def image(code, signature):
+        cpu = 0x0100000c
+        payload = struct.pack('<8I', 0xfeedfacf, cpu, 0, 6, 2, 88, 0, 0)
+        data = b'LINKEDIT'
+        offset = len(payload) + 88 + len(code)
+        payload += struct.pack('<II16s4Q4I', 0x19, 72, b'__LINKEDIT', 4096, 4096,
+            offset, len(data) + len(signature), 1, 1, 0, 0)
+        payload += struct.pack('<4I', 0x1d, 16, offset + len(data), len(signature))
+        payload += code + data + signature
+        fat = struct.pack('>7I', 0xcafebabe, 1, cpu, 0, 32, len(payload), 4)
+        return fat.ljust(32, b'\0') + payload
+
+    with tempfile.TemporaryDirectory(prefix='bend-qt-framework-deployment-') as tmp:
+        kit = Path(tmp) / 'sdk'
+        framework = kit / 'lib/Test.framework'
+        version = framework / 'Versions/A'
+        header = version / 'Headers/private.h'
+        seal = version / '_CodeSignature/CodeResources'
+        native = version / 'Test'
+        for path, contents in ((header, b'SPDX-License-Identifier: GPL-3.0-only'),
+                               (native, image(b'code', b'signed')), (seal, b'seal')):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(contents)
+        (framework / 'Versions/Current').symlink_to('A')
+        (framework / 'Headers').symlink_to('Versions/Current/Headers')
+        files = {path.relative_to(kit).as_posix(): path for path in (native, header, seal)}
+        hashes = {n: hashlib.sha256(path.read_bytes()).hexdigest() for n, path in files.items()}
+
+        def sign(deployed):
+            (deployed / 'Versions/A/Test').write_bytes(image(b'code', b'new signature'))
+            (deployed / 'Versions/A/_CodeSignature/CodeResources').write_bytes(b'new seal')
+
+        with patch.object(macos_deployment, '_sign', sign), patch.object(macos_deployment, '_check_signature'):
+            receipt = macos_deployment.stage(kit, Path(tmp) / 'stage', files, hashes)
+            root, omitted, changed = macos_deployment.verify(kit, receipt, files, hashes)
+            assert omitted == {header.relative_to(kit).as_posix()} and header.is_file()
+            assert changed.keys() == files.keys() - omitted
+            binary = native.relative_to(kit)
+            (root / binary).write_bytes(image(b'evil', b'new signature'))
+            forged = json.loads(receipt.read_text())
+            forged['changed'][binary.as_posix()]['sha256'] = hashlib.sha256((root / binary).read_bytes()).hexdigest()
+            receipt.write_text(json.dumps(forged))
+            try:
+                macos_deployment.verify(kit, receipt, files, hashes)
+            except ValueError as error:
+                assert 'machine code' in str(error), error
+            else:
+                raise AssertionError('Changed framework code accepted as a signing operation')
 
 
 def check_signed_member():
@@ -66,6 +121,7 @@ def check_signed_member():
 
 def main():
     check_signed_member()
+    check_framework_deployment()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--qt-root', type=Path, default=Path.home() / '.cache/bend-qt-generator/Qt/6.12.0/gcc_64')
     parser.add_argument('--work', type=Path, default=ROOT / 'build/runtime-license-check')

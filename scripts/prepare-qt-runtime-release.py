@@ -71,8 +71,9 @@ def assemble(qt, profile, snapshots, notices, supplements, assets, output, targe
         'Supplemental runtime build evidence', '',
     ]
     if is_macos(target):
-        lines += ['Deployment frameworks omit SDK headers and use fresh ad hoc signatures.',
-                  'The code and runtime resources come from the original Qt installer.', '']
+        lines += ['Deployment removes SDK headers and re-signs the containing frameworks ad hoc.',
+                  'Nested helpers retain their original signatures and entitlements. The release',
+                  'manifest pins a deployment receipt with the installer and deployed file hashes.', '']
     for name, row in sorted(supplement_rows.items()):
         lines += [name, json.dumps(row.get('provenance', {}), indent=2), '']
     for location, row in sorted(sources.items()):

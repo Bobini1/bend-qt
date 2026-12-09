@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'generator'))
 from runtime_release import prepare, package
 from distribution_modules import runtime_owners
+from runtime_assets import qmldir_owner
 
 
 def sha(path):
@@ -80,6 +81,23 @@ def main():
         value = copy.deepcopy(data); value['assets']['qml/Fixture/qmldir'].update(file=str(macho), sha256=sha(macho)); rejected(value, 'Mach-O runtime belongs')
         value = copy.deepcopy(data); value['notices']['notices/fixture.txt']['sha256'] = '0' * 64; rejected(value, 'input changed')
         notice.write_text('Tampered notice\n'); rejected(data, 'input changed')
+
+        # QTP0004 generates these nested redirect files on the macOS kit.
+        qml = base / 'qml-redirects'
+        module = qml / 'Style'
+        nested = module / 'controls/qmldir'
+        nested.parent.mkdir(parents=True)
+        preference = 'prefer :/qt-project.org/imports/Style/\n'
+        (module / 'qmldir').write_text('module Style\n' + preference)
+        nested.write_text(preference)
+        assert qmldir_owner(nested, qml) == ('Style', module / 'qmldir')
+        nested.write_text('prefer :/unrelated/module/\n')
+        try:
+            qmldir_owner(nested, qml)
+        except ValueError as error:
+            assert 'no matching enclosing module' in str(error)
+        else:
+            raise AssertionError('An unrelated QML resource prefix inherited module evidence')
 
         # A framework resource must follow its own binary even if its SBOM
         # reports multiple modules from the same source repository.
