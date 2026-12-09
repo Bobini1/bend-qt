@@ -74,3 +74,11 @@ jobs:
           env -i HOME="$PWD/state" PATH=/usr/bin:/bin XDG_CACHE_HOME="$PWD/state/cache" XDG_RUNTIME_DIR="$PWD/state" LANG=C QT_QPA_PLATFORM=offscreen "$trace" ./smoke 2>trace || { tail -100 trace; exit 1; }
           grep -E '/state/cache/bend-qt/.+(QtCore|libQt6Core)' trace | head -3
           grep -E '/state/cache/bend-qt/.+qoffscreen' trace | head -3
+      - name: Verify the nested QtWebEngineProcess signature
+        shell: bash
+        run: |
+          set -euxo pipefail
+          archive="$RUNNER_TEMP/webengine.7z"
+          curl -fL --retry 4 -o "$archive" 'https://download.qt.io/online/qtsdkrepository/mac_x64/extensions/qtwebengine/6120/clang_64/extensions.qtwebengine.6120.clang_64/6.12.0-0-202607081027qtwebengine-MacOS-MacOS_26-Clang-MacOS-MacOS_26-X86_64-ARM64.7z'
+          echo "7b0b004f6db1b9cb816230c1d89b929f9e92c6dcc56afdc9560957eec41acaee  $archive" | shasum -a 256 -c -
+          python scripts/focused-webengine-signature.py "$archive" "$RUNNER_TEMP/webengine-check"
