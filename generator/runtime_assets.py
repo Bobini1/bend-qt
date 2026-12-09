@@ -12,7 +12,7 @@ import re
 import tarfile
 
 from qt_licenses import Inventory, allows
-from runtime_layout import module_binary, runtime_data_paths
+from runtime_layout import is_framework_header, module_binary, runtime_data_paths
 
 
 def digest(path):
@@ -54,6 +54,9 @@ def cmake_sources(sources):
                 result.append(dict(source=location, path=relative,
                     sha256=hashlib.sha256(raw).hexdigest(), expression=expression,
                     uris=uris))
+                if (relative == 'src/qml/Qt6QmlMacros.cmake'
+                        and 'set(__qt_qmldir_content "prefer :${arg_PREFIX}")' in text):
+                    result[-1]['emits_subdirectory_preference'] = True
     return result
 
 
@@ -85,9 +88,29 @@ def qmldir_uri(text):
         if re.fullmatch(r'(?:(?:singleton|internal) )?[A-Za-z_][A-Za-z0-9_]*(?: [0-9]+\.[0-9]+)? [A-Za-z0-9_./+-]+\.(?:qml|js|mjs)', line):
             continue
         raise ValueError('Unrecognized generated qmldir directive: ' + line)
-    if uri is None:
+    if uri is None and not re.fullmatch(r'prefer :/[^\s]+/\n?', text):
         raise ValueError('Missing qmldir module declaration')
     return uri
+
+
+def qmldir_owner(path, qml):
+    """QTP0004 subdirectory files redirect to their enclosing module's resources."""
+    text = path.read_text()
+    uri = qmldir_uri(text)
+    if uri:
+        return uri, None
+    for parent in path.parent.parents:
+        if parent == qml:
+            break
+        declaration = parent / 'qmldir'
+        if declaration.is_file():
+            ancestor = declaration.read_text()
+            uri = qmldir_uri(ancestor)
+            if uri:
+                if text.strip() not in ancestor.splitlines():
+                    break
+                return uri, declaration
+    raise ValueError('QML subdirectory preference has no matching enclosing module: ' + str(path))
 
 
 def qml_imports(path):
@@ -128,9 +151,11 @@ def prepare(qt, profile, sources, audit):
                         if qmldir_uri(path.read_text()) in tool_uris]
 
     def excluded(path):
-        # The signed framework resource envelope can seal headers, .prl files
-        # and tooling metadata together with runtime resources.
-        if any(part.endswith('.framework') for part in path.relative_to(qt).parts):
+        relative = path.relative_to(qt)
+        if is_framework_header(relative):
+            return 'Qt SDK header removed from the re-signed deployment framework'
+        if any(part.endswith('.framework') for part in relative.parts):
+            # The deployed framework retains its other sealed resources.
             return None
         if any(path.is_relative_to(directory) for directory in tool_directories):
             return 'QML assets for a standalone Qt developer tool; its application registers the required tool-specific types'
@@ -181,7 +206,7 @@ def prepare(qt, profile, sources, audit):
             continue
         if path.name != 'qmldir':
             raise ValueError('Unresolved runtime asset: ' + name)
-        uri = qmldir_uri(path.read_text())
+        uri, enclosing = qmldir_owner(path, qt / 'qml')
         declarations = [item for item in generated if uri in item['uris']]
         if not declarations or len({item['sha256'] for item in declarations}) != 1:
             raise ValueError('Missing or ambiguous upstream QML module declaration: ' + uri)
@@ -195,9 +220,14 @@ def prepare(qt, profile, sources, audit):
         licenses.add('BSD-3-Clause')
         if None in licenses:
             raise ValueError('A QML module declaration lacks license evidence: ' + uri)
-        add(name, origins, ' AND '.join('(' + value + ')' for value in sorted(licenses)),
-            dict(kind='generated-qmldir', uri=uri, declarations=declarations, emitters=emitters,
-                 installed_sha256=digest(path)))
+        provenance = dict(kind='generated-qmldir', uri=uri, declarations=declarations,
+                          emitters=emitters, installed_sha256=digest(path))
+        if enclosing:
+            if not any(item.get('emits_subdirectory_preference') for item in emitters):
+                raise ValueError('Missing pinned QTP0004 subdirectory qmldir emitter')
+            provenance.update(kind='generated-qmldir-preference', module_qmldir=enclosing.relative_to(qt).as_posix(),
+                              module_qmldir_sha256=digest(enclosing))
+        add(name, origins, ' AND '.join('(' + value + ')' for value in sorted(licenses)), provenance)
     for path in runtime_data_paths(qt):
         if reason := excluded(path):
             name = path.relative_to(qt).as_posix()

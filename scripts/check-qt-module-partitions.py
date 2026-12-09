@@ -315,7 +315,8 @@ def fixture_runtime(parts, qt, work, *, qml_imports=False):
                 owners.setdefault(relative, set()).add(parts[0].name)
     if qml_imports:
         from runtime_assets import qmldir_uri, qml_imports as imports
-        declarations = {path.parent: qmldir_uri(path.read_text()) for path in (qt / 'qml').rglob('qmldir')}
+        declarations = {path.parent: uri for path in (qt / 'qml').rglob('qmldir')
+                        if (uri := qmldir_uri(path.read_text()))}
         module_files = {uri: [] for uri in declarations.values()}
         for path in (qt / 'qml').rglob('*'):
             if (not path.is_file() or path.suffix in ('.qmltypes', '.o', '.a')

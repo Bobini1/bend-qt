@@ -84,11 +84,20 @@ canonical = workflow.split('  generate-612:\n', 1)[1].split('  regenerate-612:\n
 assert 'runs-on: ' + expected[package_target.LINUX][0] in canonical
 assert 'ci-qt-native-package.py --target "$TARGET"' in workflow
 profile = ROOT / 'generator/qt612'
+clean_job = workflow.split('  clean-native-612:', 1)[1].split('  generate-612:', 1)[0]
+assert 'matrix: *native-targets' in clean_job and 'check-qt-target-bundle.py' in clean_job
+assert '--runtime-only' in clean_job and 'setup-qt-target' not in clean_job
 dirs, locks = set(), set()
 for target, (_, system, machine) in expected.items():
     directory = 'qt612' if target == 'linux-x86_64' else 'qt612-' + target
     args = Namespace(target=target, profile=profile, work=None, output=None, runtime_manifest=None,
                      extractor=None, qt_prefix=None, cxx=None)
+    with patch.dict('os.environ', {'BQT_QT_ARCHIVES': '/kit/archives'}):
+        commands = ci.prepare_commands('release-python', Path('/kit'), profile / 'profile.json', Path('/release'), target)
+    assert all(row[0] == 'release-python' for row in commands)
+    assert commands[-1][commands[-1].index('--target') + 1] == target
+    assert ('qt_installer_evidence' in commands[0][1]) == package_target.is_macos(target)
+    args.runtime_manifest = Path('/release/runtime-release.json')
     with patch.object(package_target.sys, 'platform', system), patch.object(package_target.platform, 'machine', return_value=machine):
         assert package_target.host() == target
         package_target.configure(args, ROOT, ROOT / 'build/toolchain')

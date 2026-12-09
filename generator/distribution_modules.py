@@ -162,8 +162,8 @@ def runtime_owners(prepared, parts, qt):
             # They must not become shared merely because they lack an
             # independently selected public Qt module.
             owners[name] = set()
-    # Signed frameworks are deployed as units. Their resource seals cover
-    # version metadata, headers and nested helper bundles as well as code.
+    # A framework's resources and nested helpers must travel with its binary
+    # so the extracted deployment preserves the signed bundle.
     frameworks = {}
     framework_of = {}
     for name in binaries:
@@ -531,7 +531,8 @@ def generate(args, profile, source_inputs, prepared_release):
     driver.json_write(args.work / 'generation.json', dict(
         generated_sha256={name: hashlib.sha256((args.output / name).read_bytes()).hexdigest() for name in files},
         source_sha256=completed, input_name_lock_sha256=source_inputs.get(lock_key),
-        target=args.target, runtime_release_manifest=str(args.runtime_manifest.resolve()), qt=api['qt_headers'],
+        target=args.target, runtime_release_manifest=str(args.runtime_manifest.resolve()),
+        runtime_manifest_sha256=prepared_release['manifest_sha256'], qt=api['qt_headers'],
         extractor=api['extractor'], profile=profile, native_dependency_manifests=sorted(set(manifests)),
         native_modules=[part.name for part in parts]))
     print('Generated selective Qt distribution: ' + str(args.output), flush=True)

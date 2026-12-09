@@ -1,17 +1,71 @@
 #!/usr/bin/env python3
 """Verify the selected Qt build's module licensing and restricted profiles."""
 import argparse
+import hashlib
 import json
+import os
+import plistlib
 from pathlib import Path
 import sys
 import tempfile
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'generator'))
 from qt_licenses import Inventory, SourceInventory, allows
 
 
+def check_signed_member():
+    with tempfile.TemporaryDirectory(prefix='bend-qt-signed-member-') as tmp:
+        kit = Path(tmp)
+        for directory in ('sbom', 'lib', 'include/QtCore'):
+            (kit / directory).mkdir(parents=True)
+        (kit / 'include/QtCore/qtcoreversion.h').write_text('#define QTCORE_VERSION_STR "6.12.0"\n')
+        version = kit / 'lib/Test.framework/Versions/A'
+        header = version / 'Headers/feature.h'
+        header.parent.mkdir(parents=True)
+        header.write_text('// SPDX-License-Identifier: GPL-3.0-only\n')
+        native = version / 'Test'
+        native.write_bytes(b'\xcf\xfa\xed\xfesigned')
+        seal = version / '_CodeSignature/CodeResources'
+        seal.parent.mkdir()
+        seal.write_bytes(plistlib.dumps({'files2': {'Headers/feature.h':
+            {'hash2': hashlib.sha256(header.read_bytes()).digest()}}}))
+        sbom = kit / 'sbom/test.spdx.json'
+        sbom.write_text(json.dumps(dict(files=[dict(SPDXID='SPDXRef-File',
+            fileName=native.relative_to(kit).as_posix(), licenseConcluded='LGPL-3.0-only',
+            checksums=[dict(algorithm='SHA1', checksumValue='0' * 40)])])))
+        archive = dict(sha256='1' * 64, files={path.relative_to(kit).as_posix():
+            hashlib.sha256(path.read_bytes()).hexdigest() for path in (native, sbom, header, seal)})
+        (kit / 'installer-members.json').write_text(json.dumps(dict(version='6.12.0',
+            archives={'https://example.invalid/fixture.7z': archive})))
+        with patch.dict(os.environ, BQT_QT_ARCHIVES=tmp):
+            inventory = Inventory(kit)
+            assert inventory.binary(native, 'gpl')['signed_installer_member']['archive_sha256'] == archive['sha256']
+            checksum = hashlib.sha256(header.read_bytes()).hexdigest()
+            asset = inventory.framework_asset(header, checksum)
+            assert asset['sealed_sha256'] == checksum and allows(asset['expression'], 'lgpl') is False
+            header.unlink()
+            try:
+                Inventory(kit).framework_asset(seal, hashlib.sha256(seal.read_bytes()).hexdigest())
+            except ValueError as error:
+                assert 'Missing or external sealed framework member' in str(error), error
+            else:
+                raise AssertionError('Omitted signed header accepted')
+            for file in (native, sbom):
+                original = file.read_bytes()
+                file.write_bytes(original + b' ')
+                try:
+                    Inventory(kit).binary(native, 'gpl')
+                except ValueError as error:
+                    assert 'differs from the original installer' in str(error), error
+                else:
+                    raise AssertionError('Changed signed file or SPDX accepted: ' + str(file))
+                file.write_bytes(original)
+
+
 def main():
+    check_signed_member()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--qt-root', type=Path, default=Path.home() / '.cache/bend-qt-generator/Qt/6.12.0/gcc_64')
     parser.add_argument('--work', type=Path, default=ROOT / 'build/runtime-license-check')
@@ -57,7 +111,6 @@ def main():
     with tempfile.TemporaryDirectory(prefix='bend-qt-license-') as temporary:
         fixture = Path(temporary); (fixture / 'sbom').mkdir(); (fixture / 'lib').mkdir()
         binary = fixture / 'lib/libExample.so'; binary.write_bytes(b'original')
-        import hashlib
         data = dict(files=[dict(SPDXID='SPDXRef-binary', fileName='./lib/libExample.so',
             licenseConcluded='LGPL-3.0-only', checksums=[dict(algorithm='SHA256',
                 checksumValue=hashlib.sha256(binary.read_bytes()).hexdigest())])])

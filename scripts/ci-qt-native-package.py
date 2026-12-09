@@ -30,7 +30,7 @@ def archive_verified_package(work, package, profile, target):
             or receipt['verification_complete'] is not True):
         raise ValueError(f'Cannot archive {target} without matching generation and consumer receipts')
     release = json.loads((work / 'release/runtime-release.receipt.json').read_text())
-    if (generation.get('runtime_release_manifest') != str(work / 'release/runtime-release.json')
+    if (generation['runtime_manifest_sha256'] != release['manifest_sha256']
             or release['verification_complete'] is not True
             or not any(run['qt_root'] == 'None' for run in receipt['runs'])):
         raise ValueError(f'Cannot archive {target} without a verified bundled runtime and default launch')

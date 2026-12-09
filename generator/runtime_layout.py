@@ -1,5 +1,4 @@
 """Locate runtime inputs in Qt's ELF kits and signed macOS frameworks."""
-from itertools import chain
 from pathlib import Path
 import platform
 import struct
@@ -8,7 +7,8 @@ from package_target import LINUX, LINUX_ARM64, MAC, MAC_X64
 
 
 def is_native_magic(prefix):
-    return prefix[:4] in (b'\x7fELF', b'\xfe\xed\xfa\xcf', b'\xcf\xfa\xed\xfe',
+    return prefix[:4] in (b'\x7fELF', b'\xfe\xed\xfa\xce', b'\xce\xfa\xed\xfe',
+                          b'\xfe\xed\xfa\xcf', b'\xcf\xfa\xed\xfe',
                           b'\xca\xfe\xba\xbe', b'\xbe\xba\xfe\xca',
                           b'\xca\xfe\xba\xbf', b'\xbf\xba\xfe\xca')
 
@@ -51,12 +51,24 @@ def framework_files(qt):
                 yield from version.rglob('*')
 
 
+def is_framework_header(name):
+    """Qt installs SDK headers alongside the framework's runtime resources."""
+    parts = Path(name).parts
+    return (len(parts) > 5 and parts[0] == 'lib' and parts[1].endswith('.framework')
+            and parts[2] == 'Versions' and parts[4] == 'Headers')
+
+
 def runtime_data_paths(qt):
     qt = Path(qt)
-    paths = (p for top in ('qml', 'resources', 'translations') for p in (qt / top).rglob('*'))
-    for path in sorted(chain(paths, framework_files(qt))):
-        if not path.is_file() or path.is_symlink():
+    paths = [p for top in ('qml', 'resources', 'translations') for p in (qt / top).rglob('*')]
+    # Framework symlinks are reconstructed from their link records. Ordinary
+    # installed data aliases are audited using their actual installed bytes.
+    paths.extend(p for p in framework_files(qt) if not p.is_symlink())
+    for path in sorted(paths):
+        if not path.is_file():
             continue
+        if path.is_symlink() and not path.resolve().is_relative_to(qt.resolve()):
+            raise ValueError('A runtime data symlink escapes the Qt installation: ' + str(path))
         with path.open('rb') as stream:
             if path.suffix in ('.o', '.a') or not is_native_magic(stream.read(4)):
                 yield path

@@ -36,12 +36,17 @@ def main():
                     row['evidence'] = inventory.binary(path, args.flavor)
             else:
                 row = dict(path=relative, source=sources.match(path, args.flavor))
+                # Check signed members even when an exact source file provides
+                # their license. Substituting another permitted header would
+                # still invalidate the framework's seal.
+                evidence = inventory.framework_asset(path, row['source']['sha256'])
                 if row['source']['candidates']:
+                    if evidence:
+                        row['source']['installer_member'] = evidence['installer_member']
                     if reuse:
                         row['source'] = reuse.resolve(row['source'], args.flavor)
                     decision = row['source']['allowed']
                 else:
-                    evidence = inventory.framework_asset(path, row['source']['sha256'])
                     if evidence:
                         row = dict(path=relative, evidence=evidence)
                     decision = allows(evidence['expression'], args.flavor) if evidence else None

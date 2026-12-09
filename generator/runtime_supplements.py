@@ -9,6 +9,7 @@ import sys
 import tarfile
 import urllib.request
 
+from qt_licenses import Inventory
 from runtime_notices import collect_snapshot
 
 
@@ -83,19 +84,22 @@ def ffmpeg_build(path, version):
                 upstream_release=version, native_av_version_info=version)
 
 
+def native_version(library, query):
+    # Query the installed binary in a fresh process with its own dependencies.
+    # Lazy resolution matches Qt's optional backend loading.
+    code = 'import ctypes, os, sys\nlibrary = ctypes.CDLL(sys.argv[1], mode=os.RTLD_LAZY)\n' + query
+    variable = 'DYLD_LIBRARY_PATH' if sys.platform == 'darwin' else 'LD_LIBRARY_PATH'
+    result = subprocess.run([sys.executable, '-c', code, str(library)], check=True,
+        capture_output=True, text=True, env={**os.environ, variable: str(library.parent)})
+    return result.stdout.strip()
+
+
 def ffmpeg_version(qt):
     libraries = [p for p in ffmpeg_libraries(qt) if p.name.startswith('libavutil.')]
     if len(libraries) != 1:
         raise ValueError('A Qt runtime needs one unambiguous FFmpeg avutil library')
-    # Query the installed binary in a fresh process, with its own Qt stub
-    # dependencies. Lazy resolution matches Qt's optional backend loading.
-    code = ('import ctypes, os, sys; '
-            'library = ctypes.CDLL(sys.argv[1], mode=os.RTLD_LAZY); '
-            'library.av_version_info.restype = ctypes.c_char_p; '
-            'print(library.av_version_info().decode())')
-    result = subprocess.run([sys.executable, '-c', code, str(libraries[0])], check=True,
-        capture_output=True, text=True, env={**os.environ, ('DYLD_LIBRARY_PATH' if sys.platform == 'darwin' else 'LD_LIBRARY_PATH'): str(Path(qt) / 'lib')})
-    version = result.stdout.strip()
+    version = native_version(libraries[0], 'library.av_version_info.restype = ctypes.c_char_p\n'
+                             'print(library.av_version_info().decode())')
     if not re.fullmatch(r'[0-9]+\.[0-9]+(?:\.[0-9]+)?', version):
         raise ValueError('FFmpeg reports an unreviewed development version: ' + version)
     return version
@@ -105,14 +109,24 @@ def prepare(qt, snapshots, notices, output, cache):
     qt, output = Path(qt).resolve(), Path(output).resolve()
     output.mkdir(parents=True, exist_ok=True)
     sources, supplements, extra_notices = {}, {}, {}
+    inventory = Inventory(qt)
+    macos = (qt / 'lib/QtCore.framework').is_dir()
 
     def add(path, license, source, legal, provenance, **extra):
         relative = Path(path).relative_to(qt).as_posix()
-        supplements[relative] = dict(sha256=digest(path), expression=license, source=source,
+        checksum = digest(path)
+        if macos:
+            module, = extra['modules']
+            provenance['installer_member'] = inventory.installer_member(
+                relative, checksum, inventory.modules[module]['evidence'])
+        supplements[relative] = dict(sha256=checksum, expression=license, source=source,
             notices=[legal], provenance=provenance, **extra)
 
-    macos = (qt / 'lib/QtCore.framework').is_dir()
     if not macos:
+        version = native_version(qt / 'lib/libicuuc.so.73.2', 'version = (ctypes.c_uint8 * 4)()\n'
+                                 'library.u_getVersion_73(version)\nprint(".".join(map(str, version)))')
+        if version != '73.2.0.0':
+            raise ValueError('ICU runtime does not match the reviewed 73.2 source: ' + version)
         icu = download('https://github.com/unicode-org/icu/releases/download/release-73-2/icu4c-73_2-src.tgz',
             cache, repository='unicode-org/icu', revision='release-73-2')
         header = source_files(icu, lambda path: path.endswith('/unicode/uvernum.h'))
@@ -162,9 +176,7 @@ def prepare(qt, snapshots, notices, output, cache):
     webview = snapshots[webview_source]
     # Older installers already ship this backend and describe its exact bytes
     # in SPDX. Only the omitted, locally built backend needs supplemental proof.
-    from qt_licenses import Inventory
     plugin = qt / 'plugins/webview' / ('libqtwebview_darwin.dylib' if macos else 'libqtwebview_webengine.so')
-    inventory = Inventory(qt)
     if plugin.relative_to(qt).as_posix() in inventory.files:
         inventory.binary(plugin, 'gpl')
         return dict(schema=1, sources=sources, supplements=supplements, notices=extra_notices,

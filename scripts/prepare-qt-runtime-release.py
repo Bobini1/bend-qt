@@ -11,7 +11,7 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'generator'))
 from distribution_modules import plan, runtime_owners
-from package_target import TARGETS
+from package_target import TARGETS, is_macos
 from runtime_layout import target_for_kit
 from runtime_release import prepare
 
@@ -70,6 +70,9 @@ def assemble(qt, profile, snapshots, notices, supplements, assets, output, targe
         'ICU build instructions: https://unicode-org.github.io/icu/userguide/icu4c/build.html', '',
         'Supplemental runtime build evidence', '',
     ]
+    if is_macos(target):
+        lines += ['Deployment frameworks omit SDK headers and use fresh ad hoc signatures.',
+                  'The code and runtime resources come from the original Qt installer.', '']
     for name, row in sorted(supplement_rows.items()):
         lines += [name, json.dumps(row.get('provenance', {}), indent=2), '']
     for location, row in sorted(sources.items()):
@@ -82,7 +85,8 @@ def assemble(qt, profile, snapshots, notices, supplements, assets, output, targe
         package_license=pinned(license), sources=sources, notices=legal,
         supplements=supplement_rows, assets=data['assets'], excluded_assets=data['excluded_assets'])
     output.write_text(json.dumps(manifest, indent=2) + '\n')
-    prepared = prepare(output, qt, profile, target=target)
+    stage_directory = output.parent / 'frameworks' if is_macos(target) else None
+    prepared = prepare(output, qt, profile, target=target, stage_directory=stage_directory)
     parts = [SimpleNamespace(name=row['name'], owned_modules=row['qt_modules']) for row in plan(profile, qt)]
     owners = runtime_owners(prepared, parts, qt)
     receipt = dict(manifest_sha256=hashlib.sha256(output.read_bytes()).hexdigest(),

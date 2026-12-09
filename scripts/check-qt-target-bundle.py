@@ -84,6 +84,18 @@ def qml_import(trace, cache):
     return str(qmldir.relative_to(cache.resolve()))
 
 
+def verify_frameworks(cache):
+    frameworks = sorted(cache.rglob('*.framework'))
+    if not any(path.name == 'QtCore.framework' for path in frameworks):
+        raise ValueError('QtCore.framework is missing from the extracted runtime')
+    for path in frameworks:
+        headers = next(path.rglob('Headers'), None)
+        if headers is not None:
+            raise ValueError(f'The runtime includes a framework SDK header directory: {headers}')
+        subprocess.run(['/usr/bin/codesign', '--verify', '--strict', path], check=True, timeout=60)
+    return [str(path.relative_to(cache)) for path in frameworks]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--executable', type=Path, required=True)
@@ -119,12 +131,12 @@ def main():
             raise RuntimeError(f'Transferred consumer failed ({result.returncode}); see {log}')
         images = loaded_qt_images(result.stderr, cache / 'bend-qt', macos)
         qmldir = qml_import(result.stderr, cache / 'bend-qt')
+        clean = dict(verification_complete=True, target=args.target, package=receipt['package'],
+                     executable_sha256=digest, loaded_qt_images=images, empty_cache=True,
+                     qml_import=qmldir, marker=MARKER)
         if macos:
-            [core] = (cache / 'bend-qt').glob('*/lib/QtCore.framework')
-            subprocess.run(['/usr/bin/codesign', '--verify', '--strict', core], check=True)
-    args.output.write_text(json.dumps(dict(verification_complete=True, target=args.target,
-        package=receipt['package'], executable_sha256=digest, loaded_qt_images=images,
-        empty_cache=True, qml_import=qmldir, marker=MARKER), indent=2) + '\n')
+            clean['verified_framework_signatures'] = verify_frameworks(cache / 'bend-qt')
+    args.output.write_text(json.dumps(clean, indent=2) + '\n')
     print(f'PASS {args.target}: the Hub consumer ran using {len(images)} bundled Qt images')
 
 

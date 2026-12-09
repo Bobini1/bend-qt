@@ -69,6 +69,10 @@ out of the bundle, record why.
 [Build commands](../generator/README.md) ·
 [Manifest validation](../generator/runtime_release.py)
 
+On macOS, the packager verifies the original Qt installer files, copies the
+frameworks without their SDK headers and signs the deployed copies. The build
+still uses the headers from the original Qt installation.
+
 Source preparation checks the upstream revision and source inventory, including Git
 submodules and overlays. The release pins document the Qt 6.11.3 Remote Objects `.tag`
 discrepancy and both expected hashes. The asset audit uses REUSE to resolve license
