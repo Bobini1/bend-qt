@@ -11,6 +11,7 @@ packages=(
   libxcb-render-util0 libxcb-xinerama0 libxcb-xkb1
   xvfb xauth x11-xkb-utils libgl1-mesa-dri libegl1 libopengl0
   libpulse0 libnss3 libnspr4 libxcomposite1 libxdamage1 libxrandr2
+  libminizip1t64 libsnappy1v5 liblcms2-2 libwebpdemux2 libwebpmux3
   libxtst6 libfontconfig1 libdbus-1-3 libatk1.0-0t64
   libatk-bridge2.0-0t64 libcups2t64 libdrm2 libgbm1 libpango-1.0-0
   libpcsclite1 libxkbfile1 libwayland-client0 libwayland-cursor0
