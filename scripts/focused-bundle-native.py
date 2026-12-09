@@ -99,9 +99,10 @@ if mac:
     expected={n:digest(p) for n,p in files.items()}
     manifest=work/'fixture-manifest.json'
     data={'excluded_assets':headers}
+    installer_files=files.copy(); installer_hashes=expected.copy()
     framework_root=deploy_frameworks(kit,manifest,data,files,expected,work/'deployment')
     # Repeat verification using only the signed and hashed manifest reference.
-    assert deploy_frameworks(kit,manifest,json.loads(manifest.read_text()),files,expected,None)==framework_root
+    assert deploy_frameworks(kit,manifest,json.loads(manifest.read_text()),installer_files,installer_hashes,None)==framework_root
     print(f'Staged Qt frameworks, removed {len(headers)} SDK headers, verified deployed signatures',flush=True)
 bundle=embed(files,aliases=aliases,framework_root=framework_root,target=target)
 src=bundle['c']+loader(selection,list(modules))+'''
