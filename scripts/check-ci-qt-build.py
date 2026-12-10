@@ -16,6 +16,17 @@ spec = importlib.util.spec_from_file_location('qt612_checks', ROOT / 'scripts/ch
 checks = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(checks)
 PARTS = checks.PARTS
+warning = ('warn: CPU lacks AVX support, strange crashes may occur. Reinstall Bun or use *-baseline build:\n'
+           '  https://github.com/oven-sh/bun/releases/download/bun-v1.3.14/bun-darwin-x64-baseline.zip\n')
+with (patch.object(checks.platform, 'system', return_value='Darwin'),
+      patch.object(checks.platform, 'machine', return_value='x86_64'),
+      patch.object(checks.subprocess, 'run') as sysctl):
+    sysctl.return_value = Namespace(returncode=0, stdout='1\n')
+    assert checks.rosetta_bun_warning(warning)
+    assert not checks.rosetta_bun_warning(warning + 'compiler diagnostic\n')
+    sysctl.return_value = Namespace(returncode=0, stdout='0\n')
+    assert not checks.rosetta_bun_warning(warning)
+
 # The workflow runs every part on its own runner, except regeneration: a second
 # runner generates the same inputs, and the verdict compares both digests.
 workflow = (ROOT / '.github/workflows/qt-builds.yml').read_text()

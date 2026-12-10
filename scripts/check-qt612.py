@@ -191,6 +191,18 @@ def file_sha256(path):
         return hashlib.file_digest(binary, 'sha256').hexdigest()
 
 
+def rosetta_bun_warning(stderr):
+    # Stock Bend 2.0.40 embeds Bun 1.3.14. Its Intel binary warns at startup
+    # under Rosetta, before it reads any Bend source.
+    warning = ('warn: CPU lacks AVX support, strange crashes may occur. Reinstall Bun or use *-baseline build:\n'
+               '  https://github.com/oven-sh/bun/releases/download/bun-v1.3.14/bun-darwin-x64-baseline.zip\n')
+    if stderr != warning or platform.system() != 'Darwin' or platform.machine() != 'x86_64':
+        return False
+    translated = subprocess.run(['/usr/sbin/sysctl', '-in', 'sysctl.proc_translated'],
+                                text=True, capture_output=True, timeout=5)
+    return translated.returncode == 0 and translated.stdout.strip() == '1'
+
+
 def consumer_build_slots(source_bytes, jobs):
     """How many consumer builds of this package fit in memory at once.
 
@@ -324,7 +336,7 @@ def check_package(package_dir, programs, env, runtimes, output, jobs=1, bundle=F
                     record['exit_code'] = compiled.returncode
                 finally:
                     record['elapsed_seconds'] = time.monotonic() - started
-                if compiled.returncode or compiled.stderr:
+                if compiled.returncode or (compiled.stderr and not rosetta_bun_warning(compiled.stderr)):
                     raise RuntimeError(f'Consumer compilation failed: {compiled.returncode}\n'
                                        + compiled.stdout[-6000:] + compiled.stderr[-6000:])
                 record['architecture'] = native_executable_architecture(executable, env, consumer)
