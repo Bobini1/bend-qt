@@ -31,8 +31,7 @@ jobs:
         run: bash scripts/setup-qt-target.sh macos-x86_64
       - name: Run stock Intel Bend and the packaged Intel loader
         run: |
-          lipo -archs "$BQT_EXTRACTOR"
-          lipo -verify_arch x86_64 "$BQT_EXTRACTOR"
+          test "$(lipo -archs "$BQT_EXTRACTOR")" = x86_64
           cd "$RUNNER_TEMP"
           mkdir -p logs
           echo 'struct SmokeRecord { int value; };' > sample.h
@@ -43,7 +42,7 @@ jobs:
           PYTHONPATH=generator python3 -c 'from package_target import host; print(host()); assert host()=="macos-x86_64"'
           printf '%s\n' 'import Base' 'def main() -> IO(Unit):' '  IO.print("intel-bend")' > "$RUNNER_TEMP/forty.bend"
           bend "$RUNNER_TEMP/forty.bend" -o "$RUNNER_TEMP/forty"
-          lipo -verify_arch x86_64 "$RUNNER_TEMP/forty"
+          test "$(lipo -archs "$RUNNER_TEMP/forty")" = x86_64
           "$RUNNER_TEMP/forty"
           python3 scripts/check-qt-darwin-errors.py
           python3 scripts/check-qt-macho.py --frameworks "$BQT_QT_PREFIX"
