@@ -1,0 +1,32 @@
+name: Verify stock Bend diagnostics under Rosetta
+on:
+  push:
+    branches: [ci/verify-bend-rosetta-warning]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-26
+    defaults:
+      run:
+        shell: /usr/bin/arch -x86_64 /bin/bash -eo pipefail {0}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          architecture: x64
+          python-version: '3.12'
+      - run: bash scripts/install-ci-bend.sh
+      - name: Check the real diagnostic
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import platform, runpy, subprocess
+          assert platform.machine() == 'x86_64'
+          checker = runpy.run_path('scripts/check-qt612.py')['rosetta_bun_warning']
+          print(subprocess.check_output(['/usr/sbin/sysctl','-in','sysctl.proc_translated'],text=True))
+          proc = subprocess.run([Path.home()/'.bend/bin/bend','version'],capture_output=True,text=True,check=True)
+          print(repr(proc.stderr))
+          assert checker(proc.stderr)
+          assert not checker(proc.stderr + 'unexpected compiler output\n')
+          PY
