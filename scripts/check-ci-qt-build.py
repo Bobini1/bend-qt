@@ -66,7 +66,7 @@ except ValueError:
     pass
 else:
     raise AssertionError('An unreviewed Qt version was accepted')
-# Every released Bend host gets a native runner and independent artifacts.
+# Every target has its own package and runs a consumer on the matching CPU.
 sys.path.insert(0, str(ROOT / 'generator'))
 import package_target
 expected = {
@@ -84,8 +84,15 @@ canonical = workflow.split('  generate-612:\n', 1)[1].split('  regenerate-612:\n
 assert 'runs-on: ' + expected[package_target.LINUX][0] in canonical
 assert 'ci-qt-native-package.py --target "$TARGET"' in workflow
 profile = ROOT / 'generator/qt612'
+build_job = workflow.split('  native-612:', 1)[1].split('  clean-native-612:', 1)[0]
+assert 'runs-on: ${{ matrix.build_runner || matrix.runner }}' in build_job
+assert re.findall(r' *- target: (\S+)\n +runner: (\S+)\n +build_runner: (\S+)', build_job) == [
+    ('macos-x86_64', 'macos-26-intel', 'macos-26')]
+assert "'/usr/bin/arch -x86_64 /bin/bash -eo pipefail {0}'" in build_job
+assert "architecture: ${{ matrix.target == 'macos-x86_64' && 'x64' || '' }}" in build_job
 clean_job = workflow.split('  clean-native-612:', 1)[1].split('  generate-612:', 1)[0]
 assert 'matrix: *native-targets' in clean_job and 'check-qt-target-bundle.py' in clean_job
+assert 'runs-on: ${{ matrix.runner }}' in clean_job
 assert '--runtime-only' in clean_job and 'setup-qt-target' not in clean_job
 dirs, locks = set(), set()
 for target, (_, system, machine) in expected.items():

@@ -10,7 +10,7 @@ files for that target. The host supplies system libraries and graphics drivers.
 | --- | --- | --- |
 | Linux x86-64 | `ubuntu-24.04` | `qt612` |
 | Linux ARM64 | `ubuntu-24.04-arm` | `qt612-linux-arm64` |
-| macOS Intel | `macos-26-intel` | `qt612-macos-x86_64` |
+| macOS Intel | `macos-26` (Rosetta build), `macos-26-intel` (consumer) | `qt612-macos-x86_64` |
 | macOS Apple Silicon | `macos-26` | `qt612-macos-arm64` |
 
 Build with Bend 2.0.40 and `bend main.bend -o app`. Older packages bundle Qt
@@ -68,9 +68,10 @@ out of the bundle, record why.
 [Build commands](../generator/README.md) ·
 [Manifest validation](../generator/runtime_release.py)
 
-On macOS, the packager verifies the original Qt installer files, copies the
-frameworks without their SDK headers and signs the deployed copies. The build
-still uses the headers from the original Qt installation.
+On macOS, each package ships only its CPU's slice of the Qt frameworks, plugins
+and helpers. The packager verifies these against the original Qt installer,
+omits the SDK headers and re-signs the containing frameworks. The WebEngine
+helper retains its Qt signature and entitlements.
 
 Source preparation checks the upstream revision and source inventory, including Git
 submodules and overlays. The release pins document the Qt 6.11.3 Remote Objects `.tag`

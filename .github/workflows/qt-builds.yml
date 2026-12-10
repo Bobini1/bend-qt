@@ -73,9 +73,15 @@ jobs:
             runner: ubuntu-24.04-arm
           - target: macos-x86_64
             runner: macos-26-intel
+            build_runner: macos-26
           - target: macos-arm64
             runner: macos-26
-    runs-on: ${{ matrix.runner }}
+    # The complete build exceeds the six-hour job limit on hosted Intel Macs.
+    # Run its x86-64 toolchain under Rosetta and test the result on Intel below.
+    runs-on: ${{ matrix.build_runner || matrix.runner }}
+    defaults:
+      run:
+        shell: ${{ matrix.target == 'macos-x86_64' && '/usr/bin/arch -x86_64 /bin/bash -eo pipefail {0}' || 'bash' }}
     timeout-minutes: 360
     env:
       TARGET: ${{ matrix.target }}
@@ -89,6 +95,7 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
+          architecture: ${{ matrix.target == 'macos-x86_64' && 'x64' || '' }}
       - name: Install the matching Bend, Qt and Shiboken toolchain
         run: bash scripts/setup-qt-target.sh "$TARGET"
       - name: Check macOS error codes across the Bend boundary
@@ -126,6 +133,17 @@ jobs:
             ${{ env.WORK }}/**/failures.json
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Save the inputs of a failed Hub consumer build
+        if: failure() && hashFiles(format('{0}/generation/generation.json', env.WORK)) != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failed-hub-input-${{ matrix.target }}-${{ github.run_attempt }}
+          path: |
+            ${{ env.WORK }}/qt612-${{ matrix.target }}/
+            ${{ env.WORK }}/generation/generation.json
+          compression-level: 1
+          retention-days: 1
 
   clean-native-612:
     name: Run bundled Qt without a kit (${{ matrix.target }})

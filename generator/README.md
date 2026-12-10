@@ -25,8 +25,8 @@ Look in `packages/qt612/` for the generated package and `build/qt612/` for the
 extracted API, logs and generation receipt. The setup script keeps the Qt kit and
 pinned extractor under `~/.cache/bend-qt-generator`. Before compilation, `prepare`
 checks the corresponding source and license notices for the bundled runtime.
-Linux ARM64 and both macOS builds use the matching native runner and Qt kit. See the [release inputs](../docs/distributions.md#release-inputs)
-and [native target matrix](../docs/distributions.md#native-targets).
+The [target matrix](../docs/distributions.md#native-targets) lists the build and
+test runners for Linux ARM64 and macOS. [Release inputs](../docs/distributions.md#release-inputs)
 
 While editing property bindings, you can run just the property test. Prepare the
 extraction once, then repeat the second command as you edit.
