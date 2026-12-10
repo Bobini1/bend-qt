@@ -1,0 +1,54 @@
+name: Intel package toolchain on macOS
+on: [push]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - target: macos-x86_64
+            runner: macos-26-intel
+    runs-on: ${{ matrix.target == 'macos-x86_64' && 'macos-26' || matrix.runner }}
+    defaults:
+      run:
+        shell: ${{ matrix.target == 'macos-x86_64' && '/usr/bin/arch -x86_64 /bin/bash -eo pipefail {0}' || 'bash' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          architecture: ${{ matrix.target == 'macos-x86_64' && 'x64' || '' }}
+          python-version: '3.12'
+      - name: Check tool process architectures
+        run: |
+          uname -m
+          sysctl -n sysctl.proc_translated
+          python3 -c 'import platform,ssl,sqlite3; print(platform.machine()); assert platform.machine() == "x86_64"'
+          xcrun clang -print-target-triple
+          [[ "$(xcrun clang -print-target-triple)" == x86_64-* ]]
+      - name: Prepare Intel Qt and Shiboken
+        run: bash scripts/setup-qt-target.sh macos-x86_64
+      - name: Run stock Intel Bend and the packaged Intel loader
+        run: |
+          lipo -archs "$BQT_EXTRACTOR"
+          lipo -verify_arch x86_64 "$BQT_EXTRACTOR"
+          "$BQT_EXTRACTOR" --help
+          PYTHONPATH=generator python3 -c 'from package_target import host; print(host()); assert host()=="macos-x86_64"'
+          echo 'def main() -> U32: 42' > "$RUNNER_TEMP/forty.bend"
+          bend "$RUNNER_TEMP/forty.bend" -o "$RUNNER_TEMP/forty"
+          lipo -verify_arch x86_64 "$RUNNER_TEMP/forty"
+          "$RUNNER_TEMP/forty"
+          python3 scripts/check-qt-darwin-errors.py
+          python3 scripts/check-qt-macho.py --frameworks "$BQT_QT_PREFIX"
+          PYTHONPATH=generator python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          from backend import compile_backend
+          from embedded_macho import EXPORTS
+          wd = Path(os.environ["RUNNER_TEMP"]) / "macho"; wd.mkdir()
+          source = wd / "src.cpp"
+          source.write_text('#include <QtCore/qglobal.h>\n' + '\n'.join('extern "C" __attribute__((visibility("default"))) const char *' + s + '() { return qVersion(); }' for s in EXPORTS))
+          _, _, receipt = compile_backend(source,Path(os.environ["BQT_QT_PREFIX"]),wd,"clang++",["QtCore"])
+          assert receipt["payload"]["architecture"] == "x86_64"
+          print(receipt["platform"], receipt["payload"]["architecture"])
+          PY
