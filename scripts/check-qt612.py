@@ -274,6 +274,10 @@ def check_package(package_dir, programs, env, runtimes, output, jobs=1, bundle=F
         (target / "manifest").write_text(manifest)
 
         class Handler(http.server.SimpleHTTPRequestHandler):
+            # Bend fetches the whole manifest concurrently. Closing every HTTP/1.0
+            # response can reset a large transfer on macOS before Bend reads it.
+            protocol_version = 'HTTP/1.1'
+
             def do_GET(self):
                 requests.append(self.path)
                 super().do_GET()
