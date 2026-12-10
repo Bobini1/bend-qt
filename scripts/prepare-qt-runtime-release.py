@@ -71,7 +71,7 @@ def assemble(qt, profile, snapshots, notices, supplements, assets, output, targe
         'Supplemental runtime build evidence', '',
     ]
     if is_macos(target):
-        lines += ['Deployment removes SDK headers and re-signs the containing frameworks ad hoc.',
+        lines += ['Deployment selects the target CPU slice, removes SDK headers and re-signs each framework ad hoc.',
                   'Nested helpers retain their original signatures and entitlements. The release',
                   'manifest pins a deployment receipt with the installer and deployed file hashes.', '']
     for name, row in sorted(supplement_rows.items()):

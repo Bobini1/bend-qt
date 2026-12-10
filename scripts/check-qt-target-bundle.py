@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import platform
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'generator'))
 import package_target
+from runtime_layout import is_native_magic
 
 PROGRAM = 'target-callbacks'
 FIXTURE = ROOT / 'scripts/fixtures' / (PROGRAM + '.bend')
@@ -84,6 +86,24 @@ def qml_import(trace, cache):
     return str(qmldir.relative_to(cache.resolve()))
 
 
+def verify_thin_images(cache, target):
+    cpu = {package_target.MAC: 0x0100000c, package_target.MAC_X64: 0x01000007}[target]
+    expected = struct.pack('<2I', 0xfeedfacf, cpu)
+    count = 0
+    for path in cache.rglob('*'):
+        if path.is_symlink() or not path.is_file():
+            continue
+        with path.open('rb') as binary:
+            header = binary.read(8)
+        if is_native_magic(header):
+            if header != expected:
+                raise ValueError(f'Expected a thin {target} runtime image: {path}')
+            count += 1
+    if not count:
+        raise ValueError('No Mach-O images in the consumer cache')
+    return count
+
+
 def verify_frameworks(cache):
     frameworks = sorted(cache.rglob('*.framework'))
     if not any(path.name == 'QtCore.framework' for path in frameworks):
@@ -135,6 +155,7 @@ def main():
                      executable_sha256=digest, loaded_qt_images=images, empty_cache=True,
                      qml_import=qmldir, marker=MARKER)
         if macos:
+            clean['verified_thin_images'] = verify_thin_images(cache / 'bend-qt', args.target)
             clean['verified_framework_signatures'] = verify_frameworks(cache / 'bend-qt')
     args.output.write_text(json.dumps(clean, indent=2) + '\n')
     print(f'PASS {args.target}: the Hub consumer ran using {len(images)} bundled Qt images')
