@@ -4,6 +4,7 @@ permissions:
   contents: read
 jobs:
   build:
+    timeout-minutes: 45
     strategy:
       matrix:
         include:
@@ -32,9 +33,15 @@ jobs:
         run: |
           lipo -archs "$BQT_EXTRACTOR"
           lipo -verify_arch x86_64 "$BQT_EXTRACTOR"
-          "$BQT_EXTRACTOR" --help
+          cd "$RUNNER_TEMP"
+          mkdir -p logs
+          echo 'struct SmokeRecord { int value; };' > sample.h
+          echo '<typesystem package="Smoke"><primitive-type name="int"/><value-type name="SmokeRecord"/></typesystem>' > smoke-typesystem.xml
+          "$BQT_EXTRACTOR" "$RUNNER_TEMP/sample.h" "$RUNNER_TEMP/smoke-typesystem.xml" "$RUNNER_TEMP/smoke.json" "$RUNNER_TEMP/logs" "$RUNNER_TEMP"
+          python3 -c 'import json; assert any(c["name"]=="SmokeRecord" for c in json.load(open("smoke.json"))["classes"])'
+          cd "$GITHUB_WORKSPACE"
           PYTHONPATH=generator python3 -c 'from package_target import host; print(host()); assert host()=="macos-x86_64"'
-          echo 'def main() -> U32: 42' > "$RUNNER_TEMP/forty.bend"
+          printf '%s\n' 'import Base' 'def main() -> IO(Unit):' '  IO.print("intel-bend")' > "$RUNNER_TEMP/forty.bend"
           bend "$RUNNER_TEMP/forty.bend" -o "$RUNNER_TEMP/forty"
           lipo -verify_arch x86_64 "$RUNNER_TEMP/forty"
           "$RUNNER_TEMP/forty"
