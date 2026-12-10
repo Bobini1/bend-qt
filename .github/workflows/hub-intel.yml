@@ -1,0 +1,18 @@
+name: Trace Mac loopback transfers on Intel
+on:
+  push:
+    branches: [ci/intel-hub-transfer]
+permissions:
+  contents: read
+jobs:
+  transfer:
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: bash scripts/install-ci-bend.sh
+      - name: Compare stock Hub fetches and server connection handling
+        run: |
+          for setup in baseline keepalive limited archive; do
+            echo "Testing $setup"
+            python3 scripts/probe-mac-hub.py "$setup" || continue
+          done
