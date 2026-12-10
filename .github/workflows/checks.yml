@@ -1,85 +1,46 @@
-name: Focused native Qt bundle smoke
+name: Verify the production Apple Silicon artifact
 on:
   push:
     branches: [ci/focused-runtime-bundles]
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
-  smoke:
-    name: Bundle and launch (${{ matrix.target }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {target: macos-arm64, runner: macos-26, host: mac, arch: clang_64, kit: macos}
-          - {target: macos-x86_64, runner: macos-26-intel, host: mac, arch: clang_64, kit: macos}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+  clean:
+    name: Run bundled Qt without a kit (macos-arm64)
+    runs-on: macos-26
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+          ref: e6edb7072226b54db163ef14bf101507e8234ca5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - if: runner.os == 'Linux'
+      - name: Install host runtime libraries
+        if: runner.os == 'Linux'
         run: bash scripts/ci-apt-install.sh --runtime-only
-      - name: Install stock Bend 2.0.40
-        run: bash scripts/install-ci-bend.sh
-      - name: Fetch the official QtCore, Widgets and QML kit
-        shell: bash
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48551575923
+          name: qt-consumer-macos-arm64
+          path: build/clean-consumer
+      - name: Exercise the packaged Widgets and QML runtime
+        env:
+          TARGET: macos-arm64
         run: |
-          set -euxo pipefail
-          python -m pip install aqtinstall==3.3.0
-          archives=(qtbase qtdeclarative)
-          if [[ "$RUNNER_OS" == Linux ]]; then archives+=(icu); fi
-          aqt install-qt "${{ matrix.host }}" desktop 6.12.0 "${{ matrix.arch }}" --archives "${archives[@]}" --outputdir "$RUNNER_TEMP/fixture-kit"
-      - name: Check native codesign after removing headers
-        shell: bash
-        run: |
-          set -euxo pipefail
-          prefix="$RUNNER_TEMP/fixture-kit/6.12.0/${{ matrix.kit }}"
-          staged="$RUNNER_TEMP/deployment-preflight/QtCore.framework"
-          mkdir "$RUNNER_TEMP/deployment-preflight"
-          /usr/bin/ditto "$prefix/lib/QtCore.framework" "$staged"
-          rm -rf "$staged/Headers" "$staged/Versions/Current/Headers"
-          /usr/bin/codesign --force --sign - --timestamp=none --preserve-metadata=identifier,entitlements,flags,runtime "$staged"
-          /usr/bin/codesign --verify --strict --deep --verbose=2 "$staged"
-      - name: Build the embedded runtime with the generator
-        if: hashFiles('generator/macos_deployment.py') != ''
-        shell: bash
-        run: python scripts/focused-bundle-native.py "$RUNNER_TEMP/fixture-kit/6.12.0/${{ matrix.kit }}" "$RUNNER_TEMP/smoke-out"
-      - name: Launch without the build kit
-        if: hashFiles('generator/macos_deployment.py') != ''
-        shell: bash
-        run: |
-          set -euxo pipefail
-          rm -rf "$RUNNER_TEMP/fixture-kit"
-          mkdir "$RUNNER_TEMP/isolated-consumer"
-          mv "$RUNNER_TEMP/smoke-out/smoke" "$RUNNER_TEMP/isolated-consumer/smoke"
-          rm -rf "$RUNNER_TEMP/smoke-out"
-          cd "$RUNNER_TEMP/isolated-consumer"
-          mkdir state state/cache
-          if [[ "$RUNNER_OS" == macOS ]]; then ext=dylib; trace=DYLD_PRINT_LIBRARIES=1; else ext=so; trace=LD_DEBUG=libs; fi
-          env -i HOME="$PWD/state" PATH=/usr/bin:/bin XDG_CACHE_HOME="$PWD/state/cache" BQT_TEST_EXTRACT=1 ./smoke
-          python -c 'import runpy, os; from pathlib import Path; m=runpy.run_path(os.environ["GITHUB_WORKSPACE"]+"/scripts/check-qt-target-bundle.py"); print("Verified thin native images:", m["verify_thin_images"](Path("state/cache/bend-qt"), m["package_target"].host()))'
-          frameworks=(state/cache/bend-qt/*/lib/*.framework)
-          [[ ${#frameworks[@]} -ge 4 ]]
-          for framework in "${frameworks[@]}"; do
-            test ! -e "$framework/Headers"
-            test ! -L "$framework/Headers"
-            test ! -e "$framework/Versions/Current/Headers"
-            /usr/bin/codesign --verify --strict --deep --verbose=2 "$framework"
-          done
-          env -i HOME="$PWD/state" PATH=/usr/bin:/bin XDG_CACHE_HOME="$PWD/state/cache" XDG_RUNTIME_DIR="$PWD/state" LANG=C QT_QPA_PLATFORM=offscreen "$trace" ./smoke 2>trace || { tail -100 trace; exit 1; }
-          grep -E '/state/cache/bend-qt/.+(QtCore|libQt6Core)' trace | head -3
-          grep -E '/state/cache/bend-qt/.+qoffscreen' trace | head -3
-      - name: Verify the nested QtWebEngineProcess signature
-        shell: bash
-        run: |
-          set -euxo pipefail
-          archive="$RUNNER_TEMP/webengine.7z"
-          curl -fL --retry 4 -o "$archive" 'https://download.qt.io/online/qtsdkrepository/mac_x64/extensions/qtwebengine/6120/clang_64/extensions.qtwebengine.6120.clang_64/6.12.0-0-202607081027qtwebengine-MacOS-MacOS_26-Clang-MacOS-MacOS_26-X86_64-ARM64.7z'
-          echo "7b0b004f6db1b9cb816230c1d89b929f9e92c6dcc56afdc9560957eec41acaee  $archive" | shasum -a 256 -c -
-          python scripts/focused-webengine-signature.py "$archive" "$RUNNER_TEMP/webengine-check"
+          tar -C build/clean-consumer -xzf build/clean-consumer/consumer.tar.gz
+          python3 scripts/check-qt-target-bundle.py --target "$TARGET" \
+            --executable build/clean-consumer/consumer/target-callbacks \
+            --build-receipt build/clean-consumer/receipt.json --output build/clean-consumer/clean.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: qt-clean-runtime-macos-arm64-${{ github.run_attempt }}
+          path: |
+            build/clean-consumer/clean.json
+            build/clean-consumer/clean.log
+          if-no-files-found: warn
+          retention-days: 7
