@@ -1,0 +1,134 @@
+name: Build and verify Qt for Intel
+on:
+  push:
+    branches: [ci/verify-full-intel]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  BEND_NO_TELEMETRY: '1'
+  PYTHONUNBUFFERED: '1'
+  BQT_SHARD_JOBS: '2'
+  BQT_STATE_JOBS: '2'
+  # Check timeouts are sized for a 32-core workstation running eight jobs.
+  BQT_CHECK_TIMEOUT_SCALE: '6'
+  LIBGL_ALWAYS_SOFTWARE: '1'
+jobs:
+  native-612:
+    name: Qt 6.12.0 bundled package (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix: &native-targets
+        include:
+          - target: macos-x86_64
+            runner: macos-26-intel
+            build_runner: macos-26
+    # The complete build exceeds the six-hour job limit on hosted Intel Macs.
+    # Run its x86-64 toolchain under Rosetta and test the result on Intel below.
+    runs-on: ${{ matrix.build_runner || matrix.runner }}
+    defaults:
+      run:
+        shell: ${{ matrix.target == 'macos-x86_64' && '/usr/bin/arch -x86_64 /bin/bash -eo pipefail {0}' || 'bash' }}
+    timeout-minutes: 360
+    env:
+      TARGET: ${{ matrix.target }}
+      WORK: build/native-ci/${{ matrix.target }}
+      BQT_SHARD_JOBS: '2'
+      BQT_STATE_JOBS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.target == 'macos-x86_64' && 'x64' || '' }}
+      - name: Install the matching Bend, Qt and Shiboken toolchain
+        run: bash scripts/setup-qt-target.sh "$TARGET"
+      - name: Check macOS error codes across the Bend boundary
+        if: runner.os == 'macOS'
+        run: python3 scripts/check-qt-darwin-errors.py
+      - name: Generate the complete package and test it through a fresh Hub import
+        run: python3 scripts/ci-qt-native-package.py --target "$TARGET" --work "$WORK"
+      - name: Save consumer for a runner without the Qt toolchain
+        run: tar -C "$WORK/checks" -czf "$WORK/consumer.tar.gz" receipt.json consumer/target-callbacks
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qt-consumer-${{ matrix.target }}
+          path: ${{ env.WORK }}/consumer.tar.gz
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Upload the verified package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bend-qt-6.12.0-${{ matrix.target }}-${{ github.run_attempt }}
+          path: ${{ env.WORK }}/package.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: Upload build and consumer diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: diagnostics-6.12.0-${{ matrix.target }}-${{ github.run_attempt }}
+          path: |
+            ${{ env.WORK }}/**/*.log
+            ${{ env.WORK }}/**/backend.json
+            ${{ env.WORK }}/**/receipt.json
+            ${{ env.WORK }}/**/failures.json
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Save the inputs of a failed Hub consumer build
+        if: failure() && hashFiles(format('{0}/generation/generation.json', env.WORK)) != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failed-hub-input-${{ matrix.target }}-${{ github.run_attempt }}
+          path: |
+            ${{ env.WORK }}/qt612-${{ matrix.target }}/
+            ${{ env.WORK }}/generation/generation.json
+          compression-level: 1
+          retention-days: 1
+
+  clean-native-612:
+    name: Run bundled Qt without a kit (${{ matrix.target }})
+    needs: native-612
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix: *native-targets
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install host runtime libraries
+        if: runner.os == 'Linux'
+        run: bash scripts/ci-apt-install.sh --runtime-only
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qt-consumer-${{ matrix.target }}
+          path: build/clean-consumer
+      - name: Exercise the packaged Widgets and QML runtime
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          tar -C build/clean-consumer -xzf build/clean-consumer/consumer.tar.gz
+          python3 scripts/check-qt-target-bundle.py --target "$TARGET" \
+            --executable build/clean-consumer/consumer/target-callbacks \
+            --build-receipt build/clean-consumer/receipt.json --output build/clean-consumer/clean.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: qt-clean-runtime-${{ matrix.target }}-${{ github.run_attempt }}
+          path: |
+            build/clean-consumer/clean.json
+            build/clean-consumer/clean.log
+          if-no-files-found: warn
+          retention-days: 7
+
