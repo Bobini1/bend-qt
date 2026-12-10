@@ -50,9 +50,9 @@ def checked_source(row, base):
     return result
 
 
-def deploy_frameworks(qt, manifest, data, files, expected, stage_directory):
+def deploy_macos_runtime(qt, manifest, data, files, expected, stage_directory, binaries, target):
     from macos_deployment import stage, verify
-    original = {}
+    original = {name: qt / name for name in binaries}
     roots = set()
     for name in files:
         parts = Path(name).parts
@@ -66,14 +66,14 @@ def deploy_frameworks(qt, manifest, data, files, expected, stage_directory):
     original.update({name: qt / name for name in headers})
     checksums = {name: headers[name]['sha256'] if name in headers else expected[name] for name in original}
     if stage_directory is not None:
-        receipt = stage(qt, stage_directory, original, checksums)
+        receipt = stage(qt, stage_directory, original, checksums, binaries, target)
         with receipt.open('rb') as stream:
             data['framework_deployment'] = dict(file=str(receipt.relative_to(manifest.parent)),
                 sha256=hashlib.file_digest(stream, 'sha256').hexdigest())
     if 'framework_deployment' not in data:
         raise ValueError('A macOS release needs a verified signed framework deployment')
     receipt = checked_file(data['framework_deployment'], manifest.parent)
-    root, omitted, changed = verify(qt, receipt, original, checksums)
+    root, omitted, changed = verify(qt, receipt, original, checksums, binaries, target)
     if omitted != headers.keys() or not changed.keys() <= files.keys():
         raise ValueError('The signed deployment differs from the audited runtime file plan')
     expected.update(changed)
@@ -189,7 +189,8 @@ def prepare(manifest, qt, profile, *, target=None, stage_directory=None):
     expected['notices/DISTRIBUTION-LICENSE'] = data['package_license']['sha256']
     framework_root = None
     if is_macos(target):
-        framework_root = deploy_frameworks(qt, manifest, data, files, expected, stage_directory)
+        framework_root = deploy_macos_runtime(qt, manifest, data, files, expected, stage_directory,
+                                              set(selection['files']), target)
         for name, (value, _) in framework_links(framework_root, files).items():
             expected[name] = hashlib.sha256(value.encode()).hexdigest()
     raw = manifest.read_bytes()

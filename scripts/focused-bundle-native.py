@@ -90,7 +90,7 @@ framework_root=None
 if mac:
     import hashlib
     from runtime_layout import is_framework_header
-    from runtime_release import deploy_frameworks
+    from runtime_release import deploy_macos_runtime
     def digest(p):
         with p.open('rb') as binary: return hashlib.file_digest(binary,'sha256').hexdigest()
     headers={n:{'sha256':digest(p)} for n,p in files.items() if is_framework_header(n)}
@@ -100,9 +100,9 @@ if mac:
     manifest=work/'fixture-manifest.json'
     data={'excluded_assets':headers}
     installer_files=files.copy(); installer_hashes=expected.copy()
-    framework_root=deploy_frameworks(kit,manifest,data,files,expected,work/'deployment')
+    framework_root=deploy_macos_runtime(kit,manifest,data,files,expected,work/'deployment',set(deps),target)
     # Repeat verification using only the signed and hashed manifest reference.
-    assert deploy_frameworks(kit,manifest,json.loads(manifest.read_text()),installer_files,installer_hashes,None)==framework_root
+    assert deploy_macos_runtime(kit,manifest,json.loads(manifest.read_text()),installer_files,installer_hashes,None,set(deps),target)==framework_root
     print(f'Staged Qt frameworks, removed {len(headers)} SDK headers, verified deployed signatures',flush=True)
 bundle=embed(files,aliases=aliases,framework_root=framework_root,target=target)
 src=bundle['c']+loader(selection,list(modules))+'''
