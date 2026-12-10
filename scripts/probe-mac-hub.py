@@ -3,6 +3,7 @@ from pathlib import Path
 from collections import Counter
 import base64
 
+import gzip
 start=time.monotonic()
 with tempfile.TemporaryDirectory() as temp:
     root=Path(temp)
@@ -34,7 +35,18 @@ with tempfile.TemporaryDirectory() as temp:
     (payload/'manifest').write_text(manifest)
     payload.rename(registry/pkg)
     result=[]
+    if sys.argv[1]=='archive':
+        for name in contents:
+            data=registry/pkg/name
+            with data.open('rb') as src, gzip.open(str(data)+'.gz','wb',compresslevel=1) as gz:
+                shutil.copyfileobj(src,gz)
     class Handler(http.server.SimpleHTTPRequestHandler):
+        protocol_version='HTTP/1.1' if sys.argv[1]=='keepalive' else 'HTTP/1.0'
+        def send_head(self):
+            if sys.argv[1]=='archive' and self.path.split('/')[-1] in contents:
+                f=open(self.translate_path(self.path)+'.gz','rb')
+                self.send_response(200);self.send_header('Content-Encoding','gzip');self.send_header('Content-Length',str(os.fstat(f.fileno()).st_size));self.end_headers();return f
+            return super().send_head()
         def log_message(self,*args):pass
         def do_GET(self):
             if self.path.endswith('/manifest'): print('First manifest request',time.monotonic()-start,flush=True)
@@ -55,6 +67,24 @@ with tempfile.TemporaryDirectory() as temp:
         try:
             print('FD limit',resource.getrlimit(resource.RLIMIT_NOFILE),flush=True)
             (root/'main.bend').write_text(f'import Base\nimport {pkg}/api.bend as A\n\ndef main() -> IO(Unit):\n  IO.print(U32.show(A.answer()))\n')
+            (root/'fetch.mjs').write_text('''const root=process.env.BEND_HUB+'/'+process.env.PKG
+const manifest=await (await fetch(root+'/manifest')).text();
+let failures=0;
+await Promise.all(manifest.trim().split('\\n').map(async line=>{
+ const [hash,name]=line.split(' ');let response;
+ try {response=await fetch(root+'/'+name,{signal:AbortSignal.timeout(30000)});
+ const src=await response.text();
+ const sum=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(src))).toString('hex');
+ if (!response.ok || sum!==hash) throw Error(JSON.stringify([name,response.status,src.length,response.headers.get('Content-Length'),sum,hash]))
+ } catch(e){if(++failures<10)console.log(name,String(e),e.code,e.cause);}
+}));
+console.log('failed fetches',failures);
+''')
+            if sys.argv[1]=='limited': os.environ['BUN_CONFIG_MAX_HTTP_REQUESTS']='16'
+            import_env=dict(os.environ,BEND_LIB=str(root/'empty'),BEND_HUB=f'http://127.0.0.1:{server.server_port}')
+            repro=subprocess.run([Path.home()/'.bend/bin/bend',str(root/'fetch.mjs')],env=dict(import_env,BUN_BE_BUN='1',PKG=pkg),timeout=120)
+            print('diagnostic',repro.returncode,flush=True)
+            result.clear()
             proc=subprocess.run([Path.home()/'.bend/bin/bend','main.bend','-o','app'],cwd=root,env=dict(os.environ,BEND_LIB=str(root/'empty'),BEND_HUB=f'http://127.0.0.1:{server.server_port}'),stdout=subprocess.PIPE, stderr=subprocess.STDOUT,text=True,timeout=240)
             print('Bend',proc.returncode,repr(proc.stdout),time.monotonic()-start,flush=True)
         finally:server.shutdown();server_thread.join()
