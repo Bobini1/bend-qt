@@ -63,6 +63,7 @@ jobs:
           mkdir state state/cache
           if [[ "$RUNNER_OS" == macOS ]]; then ext=dylib; trace=DYLD_PRINT_LIBRARIES=1; else ext=so; trace=LD_DEBUG=libs; fi
           env -i HOME="$PWD/state" PATH=/usr/bin:/bin XDG_CACHE_HOME="$PWD/state/cache" BQT_TEST_EXTRACT=1 ./smoke
+          python -c 'import runpy, os; from pathlib import Path; m=runpy.run_path(os.environ["GITHUB_WORKSPACE"]+"/scripts/check-qt-target-bundle.py"); print("Verified thin native images:", m["verify_thin_images"](Path("state/cache/bend-qt"), m["package_target"].host()))'
           frameworks=(state/cache/bend-qt/*/lib/*.framework)
           [[ ${#frameworks[@]} -ge 4 ]]
           for framework in "${frameworks[@]}"; do
