@@ -1,0 +1,2 @@
+module WearableSettings
+singleton WearableSettings 254.0 WearableSettings.qml

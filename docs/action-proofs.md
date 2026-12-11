@@ -40,7 +40,7 @@ checks the object's Qt parent, its retained pointers and which thread owns
 it. The retention test destroys a parent and checks when deferred
 cleanup runs. The signal test checks that a borrowed QObject survives the
 handler call. These native tests also exercise generated code, argument
-conversion and calls from Qt back into Bend. [Retention fixture](../examples/qt612/retention-parent.bend) · [Signal fixture](../examples/qt612/object-signals.bend)
+conversion and calls from Qt back into Bend. [Retention fixture](../tests/qt612/retention-parent.bend) · [Signal fixture](../tests/qt612/object-signals.bend)
 
 ## Running the checks
 

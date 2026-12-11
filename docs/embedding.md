@@ -2,7 +2,7 @@
 
 Qt and Bend share the process main thread. For example, when a Qt view asks a
 Bend-defined model for a value, the Bend handler runs on the spot and returns
-the value to the view. [Using the bindings](../packages/qt612/README.md)
+the value to the view. [Using the bindings](../packages/README.md)
 
 ## Distribution through BendHub
 
@@ -36,7 +36,7 @@ with `QCoreApplication.new`, `QGuiApplication.new` or `QApplication.new`. Use `Q
 for widgets. A second construction fails with EEXIST. GUI operations that require an
 application fail with ENXIO until it exists. Set any pre-construction Qt options
 before calling `new`. If loading fails, this and subsequent calls return ELIBACC
-with the loader's diagnostic. [Button and timer example](../examples/qt612/main.bend)
+with the loader's diagnostic. [Button and timer example](../tests/qt612/main.bend)
 
 ## Actions and ownership
 
@@ -45,7 +45,7 @@ Qt calls return `Action(A)`. Compose them in a `do Qt.Action<T>` block and use
 stops the block. `Qt.run` releases owned handles and disconnects connections in
 reverse acquisition order on both success and returned failure. Inside a block,
 use `Action.attempt` to inspect an error or `Action.finally` to register cleanup.
-[Working with actions](../examples/qt612/actions.bend) · [Proof boundary](action-proofs.md)
+[Working with actions](../tests/qt612/actions.bend) · [Proof boundary](action-proofs.md)
 
 Use `Qt.scoped(A, action)` for a shorter lifetime, or `Type.with(A, acquire, body)`
 to release one resource as soon as its body returns. If the body and cleanup both
@@ -64,8 +64,8 @@ handles. Some setters also keep objects alive. For example, after
 `QPushButton.setMenu`, releasing the Bend-owned menu defers deletion while the
 button still uses it. Explicitly destroying a retained object fails with `EBUSY`,
 and destroying a Qt-owned object fails with `EPERM`. Copying a handle gives you
-another reference to the same object. [Ownership](../examples/qt612/ownership.bend) ·
-[Parenting and retention](../examples/qt612/retention-parent.bend) · [Ownership of factory results](native-factory-lifetimes.md)
+another reference to the same object. [Ownership](../tests/qt612/ownership.bend) ·
+[Parenting and retention](../tests/qt612/retention-parent.bend) · [Ownership of factory results](native-factory-lifetimes.md)
 
 ## One thread
 
@@ -97,8 +97,8 @@ handle as state if the handler needs to update that object.
 
 | To handle | Registration and example |
 | --- | --- |
-| A signal | `Signal.connect(~signal, ~S, ~handler, sender, state)` returns a connection. Use `Signal.emit` with the same declaration to emit it. [Native signals](../examples/qt612/signals.bend) · [Bend-defined signals](../examples/qt612/custom-signals.bend) |
-| A virtual method | Create the object with `Type.newOverride`, then install the handler with `DeclaringClass.Virtual.method.handle(~S, ~handler, object, state)`. [Model overrides](../examples/qt612/callbacks.bend) · [Mutable reference results](../examples/qt612/mutable-callbacks.bend) |
+| A signal | `Signal.connect(~signal, ~S, ~handler, sender, state)` returns a connection. Use `Signal.emit` with the same declaration to emit it. [Native signals](../tests/qt612/signals.bend) · [Bend-defined signals](../tests/qt612/custom-signals.bend) |
+| A virtual method | Create the object with `Type.newOverride`, then install the handler with `DeclaringClass.Virtual.method.handle(~S, ~handler, object, state)`. [Model overrides](../tests/qt612/callbacks.bend) · [Mutable reference results](../tests/qt612/mutable-callbacks.bend) |
 | A stored function | Use the method's `WithHandler` form. Qt retains the handler until it releases the stored function. [Stored functions](../scripts/fixtures/function-callbacks.bend) |
 
 For a Bend-defined QML type, the schema declares its properties, methods and signals.

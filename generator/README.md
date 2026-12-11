@@ -4,7 +4,7 @@ The generator builds BendHub packages for Bend 2.0.40. It runs the unmodified
 Shiboken ApiExtractor on matching Qt headers and PySide type systems, then emits
 Bend declarations, native Qt wrappers and the C effects that load them. Each
 package targets one Qt release, operating system and CPU. For application code,
-start with the [package README](../packages/qt612/README.md).
+start with the [package README](../packages/README.md).
 
 ## Build and verify Qt 6.12.0
 

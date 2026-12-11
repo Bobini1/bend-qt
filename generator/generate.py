@@ -123,6 +123,7 @@ import convenience_apis
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+PACKAGE_README = ROOT / "packages/README.md"
 CACHE = Path.home() / ".cache/bend-qt-generator"
 RESULT = "Result<&1, &1, U32 & String, {type}>"
 OPERATORS = {'operator+': 'op_add', 'operator-': 'op_subtract', 'operator*': 'op_multiply',
@@ -1403,7 +1404,7 @@ class Generator:
 
 
 def generation_inputs(profile):
-    files = [ROOT / 'LICENSE', *HERE.glob('*.py'), *HERE.glob('*.cpp'), *HERE.glob('*.h'), HERE / 'qt_targets.json',
+    files = [ROOT / 'LICENSE', PACKAGE_README, *HERE.glob('*.py'), *HERE.glob('*.cpp'), *HERE.glob('*.h'), HERE / 'qt_targets.json',
              HERE / 'CMakeLists.txt', *HERE.glob('templates/*'), *profile.glob('*')]
     target = package_target.host()
     if target != package_target.LINUX:

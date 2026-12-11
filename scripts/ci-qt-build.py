@@ -140,6 +140,8 @@ def main():
             receipt = json.loads((config['work'] / 'ci-verification.json').read_text())
             if receipt.get('verification_complete') is not True or receipt.get('qt') != args.qt_version:
                 raise ValueError('Package artifact requires successful version validation')
+            if (config['package'] / 'README.md').read_bytes() != (ROOT / 'packages/README.md').read_bytes():
+                raise ValueError('Package artifact must include the canonical package README')
             subprocess.run(['tar', '--zstd', '-cf', str(output / ('bend-qt-' + args.qt_version + '.tar.zst')),
                             '-C', str(ROOT), str(config['package'].relative_to(ROOT)),
                             str((config['work'] / 'ci-verification.json').relative_to(ROOT))], check=True)

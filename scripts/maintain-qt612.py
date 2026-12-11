@@ -596,7 +596,7 @@ class Workflow:
         receipt = self.work / 'check/receipt.json'
 
         def check_inputs():
-            sources = file_set([*files_under(self.root / 'scripts'), *files_under(self.root / 'examples'),
+            sources = file_set([*files_under(self.root / 'scripts'), *files_under(self.root / 'tests'),
                                 *self.root.glob('*.bend')])
             return dict(generation=validate_generation(self.root, self.work, self.profile),
                         native_dependencies=native_dependencies(self.work),

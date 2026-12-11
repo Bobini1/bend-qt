@@ -528,7 +528,7 @@ def differences(first, second):
 def checker_id():
     """The check sources a part ran with; the parts of one receipt must share them."""
     digest = hashlib.sha256()
-    paths = [*ROOT.glob('*.bend'), *(path for folder in ('scripts', 'examples') for path in (ROOT / folder).rglob('*'))]
+    paths = [*ROOT.glob('*.bend'), *(path for folder in ('scripts', 'tests') for path in (ROOT / folder).rglob('*'))]
     for path in sorted(path for path in paths if path.is_file() and '__pycache__' not in path.parts):
         digest.update(path.relative_to(ROOT).as_posix().encode() + b'\0' + hashlib.sha256(path.read_bytes()).digest())
     return digest.hexdigest()
@@ -567,7 +567,7 @@ def consumers(c):
     programs = []
     for name, marker in EXAMPLES.items():
         if not args.example or name in args.example:
-            directory = 'scripts/fixtures' if name == 'target-callbacks' else 'examples/qt612'
+            directory = 'scripts/fixtures' if name == 'target-callbacks' else 'tests/qt612'
             programs.append((name, (ROOT / directory / (name + '.bend')).read_text(), marker))
     receipt = check_package(package, programs, env, c.runtimes, OUT, jobs=args.jobs, bundle=args.bundle,
                             full_distribution=True)
@@ -920,10 +920,10 @@ def main():
     parser.add_argument("--reject-system-qt", action="store_true")
     parser.add_argument("--generator-checks", action="store_true")
     parser.add_argument("--example", action="append", choices=tuple(EXAMPLES),
-                        help="Run only these native examples; defaults to all")
+                        help="Run only these native fixtures; defaults to all")
     parser.add_argument('--jobs', type=int, default=2, help='Parallel fixture processes or standalone consumer builds')
     parser.add_argument('--bundle', action='store_true',
-                        help='Build examples together, run each in a fresh process, then build standalone smoke cases')
+                        help='Build fixtures together, run each in a fresh process, then build standalone smoke cases')
     parser.add_argument("--qt-prefix", type=Path, default=Path.home() / ".cache/bend-qt-generator/Qt/6.12.0/gcc_64")
     parser.add_argument("--extractor", type=Path, default=Path.home() / ".cache/bend-qt-generator/build/bend-qt-extract")
     parser.add_argument('--runtime-manifest', type=Path, help='Release inputs for deterministic bundled regeneration')

@@ -38,11 +38,11 @@ a Python overload or Qt exposes an internal hook. [API coverage audit](api-cover
 
 | Qt value | What to use in Bend |
 | --- | --- |
-| Integers and floating point | `Int32{42}` and `Int32.neg(7)` represent 42 and −7. `Int32.word` returns the two's-complement bits. Narrow integer inputs have range checks. `Int64`, `UInt64`, `QCborTag` and `F64` store the low and high words. `F64` preserves double precision for `qreal` and its arithmetic returns Actions. A C++ `float` parameter narrows on the native call. [Numbers](../examples/qt612/numbers.bend) |
-| Enums and flags | Each enum keeps its native width. A `QFlags<E>` value uses `E` itself. Combine flags with `.|.`, intersect with `.&.`, toggle with `.^.`, and use `E.without` to clear bits. `E.has` implements Qt's `testFlag`. `E{0}` is the empty set. [Combining flags](../examples/qt612/public-fields.bend) |
-| Strings and bytes | Strings and string views copy through UTF-8. `QByteArray.fromBytes` accepts a `List<&2, U32>` of bytes from 0 to 255, including zeros. `toBytes` recovers them. A `QByteArrayView` input borrows a checked `QByteArray` for the call. A returned view becomes an owning copy. [Bytes](../examples/qt612/bytes.bend) |
-| Containers | Lists, vectors, string lists and sets use Bend lists. A map or hash uses a list of `PairValue<K, V>`, including in nested containers. Lists keep order and duplicates. Sets drop duplicates, unique maps replace earlier entries with the same key, and multimaps keep them. `QMap` sorts keys. Hashes and sets make no ordering guarantee. `std::optional<T>` uses `Maybe`. [Containers](../examples/qt612/containers.bend) · [Optional values](../examples/qt612/optional.bend) |
-| Output parameters | `Outputs_*` records contain the native return value first for a non-void call, then updated scalars, strings or containers in parameter order. Mutable object and value handles change in place. Inputs are checked before Qt runs. If output conversion fails, the binding releases partial copies, but Qt's mutations have already happened. [Output records](../examples/qt612/outputs-extended.bend) |
+| Integers and floating point | `Int32{42}` and `Int32.neg(7)` represent 42 and −7. `Int32.word` returns the two's-complement bits. Narrow integer inputs have range checks. `Int64`, `UInt64`, `QCborTag` and `F64` store the low and high words. `F64` preserves double precision for `qreal` and its arithmetic returns Actions. A C++ `float` parameter narrows on the native call. [Numbers](../tests/qt612/numbers.bend) |
+| Enums and flags | Each enum keeps its native width. A `QFlags<E>` value uses `E` itself. Combine flags with `.|.`, intersect with `.&.`, toggle with `.^.`, and use `E.without` to clear bits. `E.has` implements Qt's `testFlag`. `E{0}` is the empty set. [Combining flags](../tests/qt612/public-fields.bend) |
+| Strings and bytes | Strings and string views copy through UTF-8. `QByteArray.fromBytes` accepts a `List<&2, U32>` of bytes from 0 to 255, including zeros. `toBytes` recovers them. A `QByteArrayView` input borrows a checked `QByteArray` for the call. A returned view becomes an owning copy. [Bytes](../tests/qt612/bytes.bend) |
+| Containers | Lists, vectors, string lists and sets use Bend lists. A map or hash uses a list of `PairValue<K, V>`, including in nested containers. Lists keep order and duplicates. Sets drop duplicates, unique maps replace earlier entries with the same key, and multimaps keep them. `QMap` sorts keys. Hashes and sets make no ordering guarantee. `std::optional<T>` uses `Maybe`. [Containers](../tests/qt612/containers.bend) · [Optional values](../tests/qt612/optional.bend) |
+| Output parameters | `Outputs_*` records contain the native return value first for a non-void call, then updated scalars, strings or containers in parameter order. Mutable object and value handles change in place. Inputs are checked before Qt runs. If output conversion fails, the binding releases partial copies, but Qt's mutations have already happened. [Output records](../tests/qt612/outputs-extended.bend) |
 
 Use the generated `.with` on an output record or a returned container such as
 `List_QUrl` to release its owning value copies. Container cleanup visits all
@@ -50,16 +50,16 @@ elements even if a release fails. Borrowed QObjects and input handles retain
 their existing owners. A copied model index still depends on its model.
 `QPersistentModelIndex` follows Qt's persistent-index rules across structural
 edits. Neither index keeps a destroyed model alive. Text edits can also expire
-a copied iterator. [Model indexes](../examples/qt612/model-indices.bend) · [Iterators](../examples/qt612/iterators.bend)
+a copied iterator. [Model indexes](../tests/qt612/model-indices.bend) · [Iterators](../tests/qt612/iterators.bend)
 
 ### Native storage
 
-- **QVariant and metatypes.** For a registered, copyable type, use `QVariant.from_Type` and `QVariant.to_Type`. The latter requires the exact native metatype. `MetaStorage.fromVariant` creates initialized, aligned storage. `MetaStorage.allocate` needs a successful `QMetaType.construct` before use. `QGenericArgument.fromStorage` and `QGenericReturnArgument.fromStorage` check type, mutability, initialization and lifetime. [Metatypes](../examples/qt612/metatypes.bend) · [Generic invocation](../examples/qt612/generic-invocation.bend)
-- **Images.** `ImageBuffer.new` allocates stable pixels and `ImageBuffer.fromBytes` copies existing bytes. `QImage.fromBufferWithStride` checks the dimensions, extent and scanline alignment. Image copies retain the backing storage. Read-only buffer constructors detach on write. Use `ImageBuffer.bytes` for a scoped `MemoryView`. [Image buffers](../examples/qt612/image-buffers.bend)
-- **Text.** Use `QStringBuffer` when `QTextStream` retains a mutable string. Its `value` and `replace` operations use Bend strings. `QTextBoundaryFinder.withWorkingBuffer` keeps the text and working storage alive across copies. [Boundary finders](../examples/qt612/boundary-finders.bend)
-- **Shared ownership.** Keep a `Shared_T` holder or a `clone` alive while using the borrowed pointer from `data`. Releasing the last holder expires its aliases. For `QFormLayout.takeRow`, copies of `TakeRowResult` share ownership of the items. Field getters borrow them. `takeLabelItem` and `takeFieldItem` transfer ownership, or fail with `EBUSY` while a copy or another field still holds the item. [Shared pointers](../examples/qt612/shared.bend) · [Taken rows](../scripts/fixtures/taken-rows.bend)
-- **Futures.** `Future_T.await` pumps the Qt event loop. `resultAt` reads a ready copy without waiting. `takeResult` consumes a completed result, including a move-only value, across all copies and watcher aliases. It discards any remaining results. An unfinished future gives `EAGAIN`, an empty result gives `ENODATA`, and stored exceptions become Action errors. [Futures](../examples/qt612/futures.bend) · [Consuming a result](../scripts/fixtures/future-take.bend)
-- **QML incubation.** Pass a flag to `QQmlIncubationController.incubateWhile__IncubationFlag` and store false in it to stop waiting. The `__IncubationFlag_Int32` overload also takes a duration. Zero and −1 mean no overall deadline. A positive duration limits the wait between Qt creation steps. Changing the engine/controller association during the wait gives `ESTALE`. [Incubation](../examples/qt612/incubation.bend)
+- **QVariant and metatypes.** For a registered, copyable type, use `QVariant.from_Type` and `QVariant.to_Type`. The latter requires the exact native metatype. `MetaStorage.fromVariant` creates initialized, aligned storage. `MetaStorage.allocate` needs a successful `QMetaType.construct` before use. `QGenericArgument.fromStorage` and `QGenericReturnArgument.fromStorage` check type, mutability, initialization and lifetime. [Metatypes](../tests/qt612/metatypes.bend) · [Generic invocation](../tests/qt612/generic-invocation.bend)
+- **Images.** `ImageBuffer.new` allocates stable pixels and `ImageBuffer.fromBytes` copies existing bytes. `QImage.fromBufferWithStride` checks the dimensions, extent and scanline alignment. Image copies retain the backing storage. Read-only buffer constructors detach on write. Use `ImageBuffer.bytes` for a scoped `MemoryView`. [Image buffers](../tests/qt612/image-buffers.bend)
+- **Text.** Use `QStringBuffer` when `QTextStream` retains a mutable string. Its `value` and `replace` operations use Bend strings. `QTextBoundaryFinder.withWorkingBuffer` keeps the text and working storage alive across copies. [Boundary finders](../tests/qt612/boundary-finders.bend)
+- **Shared ownership.** Keep a `Shared_T` holder or a `clone` alive while using the borrowed pointer from `data`. Releasing the last holder expires its aliases. For `QFormLayout.takeRow`, copies of `TakeRowResult` share ownership of the items. Field getters borrow them. `takeLabelItem` and `takeFieldItem` transfer ownership, or fail with `EBUSY` while a copy or another field still holds the item. [Shared pointers](../tests/qt612/shared.bend) · [Taken rows](../scripts/fixtures/taken-rows.bend)
+- **Futures.** `Future_T.await` pumps the Qt event loop. `resultAt` reads a ready copy without waiting. `takeResult` consumes a completed result, including a move-only value, across all copies and watcher aliases. It discards any remaining results. An unfinished future gives `EAGAIN`, an empty result gives `ENODATA`, and stored exceptions become Action errors. [Futures](../tests/qt612/futures.bend) · [Consuming a result](../scripts/fixtures/future-take.bend)
+- **QML incubation.** Pass a flag to `QQmlIncubationController.incubateWhile__IncubationFlag` and store false in it to stop waiting. The `__IncubationFlag_Int32` overload also takes a duration. Zero and −1 mean no overall deadline. A positive duration limits the wait between Qt creation steps. Changing the engine/controller association during the wait gives `ESTALE`. [Incubation](../tests/qt612/incubation.bend)
 
 ## Native limits
 
@@ -68,7 +68,7 @@ the same object. A value-class upcast to a copyable base returns an Action
 that allocates an owning base copy. A const getter can give a read-only
 handle. Mutation then fails with `EPERM` until a mutable native getter
 establishes a writable alias. A pure upcast preserves that restriction.
-[Ownership](../examples/qt612/ownership.bend)
+[Ownership](../tests/qt612/ownership.bend)
 
 Memory views follow their native backing. A mapped GPU buffer can expire when
 the frame ends. The binding excludes opaque video sampler formats and native
@@ -83,17 +83,23 @@ loop. [Embedding and threading](embedding.md)
 
 ## Application examples
 
+- [Widget Gallery](../examples/gallery/main.bend) builds the controls and layouts in Bend.
+- [File System Explorer](../examples/filesystemexplorer/main.bend) browses local files with Qt Quick.
+- [Wearable](../examples/wearable/main.bend) launches the QML watch interface from Bend.
+
+## Integration tests
+
 | Feature | What the program checks |
 | --- | --- |
-| Bend objects in QML | QML creates a `Card`, changes its attached label and reads that label alongside the title and extension property initialized in Bend. [Creatable QML classes](../examples/qt612/qml-creatable.bend) |
-| Signals | A handler receives a borrowed QObject. The test checks that the object survives the call, then tests disconnection and stale handles. [Object signals](../examples/qt612/object-signals.bend) |
+| Bend objects in QML | QML creates a `Card`, changes its attached label and reads that label alongside the title and extension property initialized in Bend. [Creatable QML classes](../tests/qt612/qml-creatable.bend) |
+| Signals | A handler receives a borrowed QObject. The test checks that the object survives the call, then tests disconnection and stale handles. [Object signals](../tests/qt612/object-signals.bend) |
 | Item models | Qt and QML edit a range model. The program reads back the cells and checks the row and column edits. [Range models](../scripts/fixtures/range-model-versions.bend) |
 | Qt Quick materials | A pixel check catches changes to shader uniforms or blending. A second test checks per-draw state when Qt reuses a shader. [Material rendering](../scripts/fixtures/scenegraph-material-render.bend) · [Material instances](../scripts/fixtures/scenegraph-material-instances.bend) |
 | Renderer resources | The shader test checks the length and ownership of texture arrays. The window test checks that releasing one renderer view leaves the other usable. [Sampled images](../scripts/fixtures/sampled-images.bend) · [Renderer views](../scripts/fixtures/renderer-interface-views.bend) |
 | Asynchronous QML images | A Bend-defined response returns a prepared image. The test also cancels a pending request and checks cleanup. [Image provider](../scripts/fixtures/async-image-provider.bend) |
 | Native image plugins | Qt loads a prebuilt C++ image plugin and decodes an image. Bend checks the pixel color. [Plugin consumer](../scripts/fixtures/native-image-plugin.bend) |
 | Module retention | Consumer programs build from a fresh Hub cache and load their QML imports against the selected Qt runtime. [Distribution checks](../scripts/check-qt-distribution-package.py) |
-| Designer forms | Find the OK button by class and object name with `QPushButton.findIn(root, "okButton")`. [Child lookup example](../examples/qt612/child-lookup.bend) · [Search options](qt-convenience-apis.md#child-lookup) |
+| Designer forms | Find the OK button by class and object name with `QPushButton.findIn(root, "okButton")`. [Child lookup example](../tests/qt612/child-lookup.bend) · [Search options](qt-convenience-apis.md#child-lookup) |
 | Accessibility | An `interface_cast` handler returns a typed `AccessibleFacet` or `AccessibleFacet.none()`. The binding checks the requested kind and retains the specialized interface while its override lives. [Accessible facets](../scripts/fixtures/accessible-facets.bend) |
 | WebView | `QWebView.runJavaScriptWithHandler` copies its QVariant result before calling Bend. Keep the native window on the main thread. A direct constructor returns `ENOTSUP` for a missing or unloadable backend plugin. Startup inside the plugin and QML construction follow Qt's own behavior. [WebView callbacks](../scripts/fixtures/webview-callbacks.bend) |
 
@@ -103,10 +109,10 @@ Call `Render.useGuiThread()` **before creating a Quick window** to run Bend
 rendering handlers in Qt's basic render loop. Qt still selects the graphics
 backend. A scene-graph operation outside a render handler can fail with
 `EPERM`. Qt owns jobs passed to `scheduleRenderJob` and deletes them after
-running or discarding them. [QML and pixels](../examples/qt612/quick.bend) ·
-[Scene-graph callbacks](../examples/qt612/scenegraph-callbacks.bend) · [Render jobs](../examples/qt612/render-jobs.bend)
+running or discarding them. [QML and pixels](../tests/qt612/quick.bend) ·
+[Scene-graph callbacks](../tests/qt612/scenegraph-callbacks.bend) · [Render jobs](../tests/qt612/render-jobs.bend)
 
-- **Renderer resources.** `getResource` returns a scoped `NativeRenderResource` that expires when the originating render handler returns. A valid handle can contain a null native pointer. Check `isValid` and `isNull` before using `unsafeAddress`. The backend still controls the pointer's lifetime and thread affinity. [Resource query and expiry](../examples/qt612/scenegraph-callbacks.bend)
+- **Renderer resources.** `getResource` returns a scoped `NativeRenderResource` that expires when the originating render handler returns. A valid handle can contain a null native pointer. Check `isValid` and `isNull` before using `unsafeAddress`. The backend still controls the pointer's lifetime and thread affinity. [Resource query and expiry](../tests/qt612/scenegraph-callbacks.bend)
 - **Shaders.** An `updateSampledImage` handler returns exactly `combinedImageSamplerCount(binding)` non-null textures. The binding validates the entire list before updating the native array. The shader retains new textures. `configureShaderFile`, `configureShaderFileViews` and `configureShader` require a Bend-created shader override. The `QShader` form requires the matching RHI ABI. [Sampled images](../scripts/fixtures/sampled-images.bend)
 - **Frames and commands.** Use `QRhi.newNull()` for CPU-side checks, or create a backend such as GLES2. Resources retain their RHI and descriptors retain their resources. Mixing RHI instances fails. `QRhi.withOffscreenFrame` lends the command buffer to its body, closes an open pass and ends the frame on success or failure. A body error wins if cleanup also fails. Explicit destruction during a frame fails, and scoped release can defer it. Command buffers expire at frame end. Native command records can expire earlier, including at `finish` or a change of pass. Start an external pass with `ExternalContent` and finish external recording with `endExternal` before issuing ordinary draw commands. [Frame and resource examples](../scripts/fixtures/rhi-lifetimes.bend)
 - **Readback.** `readBackBufferAsync` and `readBackTextureAsync` deliver a temporary `QRhiReadbackResult` on completion. Its `Fields.data` getter gives an owning byte array. Submitting the batch consumes its handle. Releasing it before submission cancels the callback and returns the batch to Qt's pool. Format, transfer flags, sample count and backend capability still have to satisfy Qt's readback rules. [Qt readback contract](https://doc.qt.io/qt-6/qrhiresourceupdatebatch.html)

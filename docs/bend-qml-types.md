@@ -39,7 +39,7 @@ Card { property string caption: title }
 ```
 
 An initializer can also install accessor, method and virtual handlers.
-[Complete Card example](../examples/qt612/qml-creatable.bend)
+[Complete Card example](../tests/qt612/qml-creatable.bend)
 
 ## Native bases and typed members
 
@@ -65,7 +65,7 @@ An initializer can also install accessor, method and virtual handlers.
   Newly created objects returned by a member handler move into the caller's
   scope, including objects inside QVariant containers. Borrowed objects keep
   their owner.
-  [Named methods and singleton example](../examples/qt612/qml-types.bend)
+  [Named methods and singleton example](../tests/qt612/qml-types.bend)
 - Use `ObjectType.withEnums` to attach a qualified `Enum.define` declaration.
   `Enum.arg` preserves its identity for properties, methods and signals. A
   registered class exposes keys as `Card.Status.Ready` or `Card.Ready`. Qt

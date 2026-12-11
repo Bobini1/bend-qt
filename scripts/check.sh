@@ -10,7 +10,7 @@ bend main.bend --check-only
 bend PROOF.bend --verdict
 bend main.bend -o build/hello
 ./build/hello
-bend examples/parallel.bend -o build/parallel
+bend tests/setup/parallel.bend -o build/parallel
 result=$(./build/parallel +RTS --threads 2)
 printf 'CPU parallel result: %s\n' "$result"
 test "$result" = 65536

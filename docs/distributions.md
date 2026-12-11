@@ -13,8 +13,8 @@ files for that target. The host supplies system libraries and graphics drivers.
 | macOS Intel | `macos-26` (Rosetta build), `macos-26-intel` (consumer) | `qt612-macos-x86_64` |
 | macOS Apple Silicon | `macos-26` | `qt612-macos-arm64` |
 
-Build with Bend 2.0.40 and `bend main.bend -o app`. Older packages bundle Qt
-on Linux x86-64. [Qt 6.10.3](../packages/qt610/README.md) · [Qt 6.11.3](../packages/qt611/README.md)
+Build with Bend 2.0.40 and `bend main.bend -o app`. Qt 6.10.3 and 6.11.3 packages also
+bundle Qt on Linux x86-64. [Package guide and timer example](../packages/README.md)
 
 ## Runtime selection
 

@@ -1,0 +1,9 @@
+Qt Quick Controls Wearable Demo
+Copyright (C) 2018–2023 The Qt Company Ltd.
+
+This port uses the QML screens, style, scripts, artwork and sample data from
+Qt Declarative 6.12.0. The Bend entry point is adapted from wearable.cpp.
+https://github.com/qt/qtdeclarative/tree/v6.12.0/examples/quickcontrols/wearable
+
+See LICENSES/BSD-3-Clause.txt for the Qt example's license. The Titillium
+Web fonts carry the SIL Open Font License in WearableStyle/fonts/OFL.txt.

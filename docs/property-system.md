@@ -35,7 +35,7 @@ the property. Getters, setters and notifications still work.
 
 Inside a setter, `writeStorage` emits the change signal when the value changes.
 If you keep the value in your own storage, call `Property.notify` after changing
-it. [Custom accessors](../examples/qt612/properties.bend)
+it. [Custom accessors](../tests/qt612/properties.bend)
 
 An internal write or binding can update a read-only property.
 [Binding examples](../scripts/fixtures/property-bindings.bend)

@@ -29,8 +29,9 @@ def archive_verified_package(work, package, profile, target):
     if (generation['target'] != target or receipt['consumer_target'] != target
             or receipt['verification_complete'] is not True):
         raise ValueError(f'Cannot archive {target} without matching generation and consumer receipts')
-    if 'README.md' not in generation['generated_sha256']:
-        raise ValueError(f'Cannot archive {target} without its generated README')
+    readme_hash = hashlib.sha256((ROOT / 'packages/README.md').read_bytes()).hexdigest()
+    if generation['generated_sha256'].get('README.md') != readme_hash:
+        raise ValueError(f'Cannot archive {target} without the canonical package README')
     release = json.loads((work / 'release/runtime-release.receipt.json').read_text())
     if (generation['runtime_manifest_sha256'] != release['manifest_sha256']
             or release['verification_complete'] is not True
