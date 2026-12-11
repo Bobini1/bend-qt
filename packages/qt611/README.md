@@ -6,12 +6,16 @@ and QML assets. The host supplies system libraries and graphics drivers.
 Save this as `main.bend` next to `qt.bend`. If you fetched the package through
 BendHub, replace `./qt.bend` with its Hub import path.
 
-```python
+```bend
 import Base
 import ./qt.bend as Qt
 
+def example() -> Qt.Action(Unit):
+  Qt.QObject.with(Unit, Qt.QObject.new(),
+    object => Qt.QObject.setObjectName(object, "Bend"))
+
 def main() -> IO(Unit):
-  IO.try(Unit, Qt.run(Unit, Qt.QObject.with(Unit, Qt.QObject.new(), object => Qt.QObject.setObjectName(object, "Bend"))))
+  IO.try(Unit, Qt.run(Unit, example()))
 ```
 
 This example creates a QObject, names it and exits without opening a window.
@@ -27,10 +31,11 @@ Qt calls return `Action(A)`. Here, `QObject.with` releases the object whether
 A Core-only program omits optional GPL groups. If an import appears only in QML, load
 its group explicitly, for example with `Modules.Graphs.load()`.
 
-On the first Qt call, the loader unpacks the runtime and native bindings into
-`$XDG_CACHE_HOME/bend-qt`, or `~/.cache/bend-qt` by default. To run against your own
-Qt build, set `BEND_QT_RUNTIME` to its installation prefix. It must provide the same
-Qt version and native ABI.
+On the first Qt call, the loader caches the runtime and native bindings under
+`$XDG_CACHE_HOME/bend-qt`, or `~/.cache/bend-qt` by default. Set
+`BEND_QT_CACHE_DIR` to an absolute directory to put the `bend-qt` cache there.
+To use your own Qt build, set `BEND_QT_RUNTIME` to its absolute installation
+prefix. It must provide the same Qt version and native ABI.
 
 The release artifact's `coverage.json` records generated and unsupported signatures. The
 original generator and Bend glue use MIT. See the accompanying `LICENSE`, component notices

@@ -1,7 +1,7 @@
 # Qt 6.12.0 for Bend
 
-Build native Bend applications with Qt Widgets, Qt Quick, and QML. This package
-bundles Qt 6.12.0 for Linux x86-64 and targets Bend 2.0.40.
+Build native Bend applications with Qt Widgets, Qt Quick, and QML.
+`qt@6.12.0.1` bundles Qt 6.12.0 for Linux x86-64 and targets Bend 2.0.40.
 
 ## Example
 
@@ -32,8 +32,7 @@ def main() -> IO(Unit):
   IO.try(Unit, Qt.run(Unit, timer()))
 ```
 
-Build and run with Bend 2.0.40 on Linux x86-64. `qt@6.12.0.1` bundles Qt
-6.12.0. The timer runs in a terminal.
+Build and run the timer in a terminal.
 
 ```sh
 bend main.bend -o app
@@ -55,7 +54,7 @@ action returns, it disconnects the handler and releases the objects.
 - [Find a method in the coverage report](https://github.com/Bobini1/bend-qt/blob/main/docs/coverage.md#read-the-report)
 - [Define a QML type in Bend](https://github.com/Bobini1/bend-qt/blob/main/docs/bend-qml-types.md)
 - [Application examples](https://github.com/Bobini1/bend-qt/blob/main/docs/coverage.md#application-examples)
-- [Packages for Linux ARM64 and macOS](https://github.com/Bobini1/bend-qt/blob/main/docs/distributions.md#native-targets)
+- [Packages for other targets](https://github.com/Bobini1/bend-qt/blob/main/docs/distributions.md#native-targets)
 
 The generator and Bend glue use MIT. See the package's `LICENSE` and component
 notices for the terms covering the bundled Qt and third-party files.

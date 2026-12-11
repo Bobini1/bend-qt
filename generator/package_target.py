@@ -27,6 +27,14 @@ def directory(profile_name, target):
     return profile_name if target == LINUX else f'{profile_name}-{target}'
 
 
+def render_readme(template, target, package_id):
+    labels = {LINUX: 'Linux x86-64', LINUX_ARM64: 'Linux ARM64',
+              MAC: 'macOS Apple Silicon', MAC_X64: 'macOS Intel'}
+    cache = '~/Library/Caches/bend-qt' if is_macos(target) else '~/.cache/bend-qt'
+    return template.read_text().replace('@TARGET@', labels[target]).replace(
+        '@DEFAULT_CACHE@', cache).replace('@PACKAGE_ID@', package_id)
+
+
 def qt_kit(target):
     if is_macos(target):
         return 'macos'

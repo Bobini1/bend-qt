@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check that all reviewed CI targets preserve their native validation gates."""
 import importlib.util
+import json
 from pathlib import Path
 import re
 import sys
@@ -80,6 +81,7 @@ else:
 # Every target has its own package and runs a consumer on the matching CPU.
 sys.path.insert(0, str(ROOT / 'generator'))
 import package_target
+import qt_targets
 expected = {
     'linux-x86_64': ('ubuntu-24.04', 'linux', 'x86_64'),
     'linux-arm64': ('ubuntu-24.04-arm', 'linux', 'aarch64'),
@@ -95,6 +97,9 @@ canonical = workflow.split('  generate-612:\n', 1)[1].split('  regenerate-612:\n
 assert 'runs-on: ' + expected[package_target.LINUX][0] in canonical
 assert 'ci-qt-native-package.py --target "$TARGET"' in workflow
 profile = ROOT / 'generator/qt612'
+config = json.loads((profile / 'profile.json').read_text())
+readme_template = profile / config['readme_template']
+version = qt_targets.target(config['minimum_qt'])['package_version']
 build_job = workflow.split('  native-612:', 1)[1].split('  clean-native-612:', 1)[0]
 assert 'runs-on: ${{ matrix.build_runner || matrix.runner }}' in build_job
 assert re.findall(r' *- target: (\S+)\n +runner: (\S+)\n +build_runner: (\S+)', build_job) == [
@@ -108,6 +113,12 @@ assert '--runtime-only' in clean_job and 'setup-qt-target' not in clean_job
 dirs, locks = set(), set()
 for target, (_, system, machine) in expected.items():
     directory = 'qt612' if target == 'linux-x86_64' else 'qt612-' + target
+    name = config['package_name'] if target == package_target.LINUX else f"{config['package_name']}-{target}"
+    readme = package_target.render_readme(readme_template, target, f'{name}@{version}')
+    assert f'`{name}@{version}`' in readme and not re.search(r'@[A-Z_]+@', readme)
+    assert ('~/Library/Caches/bend-qt' if system == 'darwin' else '~/.cache/bend-qt') in readme
+    if target == package_target.LINUX:
+        assert readme == (ROOT / 'packages/qt612/README.md').read_text(), 'Regenerate the package README'
     args = Namespace(target=target, profile=profile, work=None, output=None, runtime_manifest=None,
                      extractor=None, qt_prefix=None, cxx=None)
     with patch.dict('os.environ', {'BQT_QT_ARCHIVES': '/kit/archives'}):

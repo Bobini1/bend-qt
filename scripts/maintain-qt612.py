@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT / 'generator'))
 from generate import extraction_inputs, generation_inputs
 
 SCHEMA = 1
-PACKAGE_FILES = ('qt.bend', 'qt.c', 'coverage.json')
+PACKAGE_FILES = ('qt.bend', 'qt.c', 'coverage.json', 'README.md')
 SNAPSHOT_FILES = ('api.json', 'headers.h', 'typesystem.xml', 'upstream.json',
                   'qobject-interfaces.json', 'qio-pipe.json')
 CHART_FIXTURES = ('resource-growth', 'pool-await', 'callback-depth', 'qt-object-worker',

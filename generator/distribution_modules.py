@@ -514,6 +514,10 @@ def generate(args, profile, source_inputs, prepared_release):
     files = dict(emitted['assets'], **{'qt.bend': emitted['bend'], 'qt.c': emitted['c'],
         'coverage.json': json.dumps(portable(coverage, args.qt_prefix), indent=2) + '\n',
         'LICENSE': license_path.read_text()})
+    if 'readme_template' in profile:
+        version = qt_targets.target(profile['minimum_qt'])['package_version']
+        files['README.md'] = package_target.render_readme(
+            args.profile / profile['readme_template'], args.target, f"{profile['package_name']}@{version}")
     for name, text in files.items():
         output_files.write_text(args.output / name, text)
     # Generated C files of an earlier layout, such as runtime pieces beyond
