@@ -52,7 +52,7 @@ def prepare(source, qt, modules, work, *, limited_abi=False):
         visited.add(module)
         if module not in catalog:
             raise ValueError(f"No upstream type system for {module}")
-        if not (qt / "include" / module / module).exists():
+        if not (qt_targets.header_dir(qt, module) / module).exists():
             raise ValueError(f"Install maintainer Qt headers for {module}")
         scan(catalog[module])
         active.append(module)
@@ -84,7 +84,7 @@ def prepare(source, qt, modules, work, *, limited_abi=False):
         for name in pyside_boundary.definitions([path], root)['registered_types']:
             if re.fullmatch(r'Q[A-Za-z0-9_]+', name) and not pyside_boundary.native_type(name):
                 include = f'{module}/{name}'
-                if (qt / 'include' / include).is_file():
+                if (qt_targets.header_dir(qt, module) / name).is_file():
                     public_headers.add(include)
     header_text += ''.join(f'#include <{include}>\n' for include in sorted(public_headers))
     helper_interfaces = qobject_interfaces.discover(root, active, files, work)
@@ -150,7 +150,7 @@ def prepare(source, qt, modules, work, *, limited_abi=False):
                 'module_compile_definitions': sorted(module_definitions),
                 'qobject_interfaces': helper_interfaces, 'qio_pipe': helper_pipes, 'native_rejections': rejections,
                 "module_inventory": [{"name": m, "selected": m in active,
-                    "headers_installed": (qt / "include" / m / m).exists()} for m in catalog],
+                    "headers_installed": (qt_targets.header_dir(qt, m) / m).exists()} for m in catalog],
                 "type_systems": [{"path": str(p.relative_to(root)),
                     "sha256": hashlib.sha256(p.read_bytes()).hexdigest()} for p in sorted(files)]}
     (work / "upstream.json").write_text(json.dumps(manifest, indent=2) + "\n")

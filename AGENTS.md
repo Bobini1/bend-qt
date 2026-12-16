@@ -10,7 +10,7 @@ dlopen from a packaged C effect. Qt and Bend share the process main thread:
 effects call Qt directly, and Qt runs Bend handlers synchronously for
 signals, virtual-method overrides and stored functions. Do not continue the
 rejected SDK direction. Read `generator/README.md`
-and `packages/qt612/README.md` for implementation and limitations. The active
+and `packages/README.md` for implementation and limitations. The active
 runtime is exactly Qt 6.12.0, on Linux x86-64. Each Qt runtime version gets a
 matching complete package build; do not package a reduced public-ABI fallback.
 Publication has not been requested.

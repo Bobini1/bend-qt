@@ -448,7 +448,7 @@ class FinalWorkflowTests(TemporaryWorkspace):
         self.file('scripts/check-qt-callbacks.py', 'focused checker')
         self.file('scripts/check.sh', 'setup examples')
         self.file('scripts/fixtures/probe.bend', 'fixture')
-        self.file('examples/main.bend', 'example')
+        self.file('tests/qt612/main.bend', 'fixture')
         self.header = self.file('system-header.h', 'header one')
         self.commands = []
         self.work = self.root / 'build/qt612'

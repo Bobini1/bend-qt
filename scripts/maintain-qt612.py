@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT / 'generator'))
 from generate import extraction_inputs, generation_inputs
 
 SCHEMA = 1
-PACKAGE_FILES = ('qt.bend', 'qt.c', 'coverage.json')
+PACKAGE_FILES = ('qt.bend', 'qt.c', 'coverage.json', 'README.md')
 SNAPSHOT_FILES = ('api.json', 'headers.h', 'typesystem.xml', 'upstream.json',
                   'qobject-interfaces.json', 'qio-pipe.json')
 CHART_FIXTURES = ('resource-growth', 'pool-await', 'callback-depth', 'qt-object-worker',
@@ -596,8 +596,8 @@ class Workflow:
         receipt = self.work / 'check/receipt.json'
 
         def check_inputs():
-            sources = file_set([*files_under(self.root / 'scripts'), *files_under(self.root / 'examples'),
-                                *self.root.glob('*.bend')])
+            sources = file_set([*files_under(self.root / 'scripts'), *files_under(self.root / 'tests'),
+                                *files_under(self.root / 'examples/qt612'), *self.root.glob('*.bend')])
             return dict(generation=validate_generation(self.root, self.work, self.profile),
                         native_dependencies=native_dependencies(self.work),
                         check_sources=sources, dependencies=self.deps())

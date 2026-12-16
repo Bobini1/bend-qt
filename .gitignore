@@ -3,8 +3,8 @@
 __pycache__/
 *.pyc
 /aqtinstall.log
+/examples/*/app
 
 # Generated distributions are CI artifacts, including embedded Qt binaries.
-/packages/*/*
-!/packages/*/README.md
+/packages/*/
 /.ci-tools/

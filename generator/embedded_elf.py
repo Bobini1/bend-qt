@@ -1,5 +1,4 @@
 """Link, validate and embed native code; no C++ tools are used by consumers."""
-import base64
 import hashlib
 import json
 import os
@@ -8,7 +7,9 @@ import re
 import shlex
 import tempfile
 import time
-import zlib
+import target_templates
+import linux_elf
+import package_target
 
 from backend import toolchain_flags
 
@@ -94,7 +95,9 @@ def package(obj, qt, work, cxx, modules, command, objects=None):
     key = dict(object=_digest(obj), object_path=str(obj.resolve()), qt=str(qt.resolve()), modules=list(modules),
                link_inputs=[str(path.resolve()) for path in inputs],
                compiler=command([cxx, '--version']).stdout, linker=linker['identity'], qt_libraries=libraries,
-               packager=_digest(Path(__file__)), loader=_digest(Path(__file__).parent / 'templates/embedded_elf.c'),
+               platform=package_target.host(), elf_policy=_digest(linux_elf.__file__),
+               packager=_digest(Path(__file__)), emitter=_digest(target_templates.__file__),
+               loader=_digest(Path(__file__).parent / 'templates/embedded_elf.c'),
                cache=_digest(Path(__file__).parent / 'templates/native_cache.c'),
                tools={tool: command([tool, '--version']).stdout
                       for tool in ('llvm-strip-19', 'readelf', 'nm', 'llvm-readobj-19')},
@@ -152,7 +155,8 @@ def _build_package(inputs, qt, work, cxx, modules, command, linker, dependency_f
     if re.search(r'\((?:TEXTREL|RPATH|RUNPATH)\)', dynamic):
         raise RuntimeError('Native payload has text relocations or a maintainer library path')
     needed = re.findall(r'\(NEEDED\).*\[(.*?)\]', dynamic)
-    allowed = {'libstdc++.so.6', 'libgcc_s.so.1', 'libc.so.6', 'libm.so.6', 'ld-linux-x86-64.so.2'}
+    target = package_target.host()
+    allowed = {'libstdc++.so.6', 'libgcc_s.so.1', 'libc.so.6', 'libm.so.6', linux_elf.ABIS[target].interpreter}
     allowed.update(libraries)
     if set(needed) - allowed:
         raise RuntimeError('Unplanned native dependencies: ' + repr(set(needed) - allowed))
@@ -163,30 +167,9 @@ def _build_package(inputs, qt, work, cxx, modules, command, linker, dependency_f
     # compiler. Still reject an unrecognized architecture or relocation family.
     metadata = json.loads(command(['llvm-readobj-19', '--elf-output-style=JSON',
         '--relocations', native]).stdout)[0]
-    if metadata['FileSummary']['Format'] != 'elf64-x86-64':
-        raise RuntimeError('Only Linux x86-64 ELF payloads are supported')
-    relocations = sorted({item['Relocation']['Type']['Name']
-        for section in metadata['Relocations'] for item in section['Relocs']})
-    supported = {'R_X86_64_64', 'R_X86_64_RELATIVE', 'R_X86_64_GLOB_DAT',
-        'R_X86_64_JUMP_SLOT', 'R_X86_64_DTPMOD64', 'R_X86_64_DTPOFF64',
-        'R_X86_64_TPOFF64', 'R_X86_64_IRELATIVE', 'R_X86_64_NONE'}
-    if set(relocations) - supported:
-        raise RuntimeError('Unsupported native ELF relocations: ' + repr(set(relocations) - supported))
+    relocations = linux_elf.validate_relocations(metadata, target)
     raw = native.read_bytes()
-    compressed = zlib.compress(raw, level=9)
-    encoded = base64.b64encode(compressed).decode('ascii')
-    templates = Path(__file__).parent / 'templates'
-    # Programs cache the decoded module in a directory named by its content.
-    cache_entry = hashlib.sha256(b'bend-qt native module\0' + raw).hexdigest()
-    template = (templates / 'embedded_elf.c').read_text()
-    template = template.replace('// @CACHE@', (templates / 'native_cache.c').read_text())
-    template = template.replace('// @PAYLOAD@', '\n'.join(json.dumps(encoded[i:i+120])
-        for i in range(0, len(encoded), 120)))
-    template = (template.replace('@COMPRESSED_SIZE@', str(len(compressed))).replace('@ELF_SIZE@', str(len(raw)))
-                .replace('@CACHE_ID@', cache_entry))
-    return template, '    const char *payload_error = bqt_load_payload();\n    if (payload_error) return payload_error;', {
-        'format': 'embedded-zlib-elf64-x86-64', 'elf_bytes': len(raw),
-        'compressed_bytes': len(compressed), 'embedded_c_bytes': len(template.encode()),
-        'elf_sha256': hashlib.sha256(raw).hexdigest(), 'dependencies': needed,
-        'relocations': relocations, 'cache_entry': cache_entry,
-        'consumer_cpp_toolchain': False}
+    template, loader, metadata = target_templates.embed(raw, target, Path(__file__).parent / 'templates')
+    metadata.update(format='embedded-zlib-' + linux_elf.ABIS[target].file_format, elf_bytes=len(raw),
+                    elf_sha256=hashlib.sha256(raw).hexdigest(), dependencies=needed, relocations=relocations)
+    return template, loader, metadata

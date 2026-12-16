@@ -29,13 +29,23 @@ struct CallbackSlot {
 static std::deque<CallbackSlot> callback_slots(256);
 static uint32_t callback_token(uint32_t index, uint32_t generation) { return generation << 16 | index; }
 
+// A handler may carry an arbitrary Bend code even when a native errno with
+// that number has a different meaning on the host.
+static inline int callback_public_error(int error) {
+#if defined(__APPLE__)
+    return bqt_darwin_public_error(error);
+#else
+    return error;
+#endif
+}
+
 // The failure belongs to the Bend-started Qt operation that is running now.
 static void callback_report_error(int error, const char *text = nullptr)
 {
     if (!error) return;
     if (!text) text = "A Qt call into Bend failed";
     if (CallFrame::current) CallFrame::current->handler_failed(error, text);
-    else std::fprintf(stderr, "bend-qt: %s (error %d) outside a Qt operation\n", text, error);
+    else std::fprintf(stderr, "bend-qt: %s (error %d) outside a Qt operation\n", text, callback_public_error(error));
 }
 
 // Snapshot signal inputs on the emitting thread, but convert and invoke only
@@ -89,10 +99,10 @@ static void callback_signal_error(uint32_t id, int error) noexcept
     try {
         if (callback_signal_call(id, [error] {
             try { callback_report_error(error); }
-            catch (...) { std::fprintf(stderr, "bend-qt: signal handler failed (error %d)\n", error); }
+            catch (...) { std::fprintf(stderr, "bend-qt: signal handler failed (error %d)\n", callback_public_error(error)); }
         }, false)) return;
     } catch (...) {}
-    std::fprintf(stderr, "bend-qt: cannot deliver signal error %d\n", error);
+    std::fprintf(stderr, "bend-qt: cannot deliver signal error %d\n", callback_public_error(error));
 }
 
 static CallbackFrame *callback_frame(uint32_t id)

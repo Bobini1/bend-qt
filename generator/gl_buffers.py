@@ -7,6 +7,23 @@ import json
 from pathlib import Path
 import re
 
+from qt_targets import header_dir
+
+
+def darwin_gl_tokens(qt, dispatch):
+    """Provide numeric operands used by Qt's adapters but omitted by Apple's GL headers."""
+    used = set(re.findall(r'\bGL_[A-Z0-9_]+\b', dispatch))
+    if not used:
+        return ''
+    # Qt uses Apple's GL headers instead of its Khronos extension header on
+    # macOS. Take only numeric tokens from Qt's header: feature macros, GL
+    # types and function declarations must still come from the selected SDK.
+    header = (header_dir(qt, 'QtGui') / 'qopenglext.h').read_text()
+    tokens = dict(re.findall(r'^#define (GL_[A-Z0-9_]+)[ \t]+(0x[0-9A-Fa-f]+[uUlL]*)[ \t]*$', header, re.M))
+    return ''.join(f'#ifndef {name}\ninline constexpr auto {name} = {tokens[name]};\n#endif\n'
+                   for name in sorted(used & tokens.keys()))
+
+
 REGISTRY = json.loads(Path(__file__).with_name('gl-array-lengths.json').read_text())['commands']
 QUERIES = json.loads(Path(__file__).with_name('gl-query-lengths.json').read_text())['families']
 LEGACY_QUERIES = json.loads(Path(__file__).with_name('gl-legacy-lengths.json').read_text())['families']

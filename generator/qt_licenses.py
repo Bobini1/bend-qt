@@ -5,12 +5,14 @@ Unknown expressions remain unknown, and cannot enter a restricted distribution.
 """
 import hashlib
 import json
+import os
+import plistlib
 from pathlib import Path
 import re
 
 
 PERMISSIVE = {'0BSD', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'BSL-1.0',
-              'CC0-1.0', 'ISC', 'MIT', 'Unlicense', 'Zlib', 'Libpng', 'libtiff',
+              'CC0-1.0', 'ISC', 'MIT', 'MIT-Khronos-old', 'Unlicense', 'Zlib', 'Libpng', 'libtiff',
               'Unicode-DFS-2016', 'Unicode-3.0', 'FTL', 'MPL-2.0'}
 LGPL = {'LGPL-2.0-only', 'LGPL-2.0-or-later', 'LGPL-2.1-only',
         'LGPL-2.1-or-later', 'LGPL-3.0-only', 'LGPL-3.0-or-later'}
@@ -88,6 +90,8 @@ class Inventory:
         self.qt = Path(qt).resolve()
         self.modules, self.files, self.evidence = {}, {}, {}
         self.documents, self.repositories = {}, {}
+        self._installer_archives = None
+        self._framework_seals = {}
         paths = sorted((self.qt / 'sbom').glob('*.spdx.json'))
         if not paths:
             raise ValueError('The Qt runtime needs its matching SPDX software bill of materials')
@@ -125,6 +129,72 @@ class Inventory:
                 if old['expression'] != row['expression']:
                     raise ValueError('Conflicting Qt binary license evidence: ' + row['path'])
 
+    def installer_member(self, relative, checksum, evidence):
+        """Require the exact file and its SPDX document in the same Qt archive."""
+        if self._installer_archives is None:
+            directory = os.environ.get('BQT_QT_ARCHIVES')
+            if not directory:
+                raise ValueError('Missing BQT_QT_ARCHIVES for macOS installer verification')
+            from qt_targets import installed_version
+            index = json.loads((Path(directory) / 'installer-members.json').read_text())
+            if index['version'] != installed_version(self.qt):
+                raise ValueError('The installer evidence belongs to a different Qt release')
+            self._installer_archives = index['archives']
+        sbom = Path(evidence).relative_to(self.qt).as_posix()
+        for url, archive in self._installer_archives.items():
+            members = archive['files']
+            if members.get(relative) == checksum and members.get(sbom) == self.evidence[evidence]:
+                return dict(archive=url, archive_sha256=archive['sha256'], member=relative,
+                            member_sha256=checksum, spdx_member=sbom, spdx_sha256=members[sbom])
+        raise ValueError('The runtime file or its SPDX differs from the original installer: ' + relative)
+
+    def framework_asset(self, path, checksum):
+        """Identify generated files that Qt ships as part of a signed framework.
+
+        A known source file keeps its own license. Call this only for assets
+        with no source match. The code seal and original installer member tie
+        generated headers, build metadata and compiled resources to the exact
+        framework component and its matching source and notices.
+        """
+        parts = path.relative_to(self.qt).parts
+        if len(parts) < 5 or parts[0] != 'lib' or not parts[1].endswith('.framework') or parts[2] != 'Versions':
+            return None
+        version = self.qt.joinpath(*parts[:4])
+        binary = '/'.join((*parts[:4], parts[1].removesuffix('.framework')))
+        owner = self.files.get(binary)
+        if not owner:
+            raise ValueError('Missing signed Qt framework binary SPDX evidence: ' + binary)
+        relative = path.relative_to(self.qt).as_posix()
+        seal_root = next((p for p in path.parents if p.name == 'Contents' and p.parent.suffix == '.app'), version)
+        seal = seal_root / '_CodeSignature/CodeResources'
+        if seal not in self._framework_seals:
+            entries = plistlib.loads(seal.read_bytes())['files2']
+            for member in entries:
+                member_path = seal_root / member
+                if not member_path.resolve().is_relative_to(seal_root) or not member_path.exists():
+                    raise ValueError('Missing or external sealed framework member: ' + str(member_path))
+            self._framework_seals[seal] = entries
+        name = path.relative_to(seal_root).as_posix()
+        seal_hash = self._framework_seals[seal].get(name, {}).get('hash2')
+        if seal_hash:
+            if seal_hash.hex() != checksum:
+                raise ValueError('Qt framework asset differs from its code signature: ' + relative)
+        elif name not in ('_CodeSignature/CodeResources', 'Info.plist', 'CodeResources', 'PkgInfo'):
+            raise ValueError('Unsealed file in Qt framework: ' + relative)
+        archive = self.installer_member(relative, checksum, owner['evidence'])
+        # Preserve licenses embedded in generated headers, including the Qt
+        # configuration header templates that carry their own SPDX expression.
+        expression = owner['expression']
+        if 'Headers' in parts:
+            headers = set(re.findall(r'SPDX-License-Identifier:\s*([^\r\n]+)', path.read_text()))
+            if headers:
+                expressions = [expression, *(h.removesuffix('*/').strip() for h in sorted(headers))]
+                expression = ' AND '.join('(' + item + ')' for item in expressions)
+        return dict(path=relative, sha256=checksum, expression=expression,
+                    repositories=owner['repositories'], evidence=owner['evidence'],
+                    framework_component=binary, sealed_sha256=seal_hash.hex() if seal_hash else None,
+                    installer_member=archive)
+
     def binary(self, path, flavor, *, verify=True):
         """Resolve SONAME aliases and verify the exact binary described by Qt.
 
@@ -141,20 +211,26 @@ class Inventory:
         row = self.files.get(relative)
         if not row or allows(row['expression'], flavor) is not True:
             raise ValueError('No permitted binary license evidence for ' + relative)
-        if verify:
-            supported = {'SHA1': 'sha1', 'SHA256': 'sha256', 'SHA512': 'sha512'}
-            checks = [c for c in row['checksums'] if c['algorithm'] in supported]
-            if not checks:
-                raise ValueError('No verifiable SPDX checksum for ' + relative)
-            algorithms = {c['algorithm']: hashlib.new(supported[c['algorithm']]) for c in checks}
+        supported = {'SHA1': 'sha1', 'SHA256': 'sha256', 'SHA512': 'sha512'}
+        checks = [c for c in row['checksums'] if c['algorithm'] in supported] if verify else []
+        if verify and not checks:
+            raise ValueError('No verifiable SPDX checksum for ' + relative)
+        algorithms = {c['algorithm']: hashlib.new(supported[c['algorithm']]) for c in checks}
+        algorithms['SHA256'] = hashlib.sha256()
+        with resolved.open('rb') as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+                for digest in algorithms.values():
+                    digest.update(chunk)
+        checksum = algorithms['SHA256'].hexdigest()
+        provenance = {}
+        if any(algorithms[c['algorithm']].hexdigest() != c['checksumValue'].lower() for c in checks):
+            from runtime_layout import is_native_magic
             with resolved.open('rb') as stream:
-                for chunk in iter(lambda: stream.read(1024 * 1024), b''):
-                    for digest in algorithms.values():
-                        digest.update(chunk)
-            if any(algorithms[c['algorithm']].hexdigest() != c['checksumValue'].lower() for c in checks):
+                magic = stream.read(4)
+            if magic == b'\x7fELF' or not is_native_magic(magic):
                 raise ValueError('The runtime binary differs from its SPDX evidence: ' + relative)
-        return dict(row, alias=path.relative_to(self.qt).as_posix(),
-                    sha256=hashlib.sha256(resolved.read_bytes()).hexdigest())
+            provenance['signed_installer_member'] = self.installer_member(relative, checksum, row['evidence'])
+        return dict(row, alias=path.relative_to(self.qt).as_posix(), sha256=checksum, **provenance)
 
     def distribution(self, modules, flavor):
         included, excluded, unknown = [], [], []

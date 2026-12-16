@@ -7,7 +7,7 @@ object. Native ownership transfer is a separate runtime/lifetime policy.
 import json
 import hashlib
 from pathlib import Path
-from backend import command, toolchain_flags, versioned_include_paths
+from backend import command, toolchain_flags, qt_header_dir, qt_include_flags
 
 
 def refine_traits(api, qt, modules, work, cxx):
@@ -28,7 +28,7 @@ def refine_traits(api, qt, modules, work, cxx):
     # umbrella. Their names are discovered from the pinned PySide post-header.
     lines += [f'#include <QtOpenGL/{c["name"]}>' for c in classes
               if c['name'].startswith('QOpenGLFunctions_')
-              and (qt / 'include/QtOpenGL' / c['name']).exists()]
+              and (qt_header_dir(qt, 'QtOpenGL') / c['name']).exists()]
     lines += ['#include <type_traits>', '#include <cstdio>']
     lines += [f'using {name} = {target};' for name, target in api['typedefs'].items()
               if any(c['name'] == name for c in classes)]
@@ -57,15 +57,14 @@ def refine_traits(api, qt, modules, work, cxx):
     receipt = work / 'native-traits.json'
     stamp = work / 'native-traits-source.sha256'
     content = '\n'.join(lines) + '\n'
-    digest = hashlib.sha256('\0'.join([content, cxx, *toolchain_flags()]).encode()).hexdigest()
+    flags = [*toolchain_flags(), *qt_include_flags(qt, modules)]
+    digest = hashlib.sha256('\0'.join([content, cxx, *flags]).encode()).hexdigest()
     cached = (source.exists() and source.read_text() == content and program.exists()
               and receipt.exists() and stamp.exists() and stamp.read_text() == digest)
     if not cached:
         source.write_text(content)
-        command([cxx, *toolchain_flags(), '-std=c++17', '-DQT_NO_VERSION_TAGGING', '-Wno-deprecated-declarations',
-                 '-I' + str(qt / 'include'), '-I' + str(qt / 'mkspecs/linux-g++'),
-                 *['-I' + str(qt / 'include' / m) for m in modules],
-                 *['-I' + str(path) for path in versioned_include_paths(qt, modules)], source, '-o', program])
+        command([cxx, *flags, '-std=c++17', '-DQT_NO_VERSION_TAGGING', '-Wno-deprecated-declarations',
+                 source, '-o', program])
         output = command([program]).stdout
         traits = {name: dict(zip(('copyable', 'movable', 'abstract', 'public_destructor', 'virtual_destructor', 'final_cpp', 'derived_destructible', 'native_copy_assignable', 'native_nothrow_move_assignable', 'native_nothrow_move_constructible', 'native_default_constructible', 'qt_metatype_defined'),
                                 (bool(int(bit)) for bit in bits)))

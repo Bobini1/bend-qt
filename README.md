@@ -1,62 +1,37 @@
 # Bend Qt
 
-Qt bindings for Bend 2.0.40 on Linux x86-64. The generator uses the matching,
-pinned PySide Shiboken ApiExtractor and upstream type systems. The initial CI
-matrix targets Qt 6.10.3, 6.11.3 and 6.12.0.
+Build native Qt Widgets and Qt Quick applications with Bend 2.0.40.
 
-Each generated distribution bundles its matching Qt runtime.
-The intended Hub name is `bend-qt-bindings`; the import alias is `Qt`.
+Open a successful [Qt build on master](https://github.com/Bobini1/bend-qt/actions/workflows/qt-builds.yml?query=branch%3Amaster).
+Under **Artifacts**, choose the name starting with `bend-qt-` for your Qt version,
+OS and CPU. Linux x86-64 omits the platform, as in `bend-qt-6.12.0-1`. Each
+package includes its Qt runtime. [Supported targets](docs/distributions.md#native-targets)
 
-Qt and Bend share the process main thread. Signals and virtual-method handlers
-run synchronously through the generated `Action` API. Scopes release handles
-and connections on success and failure. Start with the [runnable examples](examples/qt612/README.md).
-The [package guide](packages/qt612/README.md) covers the API in detail, and
-the [embedding model](docs/embedding.md) explains how Bend calls Qt.
+Unpack the archive inside the download and save the example from its README
+as `main.bend` next to `qt.bend`. From that directory, compile and run it.
+[Timer example](packages/README.md#example)
 
-The API target is the pinned PySide binding scope for the selected modules.
-
-## Build and verify
-
-The reference build environment is Ubuntu 24.04 with Python 3.12, CMake 3.25
-or newer, and Ninja. Current maintainer scripts select Clang/LLVM 19. The
-native effects and proof checks are pinned to Bend 2.0.40 and Lean 4.34.0.
-
-```bash
-bash scripts/setup-qt-generator.sh --qt-version 6.12.0
-python3 scripts/ci-qt-build.py --qt-version 6.12.0 prepare
-python3 scripts/ci-qt-build.py --qt-version 6.12.0 generate
-python3 scripts/ci-qt-build.py --qt-version 6.12.0 verify
+```sh
+bend main.bend -o app
+./app
 ```
 
-Preparation downloads corresponding source and gathers the original license
-notices before packaging the runtime. See the [generator instructions](generator/README.md),
-[distribution policy](docs/distributions.md) and [CI documentation](docs/ci.md).
-Generated packages and Qt payloads are build artifacts and are not stored in Git.
+## Application examples
 
-## Automatic checks
+Start with the [timer, button, or QML greeting](examples/qt612) for a single-file Bend example.
 
-GitHub Actions runs setup examples and proofs on pushes and pull requests.
-Changes to bindings, tests or build configuration also start independent builds
-for all three Qt versions. Each version has its own runner and cache. Manual
-builds are available through the Actions page. Builds upload packages and
-diagnostics; they do not publish to BendHub.
+- **Widget Gallery** builds the controls, lays them out, and connects their signals in Bend. [Window and handlers](examples/gallery/main.bend) · [Widget panels](examples/gallery/controls.bend)
+- **File System Explorer** browses local files and displays their contents in a Qt Quick editor. [Application and model](examples/filesystemexplorer/main.bend) · [Bend backend](examples/filesystemexplorer/backend.bend)
+- **Wearable** launches a watch interface with clocks, alarms, weather, and navigation. [Bend entry point](examples/wearable/main.bend) · [QML screens](examples/wearable/Wearable)
 
-Qt 6.12 requires the complete canonical gate:
+To run a port from this checkout, unpack Qt 6.12.0 for your platform into
+`packages/qt612/` so it contains `qt.bend`. Run the commands above from the
+port’s directory. Explorer and Wearable load QML and artwork beside the
+executable. Explorer opens your home directory by default, or accepts a path
+such as `./app .`.
 
-```bash
-python3 scripts/check-qt612.py --bundle --generator-checks --reject-system-qt
-```
+To find a Qt method’s Bend name or see why the generator skipped it, use the [coverage guide](docs/coverage.md).
 
-The Action proofs cover returned-Result policy and CPS composition. Native
-effects, scheduling and destruction rely on integration tests. A generated
-package is ready only after its required fresh consumer and validation checks
-pass. See the [application feature tests](docs/application-features.md) and
-[proof boundaries](docs/action-proofs.md).
-
-## Licensing
-
-The original generator and Bend glue use [MIT](LICENSE). Qt, PySide, Shiboken
-and bundled third-party components retain their own licenses and notices.
-Optional native modules and runtime assets are retained according to use;
-Core-only applications must omit the optional GPL module groups. See the
-[distribution policy](docs/distributions.md) for the implementation and checks.
+To build the bindings themselves, follow the [generator instructions](generator/README.md).
+The generator and Bend glue use MIT. Qt and its third-party components keep their
+own licenses. [License](LICENSE) · [Distribution terms](docs/distributions.md)

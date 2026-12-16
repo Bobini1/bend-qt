@@ -6,15 +6,18 @@ files need explicit byte-pinned evidence, and matching source artifacts must
 exist before package generation starts.
 """
 import hashlib
+import itertools
 import json
 from pathlib import Path
 from urllib.parse import urlparse
 
+from package_target import LINUX, is_macos
 from portable_paths import portable, require_portable
 from qt_licenses import Inventory, allows
 from qt_targets import installed_version
-from runtime_bundle import embed, relative_path
+from runtime_bundle import embed, framework_links, relative_path
 from runtime_deployment import loader
+from runtime_layout import framework_files, is_framework_header, is_native_magic, target_for_kit
 from runtime_selection import select
 
 
@@ -47,12 +50,48 @@ def checked_source(row, base):
     return result
 
 
-def prepare(manifest, qt, profile):
+def deploy_macos_runtime(qt, manifest, data, files, expected, stage_directory, binaries, target):
+    from macos_deployment import stage, verify
+    original = {name: qt / name for name in binaries}
+    roots = set()
+    for name in files:
+        parts = Path(name).parts
+        if len(parts) > 2 and parts[0] == 'lib' and parts[1].endswith('.framework'):
+            original[name] = qt / name
+            roots.add(parts[:2])
+    if any(is_framework_header(name) for name in original):
+        raise ValueError('Runtime frameworks must exclude the Qt SDK Headers tree')
+    headers = {name: row for name, row in data['excluded_assets'].items()
+               if is_framework_header(name) and Path(name).parts[:2] in roots}
+    original.update({name: qt / name for name in headers})
+    checksums = {name: headers[name]['sha256'] if name in headers else expected[name] for name in original}
+    if stage_directory is not None:
+        receipt = stage(qt, stage_directory, original, checksums, binaries, target)
+        with receipt.open('rb') as stream:
+            data['framework_deployment'] = dict(file=str(receipt.relative_to(manifest.parent)),
+                sha256=hashlib.file_digest(stream, 'sha256').hexdigest())
+    if 'framework_deployment' not in data:
+        raise ValueError('A macOS release needs a verified signed framework deployment')
+    receipt = checked_file(data['framework_deployment'], manifest.parent)
+    root, omitted, changed = verify(qt, receipt, original, checksums, binaries, target)
+    if omitted != headers.keys() or not changed.keys() <= files.keys():
+        raise ValueError('The signed deployment differs from the audited runtime file plan')
+    expected.update(changed)
+    files.update({name: root / name for name in original if name not in omitted})
+    if stage_directory is not None:
+        manifest.write_text(json.dumps(data, indent=2) + '\n')
+    return root
+
+
+def prepare(manifest, qt, profile, *, target=None, stage_directory=None):
+    qt = Path(qt).resolve()
     manifest = Path(manifest).resolve(); base = manifest.parent
     data = json.loads(manifest.read_text())
     version = installed_version(qt); flavor = profile['license_flavor']
+    target = target_for_kit(qt, target)
     if (data.get('schema') != 1 or data.get('qt') != version
-            or data.get('flavor') != flavor or profile['minimum_qt'] != version):
+            or data.get('flavor') != flavor or profile['minimum_qt'] != version
+            or data.get('target', LINUX) != target):
         raise ValueError('The runtime release manifest does not match the Qt target/flavor')
     inventory = Inventory(qt)
     inventory.require(profile['qt_modules'], flavor)
@@ -80,7 +119,7 @@ def prepare(manifest, qt, profile):
         # once so they work independently of the maintainer's current cwd.
         row['notices'] = [dict(item, file=str(checked_file(item, base))) for item in row.get('notices', [])]
         supplements[name] = row
-    selection = select(qt, flavor, supplements=supplements)
+    selection = select(qt, flavor, supplements=supplements, target=target)
     if not selection['binary_selection_complete']:
         raise ValueError('The runtime release has missing binary license/dependency evidence: '
                          + ', '.join(row['path'] for row in selection['unknown'])
@@ -95,10 +134,12 @@ def prepare(manifest, qt, profile):
             raise ValueError('No permitted asset license: ' + name)
         if not row.get('source') or not row.get('notices'):
             raise ValueError('A release asset needs source and notice evidence: ' + name)
-        # ELF assets cannot bypass the binary policy by being called data.
+        # A plugin or helper cannot bypass the binary audit by being called data.
         with source.open('rb') as stream:
-            if stream.read(4) == b'\x7fELF':
-                raise ValueError('An ELF runtime belongs in the audited binary inventory: ' + name)
+            magic = stream.read(4)
+            if is_native_magic(magic):
+                kind = 'ELF' if magic == b'\x7fELF' else 'Mach-O'
+                raise ValueError(f'The {kind} runtime belongs in the audited binary inventory: {name}')
         files[name] = source
     all_rows = [*selection['files'].values(), *data.get('assets', {}).values()]
     for row in all_rows:
@@ -122,12 +163,14 @@ def prepare(manifest, qt, profile):
     # nearest library's license covers QML, shaders, images and WebEngine data.
     omitted = []
     excluded = {row['path'] for row in selection['excluded']}
-    for top in ('qml', 'resources', 'translations'):
-        for path in sorted((Path(qt) / top).rglob('*')):
-            if path.is_file():
-                name = path.relative_to(qt).as_posix()
-                if name not in files and name not in selection['aliases'] and name not in excluded:
-                    omitted.append(name)
+    standalone = (path for top in ('qml', 'resources', 'translations')
+                  for path in (Path(qt) / top).rglob('*'))
+    for path in itertools.chain(standalone, (p for p in framework_files(qt) if not p.is_symlink())):
+        if not path.is_file():
+            continue
+        name = path.relative_to(qt).as_posix()
+        if name not in files and name not in selection['aliases'] and name not in excluded:
+            omitted.append(name)
     reviewed_exclusions = data.get('excluded_assets', {})
     for name in omitted:
         row = reviewed_exclusions.get(name)
@@ -144,12 +187,18 @@ def prepare(manifest, qt, profile):
     expected.update({name: row['sha256'] for name, row in data.get('notices', {}).items()})
     expected.update({'notices/sbom/' + Path(path).name: digest for path, digest in inventory.evidence.items()})
     expected['notices/DISTRIBUTION-LICENSE'] = data['package_license']['sha256']
+    framework_root = None
+    if is_macos(target):
+        framework_root = deploy_macos_runtime(qt, manifest, data, files, expected, stage_directory,
+                                              set(selection['files']), target)
+        for name, (value, _) in framework_links(framework_root, files).items():
+            expected[name] = hashlib.sha256(value.encode()).hexdigest()
     raw = manifest.read_bytes()
     # The manifest file locates each pinned input on this machine. The package
     # identifies the release by what remains: every input's digest, source,
     # license and notice, which is the same on every machine.
     release = portable(public_value(json.loads(raw)), qt)
-    return dict(qt=Path(qt), files=files, aliases=selection['aliases'], selection=selection,
+    return dict(qt=Path(qt), files=files, framework_root=framework_root, aliases=selection['aliases'], selection=selection,
                 expected_sha256=expected, package_license=package_license,
                 sources=delivered_sources, manifest=data,
                 manifest_sha256=hashlib.sha256(raw).hexdigest(),
@@ -180,13 +229,18 @@ def package(prepared, profile, work, *, owners=None, include_loader=True):
             require_portable(Path(files[name]).read_text(), prepared['qt'], name)
     if owners is not None:
         owners = {name: owners.get(name, {'base'}) for name in files}
-    bundle = embed(files, aliases=prepared['aliases'], context=dict(
+    target = prepared['selection']['target']
+    bundle = embed(files, aliases=prepared['aliases'], target=target,
+        framework_root=prepared['framework_root'], context=dict(
         qt=profile['minimum_qt'], flavor=profile['license_flavor'],
-        release_sha256=prepared['release_sha256']), owners=owners)
+        target=target, release_sha256=prepared['release_sha256']), owners=owners)
     for row in bundle['manifest']['files']:
         expected = prepared['expected_sha256'].get(row['path'])
         if expected and row['sha256'] != expected:
             raise ValueError('A runtime release file changed during native compilation: ' + row['path'])
+    for name, value in bundle['manifest'].get('symlinks', {}).items():
+        if hashlib.sha256(value.encode()).hexdigest() != prepared['expected_sha256'].get(name):
+            raise ValueError('A runtime framework link changed during native compilation: ' + name)
     if include_loader:
         bundle['c'] += loader(prepared['selection'], profile['qt_modules'])
         bundle['c'] = '#define BQT_BUNDLED_RUNTIME 1\n' + bundle['c']

@@ -190,10 +190,15 @@ static const QMetaObject *singleton_extension_meta(const SingletonState &state) 
 static QObject *related_create(FactorySlot *, QObject *);
 
 // Qt's attached/extension callbacks have no userdata. Allocate a distinct
-// callback identity with its context, as a closure. Code is written once, then
-// made executable and read-only; contexts remain separate writable data.
+// callback identity with its context, as a closure.
 // Qt caches these function addresses, so pages live until process exit.
 static RelatedFactory factory_closure(BqtRequest *r, TypeAnchor *anchor, bool extension) {
+#if defined(__APPLE__) || defined(__aarch64__)
+    auto slot = std::make_unique<FactorySlot>(FactorySlot{anchor, extension});
+    auto factory = NativeFunctionCallbacks::closure<RelatedFactory>(r, slot.get(), BQT_CALLBACK_TARGET(&related_create, false));
+    if (factory) slot.release();
+    return factory;
+#else
     struct Page { FactorySlot *contexts; unsigned char *code; size_t used, count; };
     static auto *pages = new std::vector<Page>;
     if (pages->empty() || pages->back().used == pages->back().count) {
@@ -228,6 +233,7 @@ static RelatedFactory factory_closure(BqtRequest *r, TypeAnchor *anchor, bool ex
     auto &page = pages->back(); size_t index = page.used++;
     page.contexts[index] = FactorySlot{anchor, extension};
     return reinterpret_cast<RelatedFactory>(page.code + index * 32);
+#endif
 }
 class TypeRegistration final : public QObject {
 public:

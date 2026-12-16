@@ -7,6 +7,9 @@ from ctypes import CDLL, CFUNCTYPE, POINTER, Structure, byref, c_char_p, c_int, 
 from ctypes.util import find_library
 from pathlib import Path
 import re
+import os
+import subprocess
+import sys
 
 class String(Structure):
     _fields_ = [('data', c_void_p), ('flags', c_uint)]
@@ -19,9 +22,29 @@ class Location(Structure):
 Visitor = CFUNCTYPE(c_uint, Cursor, Cursor, c_void_p)
 FieldVisitor = CFUNCTYPE(c_uint, Cursor, c_void_p)
 
+def libclang_path():
+    if sys.platform == 'darwin':
+        if os.environ.get('BQT_LIBCLANG'):
+            return os.environ['BQT_LIBCLANG']
+        libdir = subprocess.check_output(['llvm-config', '--libdir'], text=True).strip()
+        return str(Path(libdir) / 'libclang.dylib')
+    return find_library('clang-19') or '/usr/lib/llvm-19/lib/libclang.so'
+
+
+def libclang_flags(flags):
+    if sys.platform != 'darwin':
+        return flags
+    # libclang is loaded into Python, so it cannot use a clang executable's
+    # location to find its builtin headers. Use the same LLVM 19 installation.
+    resource = Path(libclang_path()).parent / 'clang' / '19'
+    if not (resource / 'include/stdarg.h').is_file():
+        raise RuntimeError(f'Missing LLVM 19 builtin headers in {resource / "include"}')
+    return [*flags, '-resource-dir', str(resource)]
+
+
 class Clang:
     def __init__(self):
-        self.lib = CDLL(find_library('clang-19') or '/usr/lib/llvm-19/lib/libclang.so')
+        self.lib = CDLL(libclang_path())
         def function(name, result, *args):
             fn = getattr(self.lib, 'clang_' + name); fn.restype = result; fn.argtypes = args
             setattr(self, name, fn)
@@ -96,10 +119,13 @@ class Clang:
         file = c_void_p(); line = c_uint(); column = c_uint(); offset = c_uint()
         self.getSpellingLocation(self.getCursorLocation(cursor), byref(file), byref(line), byref(column), byref(offset))
         return self.string(self.getFileName(file)) if file else '', line.value
-    def parse(self, header, flags):
+    def translation_unit(self, header, flags, options=0):
+        flags = libclang_flags(flags)
         self.index = self.createIndex(0, 0)
-        argv = (c_char_p * len(flags))(*(x.encode() for x in flags))
-        self.tu = self.parseTranslationUnit(self.index, str(header).encode(), argv, len(flags), None, 0, 0)
+        argv = (c_char_p * len(flags))(*(str(flag).encode() for flag in flags))
+        self.tu = self.parseTranslationUnit(self.index, str(header).encode(), argv, len(flags), None, 0, options)
+    def parse(self, header, flags):
+        self.translation_unit(header, flags)
         if not self.tu: raise RuntimeError('libclang could not parse public record headers')
         errors = []
         for i in range(self.getNumDiagnostics(self.tu)):
@@ -339,7 +365,7 @@ def restore(api, headers, include_paths, work):
            and '/rhi/' not in c.get('source_file','')}
     from backend import toolchain_flags
     records=scan(headers,[*toolchain_flags(),'-x','c++','-std=c++17','-fPIC','-DQT_NO_VERSION_TAGGING',
-                          *['-I'+str(path) for path in include_paths]],roots)
+                          *[str(path) if str(path).startswith('-F') else '-I'+str(path) for path in include_paths]],roots)
     import json
     (Path(work)/'public-records.json').write_text(json.dumps(records,indent=2)+'\n')
     return merge(api,records)

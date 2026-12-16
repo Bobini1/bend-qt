@@ -124,7 +124,7 @@ def main():
     for part in parts:
         source = part.work / 'unshared-wrappers.cpp'
         emitted = prefix + native_source(part.generator, part.generator.api, part.headers,
-            args.qt_root, part.work, abi, policy).replace('// @DISPATCH@', part.native)
+            args.qt_root, part.work, abi, policy, part.native)
         if args.consumer_only:
             if not source.is_file() or source.read_text() != emitted:
                 raise RuntimeError('Native source changed; rebuild the ' + part.name + ' payload')
@@ -208,6 +208,7 @@ def main():
         if runtime:
             cache = Path.home() / '.cache/bend-qt-generator/selective-modules-runtime'
             environment['XDG_CACHE_HOME'] = str(cache)
+            environment.pop('BEND_QT_CACHE_DIR', None)
             conflicting = dict(LD_LIBRARY_PATH='/usr/lib/x86_64-linux-gnu',
                 QT_PLUGIN_PATH='/usr/lib/x86_64-linux-gnu/qt6/plugins',
                 QML_IMPORT_PATH='/usr/lib/x86_64-linux-gnu/qt6/qml')
@@ -319,7 +320,8 @@ def fixture_runtime(parts, qt, work, *, qml_imports=False):
                 owners.setdefault(relative, set()).add(parts[0].name)
     if qml_imports:
         from runtime_assets import qmldir_uri, qml_imports as imports
-        declarations = {path.parent: qmldir_uri(path.read_text()) for path in (qt / 'qml').rglob('qmldir')}
+        declarations = {path.parent: uri for path in (qt / 'qml').rglob('qmldir')
+                        if (uri := qmldir_uri(path.read_text()))}
         module_files = {uri: [] for uri in declarations.values()}
         for path in (qt / 'qml').rglob('*'):
             if (not path.is_file() or path.suffix in ('.qmltypes', '.o', '.a')

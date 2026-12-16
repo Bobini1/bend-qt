@@ -95,7 +95,7 @@ def main() -> IO(Unit):
     (report / 'compile.log').write_text(compiled.stdout + compiled.stderr)
     if compiled.returncode:
         raise RuntimeError('Stock Bend compile failed; see ' + str(report / 'compile.log'))
-    env.update(XDG_CACHE_HOME=str(work / 'runtime-cache'), LD_LIBRARY_PATH='/usr/lib/x86_64-linux-gnu',
+    env.update(XDG_CACHE_HOME=str(work / 'runtime-cache'), BEND_QT_CACHE_DIR='', LD_LIBRARY_PATH='/usr/lib/x86_64-linux-gnu',
                QT_PLUGIN_PATH='/usr/lib/x86_64-linux-gnu/qt6/plugins',
                QML_IMPORT_PATH='/usr/lib/x86_64-linux-gnu/qt6/qml')
     runs = []

@@ -22,5 +22,5 @@ bend timer.bend -o timer
 Each program opens one `Qt.run` scope. Its objects and signal connections
 stay alive through the event loop and are released when the scope ends.
 
-See the [package guide](../../packages/qt612/README.md) for more APIs and the
-[integration fixtures](../../scripts/qt612-fixtures) for checks of specific Qt behavior.
+See the [package guide](../../packages/README.md) for more APIs and the
+[integration fixtures](../../tests/qt612) for checks of specific Qt behavior.

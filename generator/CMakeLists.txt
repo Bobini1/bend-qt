@@ -38,7 +38,7 @@ add_subdirectory(
     "${SHIBOKEN_SOURCE}/${BQT_EXTRACTOR_SOURCE}"
     apiextractor
 )
-find_program(LLVM_CONFIG NAMES llvm-config-19 REQUIRED)
+find_program(LLVM_CONFIG NAMES llvm-config-19 llvm-config REQUIRED)
 execute_process(
     COMMAND "${LLVM_CONFIG}" --version
     OUTPUT_VARIABLE BQT_LLVM_VERSION
@@ -46,8 +46,12 @@ execute_process(
     COMMAND_ERROR_IS_FATAL ANY
 )
 string(REGEX MATCH "^[0-9]+" BQT_LLVM_MAJOR "${BQT_LLVM_VERSION}")
+if(NOT BQT_LLVM_MAJOR STREQUAL "19")
+    message(FATAL_ERROR "The pinned extractor requires LLVM 19")
+endif()
 target_compile_definitions(apiextractor PRIVATE LLVM_VERSION=${BQT_LLVM_MAJOR})
 qt_add_executable(bend-qt-extract main.cpp)
+set_target_properties(bend-qt-extract PROPERTIES MACOSX_BUNDLE FALSE)
 target_include_directories(bend-qt-extract PRIVATE
     "${SHIBOKEN_SOURCE}/${BQT_EXTRACTOR_SOURCE}"
 )

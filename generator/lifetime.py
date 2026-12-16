@@ -7,6 +7,7 @@ import itertools
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 TEMPLATE = Path(__file__).resolve().parent / 'templates/lifetime.bend'
 BEND = Path.home() / '.bend/bin/bend'
@@ -71,6 +72,11 @@ def cpp_tables(tables):
         values = tables[name]
         choice = choices is not None and name != 'release'
         typ = 'unsigned char' if choice else 'bool'
+        # Only these decisions are errno values; the other tables contain
+        # action discriminants, some of which also happen to be valid errno.
+        if sys.platform == 'darwin' and name in {
+                'cleanup_install', 'future_take', 'cleanup_access', 'video_epoch', 'sampled_reply'}:
+            values = [f'bqt_darwin_native_error({v})' if v else '0' for v in values]
         contents = [str(v) if choice else 'true' if v else 'false' for v in values]
         lines.append(f'static constexpr {typ} lifetime_{name}[{len(values)}] = {{'
                      + ', '.join(contents) + '};')

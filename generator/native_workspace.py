@@ -13,6 +13,8 @@ import re
 import shutil
 import sys
 import threading
+import package_target
+import linux_elf
 import uuid
 
 
@@ -120,12 +122,15 @@ def verify_artifact(output, stamp, *, expected_key, hash_field='object'):
         expected = record[hash_field]
         if not isinstance(expected, str) or not re.fullmatch('[0-9a-f]{64}', expected) or _digest(output) != expected:
             return None
-        # Accept ELF64 x86-64 objects/shared objects, never disguised PCH data.
+        # A compiler stamp also needs an object for the current host ABI.
+        abi = linux_elf.ABIS.get(package_target.host())
+        if abi is None:
+            return None
         with output.open('rb') as stream:
             header = stream.read(20)
         if (len(header) != 20 or header[:6] != b'\x7fELF\x02\x01' or
                 int.from_bytes(header[16:18], 'little') not in (1, 3) or
-                int.from_bytes(header[18:20], 'little') != 62):
+                int.from_bytes(header[18:20], 'little') != abi.machine):
             return None
         for name, digest in record['dependencies'].items():
             if (not isinstance(name, str) or not Path(name).is_absolute() or
@@ -316,7 +321,7 @@ def open_workspace(source, requested_work, *, environ=None):
             if not cache.is_absolute():
                 cache = Path.home() / '.cache'
             root = cache / 'bend-qt-generator/native-workspaces'
-    identity = dict(schema=_schema, source=str(source), source_resolved=str(source.resolve()),
+    identity = dict(schema=_schema, target=package_target.host(), source=str(source), source_resolved=str(source.resolve()),
         requested_work=str(requested), requested_work_resolved=str(requested.resolve()))
     key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     work = _absolute(root) / key / 'work' if enabled else requested

@@ -1,4 +1,5 @@
 """Collect original component notices from verified source snapshots and SBOMs."""
+from collections import Counter
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
@@ -44,9 +45,15 @@ def collect_snapshot(row, prefix=''):
 def prepare(sources, inventory, output):
     output = Path(output); output.mkdir(parents=True, exist_ok=True)
     result = {}
+    repository_names = Counter(s['repository'].rsplit('/', 1)[-1] for s in sources.values())
     for location, row in sorted(sources.items()):
         repository = row['repository'].rsplit('/', 1)[-1]
-        target = output / (repository + '-NOTICES.txt')
+        # Qt PDF and WebEngine can share a source repository while supplying
+        # different installer SBOMs and copyright notices.
+        stem = repository
+        if repository_names[repository] > 1:
+            stem += '-' + hashlib.sha256(location.encode()).hexdigest()[:16]
+        target = output / (stem + '-NOTICES.txt')
         print('Collecting original notices: ' + repository, flush=True)
         lines = ['Original upstream component notices', '', 'Source: ' + row['url'],
                  'Source archive SHA-256: ' + row['sha256'], '']

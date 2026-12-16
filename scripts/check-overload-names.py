@@ -320,6 +320,21 @@ def synthetic():
     cases += migrate_lock()
     cases += shortest_lock_history()
     cases += callback_arities()
+
+    def pixel_overloads(unsigned, lock):
+        f = fn('QGL', 'upload', [(unsigned, unsigned, 0, 'U32', ''),
+                                  ('const void*', 'void', 1, 'QByteArray', '')])
+        m = entry('QGL', f)
+        # Pixel-buffer alternatives now participate in ordinary overload naming.
+        offset = dict(m, args=[m['args'][0], {'bend': 'GLBufferOffset'}], pixel_buffer_alternative=[1])
+        run([m, offset], lock)
+
+    lock = names.NameLock()
+    pixel_overloads('uint', lock)
+    pixel_overloads('uint32_t', lock)
+    expect({row[3] for row in lock.carried} == {'QGL.upload_3_QByteArray', 'QGL.upload_3_GLBufferOffset'}, lock.carried)
+    expect(not lock.unacknowledged(), lock.unacknowledged())
+    cases.append('pixel-buffer adapters follow their source overload across platform typedef spellings')
     cases += families()
     return cases
 

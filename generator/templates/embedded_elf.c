@@ -1,4 +1,8 @@
+#ifdef BQT_DARWIN_TEMPLATE
+// Generated, compressed and signed macOS @MACOS_ARCH@ dylib.
+#else // BQT_DARWIN_TEMPLATE
 // Generated, compressed Linux ELF. Only the maintainer needs a C++ toolchain.
+#endif // BQT_DARWIN_TEMPLATE
 // Each module's loader includes what it uses: a program importing only one
 // module does not compile the base adapter's includes before it.
 #include <dlfcn.h>
@@ -38,19 +42,23 @@ static int bqt_payload_use = -1;
 // The stamp line for the cached module file, or 0 if it cannot be the module.
 static int bqt_payload_stamp(int root, char record[256]) {
     struct stat st;
-    if (fstatat(root, "native.so", &st, AT_SYMLINK_NOFOLLOW) || !S_ISREG(st.st_mode)
+    if (fstatat(root, "@PAYLOAD_FILENAME@", &st, AT_SYMLINK_NOFOLLOW) || !S_ISREG(st.st_mode)
         || st.st_uid != getuid() || st.st_size != @ELF_SIZE@ || (st.st_mode & 0777) != 0500) return 0;
     snprintf(record, 256, "%s %llu %llu %llu %llu %lld %ld\n", bqt_payload_id,
              (unsigned long long)st.st_dev, (unsigned long long)st.st_ino, (unsigned long long)st.st_size,
-             (unsigned long long)st.st_mode, (long long)st.st_mtim.tv_sec, (long)st.st_mtim.tv_nsec);
+             (unsigned long long)st.st_mode, (long long)st.@STAT_MTIME@.tv_sec, (long)st.@STAT_MTIME@.tv_nsec);
     return 1;
 }
 
 // Decodes the payload into a new file and commits it by rename.
 static const char *bqt_decode_payload(int root, const char *entry) {
+#ifdef BQT_DARWIN_TEMPLATE
+    void *zlib = dlopen("/usr/lib/libz.1.dylib", RTLD_NOW | RTLD_LOCAL);
+#else // BQT_DARWIN_TEMPLATE
     // Qt's Linux runtime already depends on zlib. Resolve it dynamically so
     // the consumer still builds with only Bend's ordinary C dependencies.
     void *zlib = dlopen("libz.so.1", RTLD_NOW | RTLD_LOCAL);
+#endif // BQT_DARWIN_TEMPLATE
     if (!zlib) return dlerror();
     int (*inflate_bytes)(unsigned char *, unsigned long *, const unsigned char *, unsigned long);
     void *symbol = dlsym(zlib, "uncompress");
@@ -98,13 +106,24 @@ static const char *bqt_decode_payload(int root, const char *entry) {
     free(compressed);
     dlclose(zlib);
     if (!error && fchmod(fd, 0500)) error = bqt_cache_fail("native module mode", entry);
+#ifdef BQT_DARWIN_TEMPLATE
+    if (!error && fsync(fd)) error = bqt_cache_fail("native module sync", entry);
+#endif // BQT_DARWIN_TEMPLATE
     close(fd);
-    if (!error && renameat(root, temp, root, "native.so")) error = bqt_cache_fail("native module commit", entry);
+    if (!error && renameat(root, temp, root, "@PAYLOAD_FILENAME@")) error = bqt_cache_fail("native module commit", entry);
     if (error) unlinkat(root, temp, 0);
     return error;
 }
 
 static const char *bqt_load_payload(void) {
+#ifdef BQT_DARWIN_TEMPLATE
+    static const char *const framework_names[] = {
+// @FRAMEWORKS@
+        NULL
+    };
+    const char *framework_error = bqt_darwin_load_frameworks(framework_names);
+    if (framework_error) return framework_error;
+#endif // BQT_DARWIN_TEMPLATE
     char base[PATH_MAX], entry[PATH_MAX], record[256], path[PATH_MAX];
     int root = -1;
     const char *error = bqt_cache_base(base);
@@ -124,10 +143,14 @@ static const char *bqt_load_payload(void) {
     }
     close(root);
     if (error) return error;
-    if (snprintf(path, sizeof path, "%s/native.so", entry) >= (int)sizeof path) return "Qt cache path is too long";
+    if (snprintf(path, sizeof path, "%s/@PAYLOAD_FILENAME@", entry) >= (int)sizeof path) return "Qt cache path is too long";
     // The held entry cannot be collected, and a repair replaces the file by
     // rename, so the module stays mapped and its finalizers callable.
+#ifdef BQT_DARWIN_TEMPLATE
+    void *native = dlopen(path, RTLD_NOW | RTLD_LOCAL | RTLD_FIRST);
+#else // BQT_DARWIN_TEMPLATE
     void *native = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+#endif // BQT_DARWIN_TEMPLATE
     if (!native) return dlerror();
     void *symbol = dlsym(native, "bqt_abi_call");
     if (!symbol) return "Qt payload is missing bqt_abi_call";
