@@ -13,6 +13,7 @@ import re
 import sys
 import tempfile
 from types import SimpleNamespace
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'generator'))
@@ -318,6 +319,7 @@ def synthetic():
     cases.append('a lock cannot give two C++ functions one name')
     cases += arities_and_positions()
     cases += migrate_lock()
+    cases += partition_names()
     cases += shortest_lock_history()
     cases += callback_arities()
 
@@ -420,21 +422,42 @@ def migrate_lock():
             _, stable, repeated = run([entry(owner, f) for f in reversed(methods)], names.NameLock.load(path))
             stable.write()
             expect(repeated == got and expected == path.read_bytes(), 'Second generation changed migrated lock')
-    parts = []
+    return ['schema 1 and pre-release schema 2 migrate both native identities and preserve acknowledged removals']
+
+
+def partition_names():
+    # A member and a free operator can belong to the same class but be
+    # collected in separate modules, as with QDataStream and QtWebEngine.
+    owner = 'QPaint'
     split = [fn(owner, 'scale', [(cpp, cpp, 0, bend, '')]) for cpp, bend in [('int', 'Int32'), ('double', 'F64')]]
-    for f in split:
-        g = FakeGenerator([entry(owner, f)])
-        g.classes[owner] = {}
-        g.family_entries = []
-        parts.append(SimpleNamespace(generator=g))
-    plan = names.plan_partition_migration(parts, names.NameLock(migrate=True))
-    reverse = names.plan_partition_migration(list(reversed(parts)), names.NameLock(migrate=True))
-    expect(plan == reverse, (plan, reverse))
-    for part, expected in zip(parts, ('QPaint.scale_2_Int32', 'QPaint.scale_2_F64')):
-        _, _, scoped = run(part.generator.methods, lock=names.NameLock(migrate=True, planned=plan))
-        expect(list(scoped.values()) == [expected], scoped)
-    return ['schema 1 and pre-release schema 2 migrate both native identities and preserve acknowledged removals',
-            'overloads split across native partitions receive the same names as the complete family']
+    records = [SimpleNamespace(name=name, api={'classes': [], 'function': f}, profile={}, namespaces={})
+               for name, f in zip(('base', 'extra'), split)]
+
+    class Partition(FakeGenerator):
+        def __init__(self, api, profile, lock):
+            super().__init__([entry(owner, api['function'])])
+            self.api, self.classes, self.selected = api, {owner: {}}, [owner]
+            self.enums, self.namespaces, self.family_entries = {}, [], []
+
+        def collect(self):
+            names.assign(self, self.name_lock)
+
+        def emit(self):
+            return '', '', ''
+
+    def generate(records, lock):
+        with patch('generate.Generator', Partition), patch('callbacks.prepare'):
+            parts = module_partitions.prepare_generators(records, lock, selective=True)
+        return distribution_modules.merged_lock(parts, lock)
+
+    _, complete, public = run([entry(owner, f) for f in split])
+    expect(set(public.values()) == {'QPaint.scale_2_Int32', 'QPaint.scale_2_F64'}, public)
+    for lock in (names.NameLock(), names.NameLock(migrate=True)):
+        merged = generate(records, lock)
+        expect(merged.names == complete.names, merged.names)
+        expect(generate(reversed(records), lock).names == complete.names, 'Partition order changed names')
+        expect(generate(records, merged).names == complete.names, 'Second generation changed names')
+    return ['fresh, migrating and locked partitions use the complete overload family']
 
 
 def shortest_lock_history():

@@ -466,13 +466,13 @@ def prepare_generators(records, lock, *, selective=False, collect_only=False):
     from generate import Generator
     import callbacks
     import overload_names
-    if lock.migrate and not collect_only:
+    if not collect_only and (lock.migrate or not lock.names):
+        # A first build and a lock migration both need the complete overload
+        # family before any module can claim the bare name.
         records = list(records)
-        # The migration uses real extracted parameter/result and callback
-        # types; the resulting lock pins future full and focused builds.
         first = prepare_generators(records, lock, selective=selective, collect_only=True)
         lock = copy.copy(lock)
-        lock.planned = overload_names.plan_partition_migration(first, lock)
+        lock.planned = overload_names.plan_partition_names(first, lock)
         del first
     type_ids, argument_ids, layouts, operations, slots = {}, {}, {}, {}, {}
     parts = []

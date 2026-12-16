@@ -437,7 +437,7 @@ def _family_row(e):
                 cpp=tuple(map(cpp_token, e['cpp'])) if e.get('cpp') is not None else None)
 
 
-def plan_partition_migration(parts, lock):
+def plan_partition_names(parts, lock):
     """Allocate shared names against the union before emitting any partition.
 
     Some classes are split by module (and other modules may inherit their
