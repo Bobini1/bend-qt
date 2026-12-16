@@ -19,7 +19,7 @@ env:
   LIBGL_ALWAYS_SOFTWARE: '1'
 jobs:
   build:
-    name: Qt ${{ matrix.qt }}
+    name: Qt ${{ matrix.qt }} · Linux x64 · Build and test
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     strategy:
@@ -64,18 +64,21 @@ jobs:
 
   # Linux x86-64 uses the bundled, independently regenerated package below.
   native-612:
-    name: Qt 6.12.0 bundled package (${{ matrix.target }})
+    name: Qt 6.12.0 · ${{ matrix.platform }} · Build and test
     strategy:
       fail-fast: false
       matrix: &native-targets
         include:
           - target: linux-arm64
             runner: ubuntu-24.04-arm
+            platform: Linux ARM64
           - target: macos-x86_64
             runner: macos-26-intel
             build_runner: macos-26
+            platform: macOS x64
           - target: macos-arm64
             runner: macos-26
+            platform: macOS ARM64
     # The complete build exceeds the six-hour job limit on hosted Intel Macs.
     # Run its x86-64 toolchain under Rosetta and test the result on Intel below.
     runs-on: ${{ matrix.build_runner || matrix.runner }}
@@ -146,7 +149,7 @@ jobs:
           retention-days: 1
 
   clean-native-612:
-    name: Run bundled Qt without a kit (${{ matrix.target }})
+    name: Qt 6.12.0 · ${{ matrix.platform }} · Standalone test
     needs: native-612
     if: ${{ !cancelled() }}
     strategy:
@@ -189,7 +192,7 @@ jobs:
   # runner has. One runner generates the package that the checks below test in
   # parallel; another generates the same inputs to check determinism.
   generate-612:
-    name: Qt 6.12.0 bundled generation (linux-x86_64)
+    name: Qt 6.12.0 · Linux x64 · Build
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
@@ -242,7 +245,7 @@ jobs:
           compression-level: 0
 
   regenerate-612:
-    name: Qt 6.12.0 independent generation
+    name: Qt 6.12.0 · Linux x64 · Reproducibility
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
@@ -283,7 +286,7 @@ jobs:
           compression-level: 0
 
   check-612:
-    name: Qt 6.12.0 ${{ matrix.part }}
+    name: Qt 6.12.0 · Linux x64 · Test ${{ matrix.part }}
     needs: generate-612
     runs-on: ubuntu-24.04
     timeout-minutes: 360
@@ -350,7 +353,7 @@ jobs:
           compression-level: 0
 
   verdict-612:
-    name: Qt 6.12.0
+    name: Qt 6.12.0 · Linux x64 · Verify and package
     needs: [check-612, regenerate-612]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
