@@ -93,18 +93,27 @@ assert sorted(matrix) == sorted((name, values[0]) for name, values in expected.i
 assert set(expected) == set(package_target.TARGETS)
 canonical = workflow.split('  generate-612:\n', 1)[1].split('  regenerate-612:\n', 1)[0]
 assert 'runs-on: ' + expected[package_target.LINUX][0] in canonical
-assert 'ci-qt-native-package.py --target "$TARGET"' in workflow
-profile = ROOT / 'generator/qt612'
-build_job = workflow.split('  native-612:', 1)[1].split('  clean-native-612:', 1)[0]
-assert 'runs-on: ${{ matrix.build_runner || matrix.runner }}' in build_job
-assert re.findall(r' *- target: (\S+)\n +runner: (\S+)\n +build_runner: (\S+)', build_job) == [
+caller = workflow.split('  native-612:\n', 1)[1].split('  generate-612:\n', 1)[0]
+assert 'uses: ./.github/workflows/qt-native.yml' in caller and 'fail-fast: false' in caller
+assert 'target: ${{ matrix.target }}' in caller
+assert 'build_runner: ${{ matrix.build_runner || matrix.runner }}' in caller
+assert 'test_runner: ${{ matrix.runner }}' in caller
+assert re.findall(r' *- target: (\S+)\n +runner: (\S+)\n +build_runner: (\S+)', caller) == [
     ('macos-x86_64', 'macos-26-intel', 'macos-26')]
+native = (ROOT / '.github/workflows/qt-native.yml').read_text()
+assert '  workflow_call:' in native
+build_job, clean_job = native.split('  build:\n', 1)[1].split('  standalone:\n', 1)
+assert 'ci-qt-native-package.py --target "$TARGET"' in build_job
+assert 'runs-on: ${{ inputs.build_runner }}' in build_job
 assert "'/usr/bin/arch -x86_64 /bin/bash -eo pipefail {0}'" in build_job
-assert "architecture: ${{ matrix.target == 'macos-x86_64' && 'x64' || '' }}" in build_job
-clean_job = workflow.split('  clean-native-612:', 1)[1].split('  generate-612:', 1)[0]
-assert 'matrix: *native-targets' in clean_job and 'check-qt-target-bundle.py' in clean_job
-assert 'runs-on: ${{ matrix.runner }}' in clean_job
+assert "architecture: ${{ inputs.target == 'macos-x86_64' && 'x64' || '' }}" in build_job
+# Keep the default success condition so a cancelled build cannot trigger a download.
+assert '    needs: build\n' in clean_job and not re.search(r'^    if:', clean_job, re.M)
+assert 'runs-on: ${{ inputs.test_runner }}' in clean_job
+assert 'check-qt-target-bundle.py' in clean_job
+assert all('name: qt-consumer-${{ inputs.target }}' in job for job in (build_job, clean_job))
 assert '--runtime-only' in clean_job and 'setup-qt-target' not in clean_job
+profile = ROOT / 'generator/qt612'
 dirs, locks = set(), set()
 for target, (_, system, machine) in expected.items():
     directory = 'qt612' if target == 'linux-x86_64' else 'qt612-' + target

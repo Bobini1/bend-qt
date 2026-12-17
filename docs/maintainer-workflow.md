@@ -65,7 +65,7 @@ directory. If you change how the script runs or resumes stages, run
 
 ## Continuous integration
 
-Every push to `main` and every pull request runs two workflows. **Checks** runs the
+Every push to `master` and every pull request runs two workflows. **Checks** runs the
 setup examples, proofs and CI configuration tests. **Qt builds** compiles the packages
 and tests imports through a temporary BendHub registry. Both support manual runs.
 [Checks workflow](../.github/workflows/checks.yml) · [Qt builds workflow](../.github/workflows/qt-builds.yml)
@@ -73,7 +73,7 @@ and tests imports through a temporary BendHub registry. Both support manual runs
 | Package | What CI verifies |
 | --- | --- |
 | Qt 6.12.0, Linux x86-64 | Seven jobs test the bundled package. An independent build must produce the same digest. The final job checks each test receipt against the package, test sources and options. |
-| Qt 6.12.0, Linux ARM64 and both Macs | Each build imports the complete package into an empty Hub cache, compiles a consumer and checks its CPU architecture. A fresh runner with the target CPU runs the Widgets, signal and QML checks. The Intel build uses x86-64 tools under Rosetta and the consumer runs on Intel hardware. |
+| Qt 6.12.0, Linux ARM64 and both Macs | Each [native build](../.github/workflows/qt-native.yml) imports the complete package into an empty Hub cache, compiles a consumer and checks its CPU architecture. Once that build succeeds, a fresh runner with the target CPU runs the Widgets, signal and QML checks. The Intel build uses x86-64 tools under Rosetta and the consumer runs on Intel hardware. |
 | Qt 6.10.3 and 6.11.3, Linux x86-64 | Each job builds and runs Core, mixed-module and QML programs and checks callbacks, models and protected getters against its Qt version. |
 
 Open the run for your commit to download the package or inspect a failed job's logs.
