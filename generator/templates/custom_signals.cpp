@@ -401,11 +401,20 @@ struct Snapshot {
         return true;
     }
 };
+// Both 3D modules expose their mutable texture array by pointer. Match the
+// exact native signature, then use an owning list for the Bend descriptor.
+static bool texture_notification(const QMetaMethod &method) {
+    return method.methodType() == QMetaMethod::Signal && method.name() == "textureDataChanged"
+        && qstrcmp(method.enclosingMetaObject()->className(), "QCustom3DVolume") == 0
+        && method.parameterCount() == 1
+        && method.parameterMetaType(0) == QMetaType::fromType<QList<uchar> *>();
+}
 class Receiver final {
     Declaration declaration;
     std::vector<QMetaType> metatypes;
     uint32_t id, handler, sender;
     uint32_t mode;
+    bool copy_texture;
 public:
     void invoke(void **arguments) const noexcept {
         // Copy immutable state before a synchronous Bend handler disconnects.
@@ -419,6 +428,13 @@ public:
                 // A reference parameter's slot holds the object itself; its
                 // descriptor's value is the pointer to it.
                 const void *source = arguments[i + 1];
+                if (copy_texture) {
+                    // Copy while Qt is emitting. A subsequent update can mutate
+                    // the array in place or delete it before queued delivery.
+                    const auto *bytes = *static_cast<QList<uchar> *const *>(source);
+                    snapshot.values.push_back(QVariant::fromValue(bytes ? *bytes : QList<uchar>{}));
+                    continue;
+                }
                 const void *pointer = source;
                 if (declaration.references[i]) source = &pointer;
                 snapshot.values.push_back(native_owned_snapshot(type.id() == QMetaType::QVariant
@@ -466,8 +482,8 @@ public:
           catch (const std::system_error &error) { callback_signal_error(connection_id, error.code().value()); }
           catch (...) { callback_signal_error(connection_id, EFAULT); }
     }
-    Receiver(Declaration value, uint32_t connection, uint32_t function, uint32_t object, uint32_t type)
-        : declaration(std::move(value)), id(connection), handler(function), sender(object), mode(type) {
+    Receiver(Declaration value, uint32_t connection, uint32_t function, uint32_t object, uint32_t type, bool texture)
+        : declaration(std::move(value)), id(connection), handler(function), sender(object), mode(type), copy_texture(texture) {
         metatypes.reserve(declaration.types.size());
         for (int argument : declaration.types) metatypes.push_back(meta_type(argument));
     }
@@ -497,6 +513,8 @@ static bool create(BqtRequest *r) {
 }
 static bool matches(const QMetaMethod &method, const Declaration &declaration) {
     if (method.parameterCount() != int(declaration.types.size())) return false;
+    if (texture_notification(method))
+        return meta_type(declaration.types[0]) == QMetaType::fromType<QList<uchar>>();
     for (size_t i = 0; i < declaration.types.size(); ++i) {
         if (declaration.references[i]) {
             if (QMetaObject::normalizedType(method.parameterTypeName(int(i)).constData()) != declaration.spellings[qsizetype(i)]) return false;
@@ -596,7 +614,7 @@ static bool connect_common(BqtRequest *r, bool typed) {
     auto *context = new QObject;
     connection(guard.id)->context = context;
     auto made = QMetaObject::connect(object, *method, context,
-        Receiver(*signal, guard.id, handler, r->self, type),
+        Receiver(*signal, guard.id, handler, r->self, type, texture_notification(*method)),
         Qt::ConnectionType(uint32_t(Qt::DirectConnection) | (type & uint32_t(Qt::SingleShotConnection))));
     if (!made) return fail(r, EINVAL, "Cannot connect the Bend signal handler");
     connection(guard.id)->connection = new QMetaObject::Connection(made);
@@ -628,6 +646,8 @@ static bool connect_member(BqtRequest *r) {
     if (!destination) return true;
     auto method = find_member(r, receiver->metaObject(), *destination, kind != 0);
     if (!method) return true;
+    if (texture_notification(*method) || (texture_notification(*signal) && !destination->types.empty()))
+        return fail(r, ENOTSUP, "Use a Bend handler to copy the volume texture data");
     if (destination->types.size() > declaration_value->types.size())
         return fail(r, EINVAL, "Signal and destination argument counts are incompatible");
     for (size_t i = 0; i < destination->types.size(); ++i)
@@ -642,7 +662,7 @@ static bool connect_member(BqtRequest *r) {
     // resolve ambiguous unqualified names. Qt owns this array on success.
     auto argument_types = std::make_unique<int[]>(declaration_value->types.size() + 1);
     for (size_t i = 0; i < declaration_value->types.size(); ++i)
-        argument_types[i] = meta_type(declaration_value->types[i]).id();
+        argument_types[i] = texture_notification(*signal) ? signal->parameterMetaType(int(i)).id() : meta_type(declaration_value->types[i]).id();
     const auto made = QMetaObject::connect(sender, signal->methodIndex(), receiver, method->methodIndex(), int(type), argument_types.get());
     if (!made) return fail(r, (type & uint32_t(Qt::UniqueConnection)) ? EEXIST : EINVAL, "Qt rejected the signal destination connection");
     argument_types.release();
@@ -675,6 +695,7 @@ static bool emit_signal(BqtRequest *r) {
     auto method = find_member(r, object->metaObject(), *signal, true);
     if (!method) return true;
     if (reserved_emission(*method)) return fail(r, EPERM, "The runtime observes this Qt signal, so Bend cannot emit it");
+    if (texture_notification(*method)) return fail(r, EPERM, "Use setTextureData to change the volume's native storage");
     const auto &wire = r->arguments[1];
     if (!wire_shape(r, wire, 2, signal->types.size())) return true;
     std::vector<QVariant> values;

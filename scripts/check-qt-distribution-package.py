@@ -155,6 +155,17 @@ def check_ownership_notes(source):
         if not re.search(r'^# Ownership: ' + contract + r'[^\n]*\ndef ' + re.escape(name) + r'\(', source, re.M):
             raise ValueError(f'Missing {contract} ownership contract on {name}')
 
+def check_visualization_coverage(coverage):
+    modules = {part['name']: part['coverage'] for part in coverage['native_modules']}
+    for name in ('Charts', 'DataVisualization', 'Graphs'):
+        if name not in modules or not modules[name]['generated']:
+            raise ValueError(f'Missing generated bindings for {name}')
+        exclusions = modules[name]['native_coverage']['unique_exclusions']
+        gaps = [item['owner'] + '.' + item['signature'] for item in exclusions if item['category'] == 'binding_gap']
+        if gaps:
+            raise ValueError(f'Unbound Qt signatures in {name}: {gaps}')
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--package',type=Path,default=ROOT/'packages/qt612')
@@ -170,6 +181,8 @@ def main():
     check_ownership_notes((package / 'qt.bend').read_text())
     if coverage['minimum_qt']!=profile['minimum_qt'] or coverage['minimum_qt']!=installed_version(args.qt_root):
         raise ValueError('The package, profile and runtime must name the same Qt release')
+    if coverage['minimum_qt'] == '6.12.0':
+        check_visualization_coverage(coverage)
     modules=coverage['native_payload'].get('modules')
     manifest=coverage.get('bundled_runtime')
     if not modules or not manifest: raise ValueError('A release needs selective native payloads and a bundled runtime')

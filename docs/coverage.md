@@ -74,6 +74,17 @@ handle. Mutation then fails with `EPERM` until a mutable native getter
 establishes a writable alias. A pure upcast preserves that restriction.
 [Ownership](../tests/qt612/ownership.bend)
 
+Chart series own their sets and slices after a successful append or insert.
+Use `take` to get ownership back. A graph's `releaseAxis`, `releaseTheme`,
+`releaseInputHandler` and `releaseCustomItem` also return ownership to the caller.
+On Linux, use a window platform such as X11 or Wayland for the legacy 3D graphs.
+Qt's `offscreen` plugin can crash during construction. [Charts and 3D graphs](../scripts/fixtures/legacy-charts.bend)
+
+`QBarDataProxy.rowAt` returns a copy. Both versions of `QCustom3DVolume` copy
+texture bytes into Bend lists, including for queued `textureDataChanged` handlers.
+Use `setTextureData` to trigger the notification. Direct emission and forwarding
+the native pointer to another slot are unsupported. [Texture snapshots](../tests/qt612/volume-data.bend)
+
 Memory views follow their native backing. A mapped GPU buffer can expire when
 the frame ends. The binding excludes opaque video sampler formats and native
 planes whose backing storage it cannot identify. [Video buffers](../scripts/fixtures/video-buffers.bend)

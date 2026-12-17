@@ -1911,19 +1911,21 @@ def main():
         selection = json.loads((args.work / 'suite-inputs.json').read_text())
         selection['fixture_signal_codecs'] = sorted(included)
         (args.work / 'suite-inputs.json').write_text(json.dumps(selection, indent=2) + '\n')
-    if args.complete_module:
-        packages_to_check = {'PySide6.' + module for module in args.complete_module}
-        module_classes = {c['name'] for c in api['classes'] if c['package'] in packages_to_check}
+    # qualify() rewrites the generator's class keys, leaving the input API
+    # untouched. Use those same keys for selection, coverage and the receipt.
+    complete = {module: {name for name, cls in generator.classes.items()
+                         if cls.get('package') == 'PySide6.' + module}
+                for module in args.complete_module}
+    complete_classes = set().union(*complete.values())
+    if complete:
         (args.work / 'module-coverage.json').write_text(json.dumps(dict(
             modules=args.complete_module,
-            classes=sorted(module_classes),
-            generated=[dict(name=m['bend_name'], signature=m['function']['signature'], arguments=[a['bend'] for a in m['args']], result=m['return']['bend']) for m in generator.methods if m['class'] in module_classes],
-            excluded=[e for e in generator.excluded if e['class'] in module_classes]), indent=2) + '\n')
+            classes=sorted(complete_classes),
+            generated=[dict(name=m['bend_name'], signature=m['function']['signature'], arguments=[a['bend'] for a in m['args']], result=m['return']['bend']) for m in generator.methods if m['class'] in complete_classes],
+            excluded=[e for e in generator.excluded if e['class'] in complete_classes]), indent=2) + '\n')
     named = set(re.findall(r'Qt\.([A-Za-z0-9_.]+)', sources))
     import convenience_apis
     named.update(convenience_apis.dependencies(generator, named))
-    complete_packages = {'PySide6.' + module for module in args.complete_module}
-    complete_classes = {c['name'] for c in api['classes'] if c['package'] in complete_packages}
     generator.methods = [m for m in generator.methods if m['bend_name'] in named or m['class'] in complete_classes or
                          (args.rhi and m['class'].startswith('QRhi'))]
     callbacks.prepare(generator)
@@ -1950,7 +1952,11 @@ def main():
     selection = json.loads((args.work / 'suite-inputs.json').read_text())
     selection['fixture_proxy_classes'] = [c['name'] for c in generator.callback_classes]
     selection['complete_modules'] = args.complete_module
-    selection['complete_module_methods'] = {module: sum(m['class'] in {c['name'] for c in api['classes'] if c['package'] == 'PySide6.' + module} for m in generator.methods) for module in args.complete_module}
+    selection['complete_module_methods'] = {module: sum(m['class'] in classes for m in generator.methods)
+                                            for module, classes in complete.items()}
+    for module, count in selection['complete_module_methods'].items():
+        if not count:
+            raise ValueError(f'No methods selected for requested complete module {module}')
     (args.work / 'suite-inputs.json').write_text(json.dumps(selection, indent=2) + '\n')
 
     shader_path = None

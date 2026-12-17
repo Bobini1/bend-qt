@@ -5,33 +5,79 @@ after that test, and retention reservations happen before calling into Qt.
 """
 
 
+def member_lists(g, owner):
+    """Public collection getters and their native element types."""
+    for f in g.classes[owner]['functions']:
+        result = f['return']
+        if (f['public'] and not f['removed'] and not f['arguments'] and result['name'] == 'QList'
+                and len(result['instantiations']) == 1):
+            item = result['instantiations'][0]
+            if item['pointers'] == 1:
+                yield f['name'], item['name']
+
+
+def chart_series(g, owner):
+    """Match take(T*) to the series' public list of T* in the extracted API."""
+    if not owner.startswith('Charts::') or not owner.endswith('Series'):
+        return None
+    taken = {f['arguments'][0]['type']['name'] for f in g.classes[owner]['functions']
+             if f['name'] == 'take' and f['public'] and not f['removed'] and len(f['arguments']) == 1
+             and f['arguments'][0]['type']['pointers'] == 1}
+    return next(((target, getter) for getter, target in member_lists(g, owner) if target in taken), None)
+
+
+GRAPH_OWNERS = ('Q3DGraphsWidgetItem', 'DataVisualization::QAbstract3DGraph')
+CHARTS = ('Charts::QChart', 'Charts::QPolarChart')
+
+
+def graph_axes(g, owner):
+    # The concrete 3D graphs declare their own axis types. Discover the
+    # collection on each graph instead of enumerating bars, scatter, etc.
+    return (any(base in GRAPH_OWNERS for base in g.classes[owner]['bases'])
+            and 'axes' in dict(member_lists(g, owner)))
+
+
 def policy(g, name, f, args):
     from retention import _group
     declaring, method = f['declaring_class'], f['name']
     spec = None
+    series = chart_series(g, declaring) if method in ('append', 'insert', 'take', 'remove', 'clear') else None
+    if series:
+        target, getter = series
+        # QPieSeries also has a factory append(label, value) returning a new slice.
+        if not args or args[-1].get('name') == target or (args[-1]['kind'] == 'list'
+                and args[-1]['children'][0].get('name') == target):
+            spec = (target, getter, 'add' if method in ('append', 'insert') else 'take' if method == 'take' else 'delete')
+    if declaring in CHARTS and method in ('addAxis', 'removeAxis', 'setAxisX', 'setAxisY', 'createDefaultAxes'):
+        spec = ('Charts::QAbstractAxis', 'axes', 'take' if method == 'removeAxis' else 'add' if args else 'delete')
     if declaring == 'QBarSeries' and method in ('append', 'insert', 'replace', 'take', 'remove', 'removeMultiple', 'clear'):
         spec = ('QBarSet', 'barSets', 'add' if method in ('append', 'insert', 'replace') else 'take' if method == 'take' else 'delete')
     if declaring == 'Qt3DCore::QAspectEngine' and method in ('registerAspect', 'unregisterAspect'):
         if args and args[0].get('name') == 'Qt3DCore::QAbstractAspect':
             spec = ('Qt3DCore::QAbstractAspect', 'aspects', 'add' if method == 'registerAspect' else 'delete')
-    if declaring in ('Q3DBarsWidgetItem', 'Q3DScatterWidgetItem', 'Q3DSurfaceWidgetItem'):
-        if method in ('addAxis', 'releaseAxis', 'setRowAxis', 'setColumnAxis', 'setValueAxis', 'setAxisX', 'setAxisY', 'setAxisZ'):
-            spec = (args[0]['name'], 'axes', 'take' if method == 'releaseAxis' else 'add')
-    if declaring == 'Q3DGraphsWidgetItem':
-        if method in ('addTheme', 'releaseTheme', 'setActiveTheme'):
-            spec = ('QGraphsTheme', 'themes', 'take' if method == 'releaseTheme' else 'add')
-        if method in ('addCustomItem', 'releaseCustomItem', 'removeCustomItem', 'removeCustomItems', 'removeCustomItemAt'):
-            spec = ('QCustom3DItem', 'customItems', 'take' if method == 'releaseCustomItem' else 'add' if method == 'addCustomItem' else 'delete')
+    if method in ('addAxis', 'releaseAxis', 'setRowAxis', 'setColumnAxis', 'setValueAxis',
+                  'setAxisX', 'setAxisY', 'setAxisZ') and graph_axes(g, declaring):
+        spec = (args[0]['name'], 'axes', 'take' if method == 'releaseAxis' else 'add')
+    if declaring in GRAPH_OWNERS:
+        for stem, getter in (('InputHandler', 'inputHandlers'), ('Theme', 'themes'), ('CustomItem', 'customItems')):
+            if method in ('add' + stem, 'release' + stem, 'setActive' + stem):
+                spec = (args[0]['name'], getter, 'take' if method.startswith('release') else 'add')
+        if method in ('removeCustomItem', 'removeCustomItems', 'removeCustomItemAt'):
+            spec = (dict(member_lists(g, declaring))['customItems'], 'customItems', 'delete')
     if spec:
         target, getter, operation = spec
         indices = [i for i, a in enumerate(args) if a.get('name') == target or
                    (a['kind'] == 'list' and a.get('children') and a['children'][0].get('name') == target)]
         index = indices[-1] if indices else None
-        group = _group(g, declaring, target, f'owner->{getter}().contains(target)', declaring + '.' + getter,
+        # A collection has one observer, including when a setter accepts a
+        # subclass (the same axes() holds both category and value axes).
+        element = dict(member_lists(g, declaring)).get(getter, target)
+        group = _group(g, declaring, element, f'owner->{getter}().contains(target)', declaring + '.' + getter,
                        index, bulk=index is not None and args[index]['kind'] == 'list')
         return dict(kind='owning_collection', group=group, getter=getter, operation=operation,
-                    returns_bool=f['return']['name'] == 'bool', index_check=declaring == 'QBarSeries' and method == 'insert',
-                    detach_parent=declaring == 'QBarSeries', nullable=method.startswith('set'),
+                    returns_bool=f['return']['name'] == 'bool', index_check=method == 'insert',
+                    detach_parent=bool(series) or declaring == 'QBarSeries', chart_series=bool(series),
+                    nullable=method.startswith('set') and declaring not in CHARTS,
                     replacement=declaring == 'QBarSeries' and method == 'replace')
     if declaring == 'QUndoStack' and method in ('push', 'undo', 'redo', 'setIndex', 'clear', 'beginMacro', 'endMacro'):
         return dict(kind='undo_stack', push=method == 'push')
@@ -63,7 +109,14 @@ def before(g, m, p):
         lines = ['if (!native_children_idle(r, r->self)) return true;']
         if p['index_check']:
             index = g.argument(m['args'][0], 0)[1]
-            lines += [f'if ({index} < 0 || {index} > self->count()) return fail(r, EINVAL, "Bar-set insertion index is outside the series");']
+            lines += [f'if ({index} < 0 || {index} > self->count()) return fail(r, EINVAL, "Insertion index is outside the series");']
+        f = m['function']
+        if f['declaring_class'] in CHARTS and f['name'] in ('setAxisX', 'setAxisY'):
+            # Qt deletes every previous axis of this orientation before attaching
+            # the supplied one. Never pass an axis that Qt is about to delete.
+            orientation = 'Horizontal' if f['name'] == 'setAxisX' else 'Vertical'
+            lines += ['if (a1 && !self->series().contains(a1)) return fail(r, EINVAL, "Series does not belong to this chart");',
+                      f'if (static_cast<Charts::QChart *>(self)->axes(Qt::{orientation}, a1).contains(a0)) return fail(r, EINVAL, "Axis replacement would delete its input");']
         if i is None:
             return lines
         values = f'*a{i}' if group['bulk'] else f'std::initializer_list<decltype(a{i})>{{a{i}}}'
@@ -80,6 +133,8 @@ def before(g, m, p):
         if operation == 'add':
             lines += ['    if (!can_adopt(r, self, value)) return true;',
                       f'    if (!retention_batch.add(r, r->self, {group["slot"]}, id, {group["accessor"]})) return true;']
+            if p['chart_series']:
+                lines += ['    if (value->parent() && value->parent() != self) return fail(r, EBUSY, "Detach the series member from its parent first");']
             if p['replacement']:
                 lines += [f'    if (self->{p["getter"]}().contains(value)) return fail(r, EBUSY, "Replacement must not reuse a member that Qt will delete");']
         elif operation == 'take':
@@ -122,15 +177,21 @@ def before(g, m, p):
 
 def before_result(g, m):
     declaring, method = m['function']['declaring_class'], m['function']['name']
-    if ((declaring == 'QBarSeries' and method == 'barSets') or
+    series = chart_series(g, declaring)
+    if ((series and method == series[1]) or
+            (declaring in CHARTS and method in ('axes', 'axisX', 'axisY')) or
+            (declaring == 'QBarSeries' and method == 'barSets') or
             (declaring == 'Qt3DCore::QAspectEngine' and method == 'aspects') or
-            (declaring in ('Q3DBarsWidgetItem', 'Q3DScatterWidgetItem', 'Q3DSurfaceWidgetItem') and
-             method in ('axes', 'axisX', 'axisY', 'axisZ', 'valueAxis', 'rowAxis', 'columnAxis')) or
-            (declaring == 'Q3DGraphsWidgetItem' and method in ('themes', 'activeTheme', 'customItems'))):
+            (method in ('axes', 'axisX', 'axisY', 'axisZ', 'valueAxis', 'rowAxis', 'columnAxis')
+             and graph_axes(g, declaring)) or
+            (declaring in GRAPH_OWNERS and method in ('themes', 'activeTheme', 'customItems', 'inputHandlers', 'activeInputHandler'))):
         ret = m.get('native_return', m['return'])
         item = ret['children'][0] if ret['kind'] == 'list' else ret
         values = 'returned' if ret['kind'] == 'list' else 'std::initializer_list<decltype(returned)>{returned}'
-        return [f'for (auto *value : {values}) {{',
+        # QChart::axes(orientation, series) queries the series even if it
+        # belongs to another chart. Only claim axes actually on this chart.
+        membership = ['    if (!self->axes().contains(value)) continue;'] if declaring in CHARTS else []
+        return [f'for (auto *value : {values}) {{', *membership,
                 f'    uint32_t id = borrow(r, value, {g.ids[item["name"]]});',
                 '    if (r->error || !set_native_owner(r, id, r->self)) return true;', '}']
     return None
@@ -149,6 +210,14 @@ def after(g, m, p):
         if operation == 'add':
             lines += ['if (!retention_batch.finish(r)) return true;',
                       'for (auto id : native_collection_ids) if (!set_native_owner(r, id, r->self)) return true;']
+            if p['chart_series']:
+                # Some bulk/insert paths leave the member parentless, even
+                # though the series takes ownership just as for single append.
+                lines += ['for (auto id : native_collection_ids) {',
+                          '    auto *e = entry(id);',
+                          '    if (!e) return fail(r, ESTALE, "Series member was destroyed during insertion");',
+                          '    if (!e->object->parent()) e->object->setParent(self);', '}',
+                          'reconcile_parents();']
         else:
             if p['detach_parent']:
                 lines += ['for (auto id : native_collection_ids) {',

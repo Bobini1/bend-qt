@@ -1,8 +1,11 @@
 """Owning list snapshots and checked image planes for QCustom3DVolume."""
 
 
+VOLUMES = {'QCustom3DVolume', 'DataVisualization::QCustom3DVolume'}
+
+
 def handles(f):
-    if f['declaring_class'] != 'QCustom3DVolume':
+    if f['declaring_class'] not in VOLUMES:
         return False
     return (f['name'] in ('textureData', 'createTextureData') or
             (f['constructor'] and len(f['arguments']) > 1) or
@@ -46,9 +49,10 @@ def method_case(g, m):
     f = m['function']
     if not handles(f):
         return None
+    owner = f['declaring_class']
     lines = ['NativeCallScope scope;']
     if not f['constructor']:
-        lines += [f'auto *self = get<QCustom3DVolume>(r, r->self, {g.ids["QCustom3DVolume"]}, false, {str(not f["const"]).lower()});']
+        lines += [f'auto *self = get<{owner}>(r, r->self, {g.ids[owner]}, false, {str(not f["const"]).lower()});']
     arguments = []
     for i, t in enumerate(m['args']):
         before, value = g.argument(t, i)
@@ -65,9 +69,9 @@ def method_case(g, m):
         lines += [f'if (!volume_data_extent(r, {arguments[3]}, {arguments[4]}, {arguments[5]}, {arguments[7]}, ({data}).size())) return true;',
                   f'auto data = std::make_unique<QList<uchar>>({data});']
         arguments[6] = 'nullptr'
-        lines += [f'auto value = std::make_unique<QCustom3DVolume>(' + ', '.join(arguments) + ');',
+        lines += [f'auto value = std::make_unique<{owner}>(' + ', '.join(arguments) + ');',
                   'value->setTextureData(data.release());',
-                  f'r->result.word = own(r, value.release(), {g.ids["QCustom3DVolume"]});',
+                  f'r->result.word = own(r, value.release(), {g.ids[owner]});',
                   'r->result.owned_handle = r->result.word;']
     elif f['name'] == 'setTextureData':
         lines += [f'if (!volume_data_extent(r, self->textureWidth(), self->textureHeight(), self->textureDepth(), self->textureFormat(), ({arguments[0]}).size())) return true;',
@@ -107,7 +111,7 @@ def method_case(g, m):
 
 def override_before(g, f, inputs, expressions):
     """Prepare native-owned storage without handing it to a throwing constructor."""
-    if f['declaring_class'] != 'QCustom3DVolume' or not f['constructor'] or len(inputs) <= 6:
+    if f['declaring_class'] not in VOLUMES or not f['constructor'] or len(inputs) <= 6:
         return []
     source = expressions[6]
     lines = ['for (size_t i = 0; i < r->arguments[7].count; ++i)',
@@ -119,13 +123,13 @@ def override_before(g, f, inputs, expressions):
 
 
 def override_after(f, inputs):
-    if f['declaring_class'] == 'QCustom3DVolume' and f['constructor'] and len(inputs) > 6:
+    if f['declaring_class'] in VOLUMES and f['constructor'] and len(inputs) > 6:
         return ['value->setTextureData(copied_volume_data.release());']
     return []
 
 
 def cpp(g):
-    if 'QCustom3DVolume' not in g.ids:
+    if not VOLUMES.intersection(g.ids):
         return ''
     return '''
 static bool volume_data_extent(BqtRequest *r, int width, int height, int depth, QImage::Format format, qsizetype count) {

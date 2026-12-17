@@ -63,6 +63,13 @@ def argument(g, f, index):
     source = a['type']
     if source['reference'] == 2:
         raise ValueError('A signal cannot pass an rvalue reference')
+    if f['minimal_signature'] == 'textureDataChanged(QList<uchar>*)':
+        import volume_data
+        if f['declaring_class'] in volume_data.VOLUMES:
+            # Receiver copies the pointed-to bytes before dispatch, including
+            # queued deliveries. The descriptor uses the owning list codec.
+            t = volume_data.byte_list(g)
+            return normalized(native_type(t)), t
     cls = g.classes.get(source['name'])
     identity = cls and (cls['qobject'] or cls.get('native_object'))
     borrowed = cls and not identity and cls.get('value') and source['name'] in g.ids

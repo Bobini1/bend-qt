@@ -98,6 +98,7 @@ EXAMPLES = {
     'native-platform': 'QT612_NATIVE_PLATFORM_OK',
     'byte-iterators': 'QT612_BYTE_ITERATORS_OK',
     'volume-data': 'QT612_VOLUME_DATA_OK',
+    'legacy-charts': 'QT612_LEGACY_CHARTS_OK',
     'native-interop': 'QT612_NATIVE_INTEROP_OK',
     'url-handlers': 'QT612_URL_HANDLERS_OK',
     'state-properties': 'QT612_STATE_PROPERTIES_OK',
@@ -371,11 +372,14 @@ def check_package(package_dir, programs, env, runtimes, output, jobs=1, bundle=F
                     command = [str(executable), *arguments, "+RTS", "--threads", "2"]
                     if name == 'dbus':
                         command = ['dbus-run-session', '--', *command]
-                    if name in ('scenegraph-material-render', 'scenegraph-material-instances'):
+                    if platform.system() == 'Linux' and name in ('scenegraph-material-render', 'scenegraph-material-instances', 'legacy-charts'):
                         command = ['bash', str(ROOT / 'scripts/run-qt-render-check.sh'), *command]
                     label = hashlib.sha256(str(qt).encode()).hexdigest()[:8]
                     runtime_environment = qt_environment(env, qt, bundled_runtime=bundled_runtime)
                     overrides = (runtime_overrides or {}).get(name, {})
+                    if name == 'legacy-charts' and platform.system() == 'Linux':
+                        # QAbstract3DGraph creates a real OpenGL window.
+                        overrides = dict(QT_QPA_PLATFORM='xcb', LIBGL_ALWAYS_SOFTWARE='1') | overrides
                     runtime_environment.update(overrides)
                     tested = capture(command, runtime_environment, consumer,
                                      output / f"{name}-{label}.log", 300)
@@ -568,7 +572,7 @@ def consumers(c):
     programs = []
     for name, marker in EXAMPLES.items():
         if not args.example or name in args.example:
-            directory = 'scripts/fixtures' if name == 'target-callbacks' else 'tests/qt612'
+            directory = 'scripts/fixtures' if name in ('target-callbacks', 'legacy-charts') else 'tests/qt612'
             programs.append((name, (ROOT / directory / (name + '.bend')).read_text(), marker))
     receipt = check_package(package, programs, env, c.runtimes, OUT, jobs=args.jobs, bundle=args.bundle,
                             full_distribution=True)

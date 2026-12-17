@@ -183,7 +183,7 @@ def index_bounds(f):
                      'QBluetoothServiceInfo::Alternative', 'QBluetoothServiceInfo::Sequence', 'QItemSelection', 'QNdefMessage',
                      'QModelRoleDataSpan'):
             return {0: 'self->size()'}
-        if owner in ('QBarSet', 'QDir'):
+        if owner in ('QBarSet', 'Charts::QBarSet', 'Charts::QBoxSet', 'QDir'):
             return {0: 'self->count()'}
         if owner == 'QIPv6Address':
             return {0: '16'}
@@ -297,6 +297,11 @@ def policies(f):
             continue
         if not t['const'] and t['name'] in VALUE_OUTPUTS.get((owner, method), ()):
             result[i] = {'output_pointer': True}
+            continue
+        # QAbstract3DGraph copies the optional format into its QWindow.
+        if (owner.startswith('DataVisualization::') and f['constructor'] and
+                t['name'] == 'QSurfaceFormat' and t['const'] and a.get('native_default') == 'nullptr'):
+            result[i] = {'value_pointer': True, 'nullable': True}
             continue
         if t['name'] in VALUE_INPUTS.get((owner, method), ()):
             result[i] = {'value_pointer': True, 'nullable': a.get('native_default') == 'nullptr'}

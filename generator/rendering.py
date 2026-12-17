@@ -18,6 +18,18 @@ def emit(g):
 
 def before_call(g, m):
     owner = m['function']['declaring_class']
+    graph = 'DataVisualization::QAbstract3DGraph'
+    if owner == graph or (owner.startswith('DataVisualization::') and graph in g.all_bases(owner)):
+        if m['function']['constructor']:
+            # With GLX available the offscreen plugin can create a context
+            # but crash inside Qt's renderer during window initialization.
+            return ['#if defined(Q_OS_LINUX)',
+                    'if (QGuiApplication::platformName() == QStringLiteral("offscreen"))',
+                    '    return fail(r, ENOTSUP, "Qt Data Visualization needs a window platform such as xcb or wayland");',
+                    '#endif']
+        if not m['function']['static'] and m['function']['name'] != 'hasContext':
+            # Qt returns early on GL failure, leaving the controller null.
+            return ['if (!self->hasContext()) return fail(r, ENODEV, "3D graph initialization requires an OpenGL context");']
     if owner == 'QSGRendererInterface':
         return []  # Resource queries have their own render guard; API queries are always available.
     if owner.startswith('QSG') or owner in ('QQuickFramebufferObject::Renderer', 'QQuickRhiItemRenderer', 'QCanvasPainterItemRenderer'):

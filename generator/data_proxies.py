@@ -8,7 +8,7 @@ FAMILIES = {
     'QBarDataProxy': ('QBarDataItem', 'QBarDataArray'),
     'QSurfaceDataProxy': ('QSurfaceDataItem', 'QSurfaceDataArray'),
 }
-METHODS = {'array', 'itemAt', 'resetArray', 'addItem', 'addItems', 'insertItem',
+METHODS = {'array', 'rowAt', 'itemAt', 'resetArray', 'addItem', 'addItems', 'insertItem',
            'insertItems', 'setItem', 'setItems', 'addRow', 'addRows', 'insertRow',
            'insertRows', 'setRow', 'setRows'}
 
@@ -59,7 +59,7 @@ def parameters(g, f):
 
 
 def adapt(g, f):
-    if handles(g, f) and f['name'] in ('array', 'itemAt'):
+    if handles(g, f) and f['name'] in ('array', 'rowAt', 'itemAt'):
         return copied(g, f, f['return'])
     return None
 
@@ -84,6 +84,8 @@ def method_case(g, m):
                   'if (start < 0 || start > available' + (f' || {extent} > available - start' if method.startswith('set') else '') + ')',
                   '    return fail(r, ERANGE, "Data proxy range is outside its array");']
     # Qt's itemAt() and indexed setters use unchecked QList indexing.
+    if method == 'rowAt':
+        lines += [f'if ({arguments[0]} < 0 || {arguments[0]} >= self->rowCount()) return fail(r, ERANGE, "Data proxy row index is outside its array");']
     if method in ('itemAt', 'setItem') and arguments:
         if array:
             if f['arguments'][0]['type']['name'] == 'QPoint':
@@ -121,7 +123,7 @@ def method_case(g, m):
                   '    snapshot.reserve(data->size());',
                   f'    for (const auto *row : *data) snapshot.append(row ? *row : QList<{item}>{{}});', '}']
         lines += g.store_result(ret, 'snapshot')
-    elif method in ('array', 'itemAt'):
+    elif method in ('array', 'rowAt', 'itemAt'):
         lines += [f'const auto *value = {call};', 'if (!value) return fail(r, ENOENT, "Data proxy returned no data");']
         lines += g.store_result(ret, '*value')
     elif ret['kind'] == 'void':

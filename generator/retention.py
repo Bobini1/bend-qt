@@ -147,6 +147,10 @@ def _plan(g, name, f, args, parameters):
     member = f['declaring_class'], f['name']
     if member in (('QTextEdit', 'insertFromMimeData'), ('QPlainTextEdit', 'insertFromMimeData')):
         return None  # Native code consumes/copies the MIME data during this call.
+    if member == ('DataVisualization::QValue3DAxisFormatter', 'populateCopy'):
+        # Qt copies cache fields into the caller's formatter. PySide's wrapper
+        # parent annotation does not represent a retained native reference.
+        return {'custom': 'formatter_copy'}
     if member == ('QPrinter', 'setEngines'):
         slots = [_slot(g, 'QPrinter.customPrintEngine'), _slot(g, 'QPrinter.customPaintEngine')]
         # These getters observe native engine storage independently of a Bend
@@ -396,6 +400,9 @@ def _before_call(g, m):
     kind = p.get('custom')
     if not kind:
         return []
+    if kind == 'formatter_copy':
+        # Derived implementations downcast the destination to their own type.
+        return ['if (!a0->metaObject()->inherits(self->metaObject())) return fail(r, EINVAL, "Incompatible formatter copy destination");']
     if kind == 'printer_engines':
         return ['if (!a0 || !a1) return fail(r, EINVAL, "Printer engines must not be null");',
                 'RetentionBatch retention_batch;',
