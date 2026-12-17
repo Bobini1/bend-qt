@@ -3,6 +3,7 @@
 PySide's injected Python/C API code is never compiled into this package.
 The small converter inventory below describes representations, not Qt API coverage.
 """
+from qt_widget_nulls import DOCUMENTED_RESETS
 
 
 def runtime_type_dependencies(selected=()):
@@ -60,11 +61,10 @@ VALUE_POINTER_CALLS = {
 # The ownership, retention, renderer and QML signal examples exercise them.
 NULLABLE_OBJECT_ARGUMENTS = {
     ('QApplication', 'focusChanged', 1), ('QApplication', 'focusChanged', 2),
-    ('QAbstractTransition', 'setTargetState', 1), ('QGraphicsWidget', 'setLayout', 1),
+    ('QAbstractTransition', 'setTargetState', 1),
     ('QWidget', 'insertActions', 1), ('QWidget', 'setStyle', 1),
     ('QQuickItem', 'setParentItem', 1), ('QQuickItem', 'updatePaintNode', 1),
-    ('QComboBox', 'setCompleter', 1), ('QCompleter', 'setModel', 1),
-    ('QGraphicsScene', 'setStyle', 1), ('QLineEdit', 'setValidator', 1),
+    ('QCompleter', 'setModel', 1), ('QLineEdit', 'setValidator', 1),
     ('QMainWindow', 'setStatusBar', 1), ('QProxyStyle', 'setBaseStyle', 1),
     ('QPushButton', 'setMenu', 1), ('QTextEdit', 'setDocument', 1),
     ('QAbstractProxyModel', 'setSourceModel', 1),
@@ -83,7 +83,7 @@ NULLABLE_OBJECT_ARGUMENTS = {
     ('QActionGroup', 'QActionGroup', 1), ('QItemSelectionModel', 'QItemSelectionModel', 2),
     ('QDesktopServices', 'setUrlHandler', 2),
     ('QPlainTextEdit', 'setDocument', 1), ('QGraphicsTextItem', 'setDocument', 1),
-    ('QGraphicsWidget', 'setStyle', 1), ('QQmlFileSelector', 'setSelector', 1),
+    ('QQmlFileSelector', 'setSelector', 1),
     ('QQuickImageProvider', 'requestImage', 2), ('QQuickImageProvider', 'requestPixmap', 2),
     ('QQuickImageProvider', 'requestTexture', 2), ('QSGMaterialShader', 'updateSampledImage', 5),
     ('QSGMaterialShader', 'updateGraphicsPipelineState', 4), ('QSGMaterialShader', 'updateUniformData', 3),
@@ -97,6 +97,8 @@ def audited_nullable_argument(f, index):
     if not index:
         return False
     if (f['declaring_class'], f.get('minimal_signature'), index - 1) in NULLABLE_PARENT_ARGUMENTS:
+        return True
+    if index == 1 and (f['declaring_class'], f.get('minimal_signature')) in DOCUMENTED_RESETS:
         return True
     owners = (f.get('implementing_class'), f['declaring_class'])
     if any((owner, f['name'], index) in NULLABLE_OBJECT_ARGUMENTS for owner in owners):
@@ -374,6 +376,27 @@ NULLABLE_PARENT_ARGUMENTS = {
     ('QQuickItem', 'setParentItem(QQuickItem*)', 0),
     ('QGraphicsItem', 'setParentItem(QGraphicsItem*)', 0),
 }
+
+
+def widget_parent_aliases(methods):
+    """Keep the inherited Bend spelling, but use Qt's widget overload.
+
+    QObject::setParent asserts !isWidget. Shiboken exposes the replacement
+    on QWidget and its subclasses. Both nullable handles use the same wire
+    representation, so the widget operation can check the parent dynamically.
+    """
+    widgets = {}
+    inherited = {}
+    for method in methods:
+        f = method['function']
+        if f['name'] != 'setParent':
+            continue
+        signature = f['declaring_class'], f['minimal_signature']
+        if signature == ('QWidget', 'setParent(QWidget*)'):
+            widgets[method['class']] = method
+        elif signature == ('QObject', 'setParent(QObject*)'):
+            inherited[method['class']] = method['bend_name']
+    return {inherited[cls]: widgets[cls] for cls in inherited.keys() & widgets.keys()}
 
 
 def owns_result(f):

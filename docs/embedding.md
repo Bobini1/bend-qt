@@ -67,6 +67,11 @@ and destroying a Qt-owned object fails with `EPERM`. Copying a handle gives you
 another reference to the same object. [Ownership](../tests/qt612/ownership.bend) ·
 [Parenting and retention](../tests/qt612/retention-parent.bend) · [Ownership of factory results](native-factory-lifetimes.md)
 
+For widgets, use `QPushButton.setParent_2_Maybe_QWidget(button, Some{parent})`
+or pass `None{}` to detach. The inherited `_Maybe_QObject` overload also checks
+that the parent is a widget. Calling `QObject.setParent` on an upcast widget
+returns `EINVAL`. [Widget parenting and resets](../scripts/fixtures/widget-parenting.bend)
+
 ## One thread
 
 Outside a Qt event loop, Bend schedules its own work. Entering `exec` or calling

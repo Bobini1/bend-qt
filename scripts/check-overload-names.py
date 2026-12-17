@@ -595,12 +595,25 @@ def families():
     return cases
 
 
+def check_widget_parent_operations(generated):
+    parents = {row['bend_name']: row['operation'] for row in generated
+               if '.setParent_2_Maybe_' in row['bend_name']}
+    widget_suffix = '.setParent_2_Maybe_QWidget'
+    widgets = {name.removesuffix(widget_suffix): op for name, op in parents.items()
+               if name.endswith(widget_suffix)}
+    expect('QWidget' in widgets and 'QPushButton' in widgets, 'Missing widget parent overloads')
+    for owner, operation in widgets.items():
+        expect(parents.get(owner + '.setParent_2_Maybe_QObject') == operation,
+               f'{owner} must dispatch both parent overloads through QWidget')
+
+
 def package():
     coverage = json.loads((ROOT / 'packages/qt612/coverage.json').read_text())
     lock = names.NameLock.load(ROOT / 'generator/qt612/names.lock.json')
     generated = coverage['generated']
     public = {m['bend_name'] for m in generated}
     expect(len(public) == len(generated), 'Duplicate generated names')
+    check_widget_parent_operations(generated)
     # Every top-level definition, including callback families and adapters.
     source = (ROOT / 'packages/qt612/qt.bend').read_text()
     defined = set(re.findall(r'^def ([A-Za-z0-9_.]+)', source, re.M))

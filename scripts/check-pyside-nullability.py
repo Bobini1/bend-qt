@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check the PySide nullability evidence and its collected binding inventory."""
 from pathlib import Path
+import runpy
 import sys
 from types import SimpleNamespace
 import unittest
@@ -17,6 +18,31 @@ import pyside_nullability
 
 
 class PointerInventoryTest(unittest.TestCase):
+    def test_widget_resets_require_affirmative_qt_documentation(self):
+        resets = runpy.run_path(str(ROOT / 'scripts/update-qt-widget-nulls.py'))['resets']
+        source = r'''
+        /*! If \a item is \nullptr, the selection is cleared. */
+        void QExample::setItem(QWidget *item) {}
+        /*! The \a item must not be \nullptr. */
+        void QExample::setRequired(QWidget *item) {}
+        /*! The \a item must have a parent that is \nullptr. */
+        void QExample::setTopLevel(QWidget *item) {}
+        /*! Passing \nullptr clears the item. */
+        void QExample::setPair(QWidget *item, QWidget *other) {}
+        '''
+        self.assertEqual(list(resets(source)), [('QExample', 'setItem(QWidget*)')])
+
+    def test_widget_reset_is_specific_to_the_declaration(self):
+        source = dict(name='QCompleter', pointers=1)
+        handle = dict(kind='object', name='QCompleter', pointer=True, bend='QCompleter', raw='U32')
+        f = dict(name='setCompleter', declaring_class='QLineEdit', arguments=[dict(type=source)],
+                 minimal_signature='setCompleter(QCompleter*)')
+        self.assertEqual(pointer_contract(f, 1, handle)['bend'], 'Maybe<&2, QCompleter>')
+        for other in (dict(f, declaring_class='Other'), dict(f, minimal_signature='setCompleter(QCompleter*,int)')):
+            self.assertTrue(pointer_contract(other, 1, handle)['nonnull_handle'])
+        source['nullability'] = dict(state='required', source='no_null_pointer')
+        self.assertTrue(pointer_contract(f, 1, handle)['nonnull_handle'])
+
     def test_gl_host_storage_and_pixel_buffer_offsets(self):
         scalar = dict(name='int', cpp='int', pointers=0, reference=0, const=False)
         source = dict(name='void', cpp='const void *', pointers=1, reference=0, const=True)

@@ -49,6 +49,7 @@ EXAMPLES = [('callbacks', 'QT612_CALLBACKS_OK'), ('qml-types', 'QT612_QML_TYPES_
 # Fixture, marker, and what it needs: Qt modules, or 'rhi'.
 FIXTURES = [
     ('pointer-nullability', 'QT612_POINTER_NULLABILITY_OK', ()),
+    ('widget-parenting', 'QT612_WIDGET_PARENTING_OK', ()),
     ('target-callbacks', 'QT612_TARGET_CALLBACKS_OK native_signal=1 qml_constructor=1 qml_extension=1', ()),
     ('renderer-interface-views', 'QT_RENDERER_INTERFACE_VIEWS_OK', ()),
     ('action-scopes', 'QT612_ACTION_SCOPES_OK', ()),

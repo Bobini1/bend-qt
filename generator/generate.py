@@ -677,6 +677,7 @@ class Generator:
         import gl_pixel_offsets
         gl_pixel_offsets.expand(self)
         overload_names.assign(self, self.name_lock)
+        self.widget_parent_aliases = adapters.widget_parent_aliases(self.methods)
         rhi_snapshots.alternatives(self)
         output_results.assign(self)
         # Callback families are named in callbacks.prepare; main() then runs
@@ -951,6 +952,10 @@ class Generator:
         for i in range(len(m['args']), len(m['args']) + len(m.get('omitted_defaults', []))):
             arguments.append(default_arguments.expression(self, f, i))
         lines.append("if (r->error) return true;")
+        if f['declaring_class'] == 'QObject' and f['minimal_signature'] == 'setParent(QObject*)':
+            # An explicit upcast can bypass the widget overload. Keep Core
+            # independent of QtWidgets and reject it before changing ownership.
+            lines.append('if (self->isWidgetType()) return fail(r, EINVAL, "Use QWidget.setParent for a widget");')
         if f['declaring_class'] == 'QTest' and f['name'] == 'qCaught' and len(f['arguments']) == 3:
             lines.append('if (!std::current_exception()) return fail(r, EPERM, "QTest exception reporting requires an active native exception handler");')
         lines += rendering.before_call(self, m)
@@ -1244,9 +1249,10 @@ class Generator:
                 continue
             # Inherited calls share native implementations. Each public output
             # record has its own Bend name, but marshals the same native fields.
-            key = (m['class'] if f['constructor'] else self.receiver_class(m),
-                   native_operators.identity(f), json.dumps(m['args'], sort_keys=True),
-                   json.dumps(m.get('output_record', m['return']), sort_keys=True))
+            native = self.widget_parent_aliases.get(m['bend_name'], m)
+            key = (m['class'] if f['constructor'] else self.receiver_class(native),
+                   native_operators.identity(native['function']), json.dumps(native['args'], sort_keys=True),
+                   json.dumps(native.get('output_record', native['return']), sort_keys=True))
             previous = native_methods.get(key)
             operation = previous['operation'] if previous else self.next_id
             if not previous:
@@ -1254,14 +1260,16 @@ class Generator:
                 native_methods[key] = m
             m["operation"] = operation
             if not previous:
-                self.method_case(m, operation)
-                application_objects.guard(self, m, operation)
+                self.method_case(native, operation)
+                application_objects.guard(self, native, operation)
             has_self = not (f["constructor"] or f["static"])
             params = public_parameters.inputs(f, m['args'], m.get('parameters', ()),
                                               ident(m['class']), m['return']['bend'])
             if has_self:
                 params.insert(0, ("self", {"bend": ident(m["class"]), "raw": "U32"}))
             doc = overload_names.signature_comment(m)
+            if native is not m:
+                doc += '\n# Uses QWidget.setParent. A non-null parent must be a widget.'
             ownership = return_values.method_ownership_note(m)
             if ownership:
                 doc += '\n# Ownership: ' + ownership
@@ -1428,7 +1436,7 @@ def generation_inputs(profile):
 def extraction_inputs(profile):
     """Sources that determine the reusable ApiExtractor model, not its emitters."""
     names = ('generate.py', 'upstream.py', 'backend.py', 'pyside_boundary.py', 'pyside_nullability.py',
-             'gl_inventory.py', 'public_records.py', 'qobject_interfaces.py',
+             'gl_inventory.py', 'qt_widget_nulls.py', 'public_records.py', 'qobject_interfaces.py',
              'qio_pipe.py', 'qt_targets.py', 'qt_targets.json', 'CMakeLists.txt', 'templates/qio_pipe.h',
              'distribution_modules.py', 'module_partitions.py', 'qt_licenses.py', 'adapters.py',
              'generic_arguments.py', 'metadata_lifetimes.py', 'model_indices.py', 'value_lifetimes.py')

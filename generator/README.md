@@ -56,6 +56,11 @@ Run `python3 generator/generate.py --nullability-only` to see which PySide
 annotations, Qt defaults and adapter rules determine each pointer type in
 `build/qt612/pointer-nullability.json`.
 
+For widget setters, [the reset inventory](qt_widget_nulls.py) records where Qt
+documents passing `nullptr` to clear a property. To refresh it, run
+`python3 scripts/update-qt-widget-nulls.py SOURCES` with the directory containing
+the pinned `qtbase-<revision>.tar.gz` archives for all supported releases.
+
 Adding an overload must preserve the names callers already use. Full generation
 writes the name lock. Review every removal before passing `--acknowledge-removed-names`.
 [Naming rules](overload_names.py) · [Qt 6.12 name lock](qt612/names.lock.json)

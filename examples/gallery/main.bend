@@ -30,7 +30,7 @@ def appearance(+header: Qt.QHBoxLayout) -> Qt.Action(Unit):
     style_connection: Qt.Connection <- Qt.Signal.connect(
       ~Qt.QComboBox.textActivated(), ~Unit, ~change_style, styles, Unit{})
     +style_label: Qt.QLabel <- Qt.QLabel.new_1_String("&Style:")
-    Qt.QLabel.setBuddy(style_label, Qt.QComboBox.as_QWidget(styles))
+    Qt.QLabel.setBuddy(style_label, Some{Qt.QComboBox.as_QWidget(styles)})
     Controls.cell(grid, Qt.QLabel.as_QWidget(style_label), 0, 0, 1, 1)
     Controls.cell(grid, Qt.QComboBox.as_QWidget(styles), 0, 1, 1, 1)
 
@@ -44,7 +44,7 @@ def appearance(+header: Qt.QHBoxLayout) -> Qt.Action(Unit):
     reflect: Qt.Connection <- Qt.Signal.connect(
       ~Qt.QStyleHints.colorSchemeChanged(), ~Qt.QComboBox, ~reflect_scheme, hints, schemes)
     +scheme_label: Qt.QLabel <- Qt.QLabel.new_1_String("&Color Scheme:")
-    Qt.QLabel.setBuddy(scheme_label, Qt.QComboBox.as_QWidget(schemes))
+    Qt.QLabel.setBuddy(scheme_label, Some{Qt.QComboBox.as_QWidget(schemes)})
     Controls.cell(grid, Qt.QLabel.as_QWidget(scheme_label), 1, 0, 1, 1)
     Controls.cell(grid, Qt.QComboBox.as_QWidget(schemes), 1, 1, 1, 1)
 
