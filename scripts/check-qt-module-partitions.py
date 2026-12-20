@@ -111,6 +111,12 @@ def main():
             profile=dict(minimum_qt='6.12.0', qt_modules=base_modules + modules, exclude_methods={}),
             work=part_work, headers=headers))
     parts = prepare_generators(records, NameLock.load(ROOT / 'generator/qt612/names.lock.json'), selective=args.selective)
+    # This fixture keeps QChart's reset without binding its axis type. The
+    # reset still needs the child lifetime guard, but no axis observer.
+    legacy = next(part.generator for part in parts if part.name == 'legacy')
+    assert 'Charts::QAbstractAxis' not in legacy.classes
+    assert any('->createDefaultAxes()' in case and 'native_children_idle(' in case for case in legacy.cases)
+    assert all('Charts::QAbstractAxis' not in code for code in legacy.retention_accessors.values())
     if args.public_only:
         (work / 'qt.bend').write_text(merge_bend([part.bend for part in parts]))
         print('QT_MODULE_PUBLIC_INTERFACE_EMITTED', flush=True)

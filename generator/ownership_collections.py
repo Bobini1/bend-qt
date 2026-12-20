@@ -69,11 +69,17 @@ def policy(g, name, f, args):
         indices = [i for i, a in enumerate(args) if a.get('name') == target or
                    (a['kind'] == 'list' and a.get('children') and a['children'][0].get('name') == target)]
         index = indices[-1] if indices else None
-        # A collection has one observer, including when a setter accepts a
-        # subclass (the same axes() holds both category and value axes).
-        element = dict(member_lists(g, declaring)).get(getter, target)
-        group = _group(g, declaring, element, f'owner->{getter}().contains(target)', declaring + '.' + getter,
-                       index, bulk=index is not None and args[index]['kind'] == 'list')
+        bulk = index is not None and args[index]['kind'] == 'list'
+        # Only transfers need a membership observer. A clear or reset can
+        # exist in a partition that doesn't bind the collection's element type.
+        if index is None or operation == 'delete':
+            group = dict(input=index, bulk=bulk)
+        else:
+            # Setters accepting subclasses share the observer for the getter's
+            # element type (e.g. category and value axes in the same list).
+            element = dict(member_lists(g, declaring)).get(getter, target)
+            group = _group(g, declaring, element, f'owner->{getter}().contains(target)', declaring + '.' + getter,
+                           index, bulk=bulk)
         return dict(kind='owning_collection', group=group, getter=getter, operation=operation,
                     returns_bool=f['return']['name'] == 'bool', index_check=method == 'insert',
                     detach_parent=bool(series) or declaring == 'QBarSeries', chart_series=bool(series),
