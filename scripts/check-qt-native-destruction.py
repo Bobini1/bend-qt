@@ -227,6 +227,11 @@ static bool static_modal_tail(){
 }
 int main(int argc,char **argv){
     BendApplication<QApplication> app(argc,argv);application=&app;main_thread=QThread::currentThread();
+    // Code outside the bindings can still post deferred deletions.
+    QPointer<QObject> child=new QObject(&app);
+    app.deleteLater();child->deleteLater();
+    QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
+    assert(QCoreApplication::instance()==&app && !child);
     if(!native_parent(false)||!native_parent(true)||!qobject_parent()){
         puts("NATIVE_PARENT_DEPENDENCY_RELEASED_BEFORE_CHILD_DESTRUCTION");return 42;
     }

@@ -49,8 +49,11 @@ def start_storage(+timer: Qt.QTimer, storage: Qt.MetaStorage) -> Qt.Action(Unit)
 def start_variant(+timer: Qt.QTimer, variant: Qt.QVariant) -> Qt.Action(Unit):
   Qt.MetaStorage.with(Unit, Qt.MetaStorage.fromVariant(variant), storage => start_storage(timer, storage))
 
-def delete_later(+timer: Qt.QTimer, empty: Qt.QGenericArgument) -> Qt.Action(Unit):
+def delete_later(+timer: Qt.QTimer, +empty: Qt.QGenericArgument) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
+    application: Qt.QCoreApplication <- Qt.Action.requireSome(Qt.QCoreApplication, Qt.QCoreApplication.instance())
+    blocked: Result<&1, &1, U32 & String, Bool> <- Qt.Action.attempt(Bool, Qt.QMetaObject.invokeMethod_3_QGenericArgument(Qt.QCoreApplication.as_QObject(application), "deleteLater", empty))
+    error(Bool, 1, blocked)
     called: Bool <- Qt.QMetaObject.invokeMethod_3_QGenericArgument(Qt.QTimer.as_QObject(timer), "deleteLater", empty)
     require(called, "Checked dynamic deletion did not run")
     # deleteLater takes effect when Qt delivers its deferred deletions.

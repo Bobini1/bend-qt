@@ -646,6 +646,7 @@ static bool connect_member(BqtRequest *r) {
     if (!destination) return true;
     auto method = find_member(r, receiver->metaObject(), *destination, kind != 0);
     if (!method) return true;
+    if (!can_invoke_member(r, r->arguments[1].word, *method)) return true;
     if (texture_notification(*method) || (texture_notification(*signal) && !destination->types.empty()))
         return fail(r, ENOTSUP, "Use a Bend handler to copy the volume texture data");
     if (destination->types.size() > declaration_value->types.size())

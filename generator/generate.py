@@ -854,6 +854,7 @@ class Generator:
 
     def method_case(self, m, operation):
         m, default_slots = default_arguments.full_policy_call(self, m)
+        prologue = application_objects.guard_lines(self, m) + default_slots
         f, name = m["function"], m["class"]
         mapped = thread_affinity.method_case(self, m)
         if mapped is None:
@@ -928,16 +929,14 @@ class Generator:
             mapped = qml_list_lifetimes.method_case(self, m)
         if mapped is None:
             mapped = generic_arguments.method_case(self, m)
+        if mapped is None:
+            mapped = memory_views.method_case(self, m)
         if mapped is not None:
-            self.cases.append(f'case {operation}: {{\n' + '\n'.join('    ' + line for line in default_slots + mapped) + '\n}')
-            return
-        mapped = memory_views.method_case(self, m)
-        if mapped is not None:
-            self.cases.append(f'case {operation}: {{\n' + '\n'.join('    ' + line for line in default_slots + mapped) + '\n}')
+            self.cases.append(f'case {operation}: {{\n' + '\n'.join('    ' + line for line in prologue + mapped) + '\n}')
             return
         def input_slot(source_index):
             return m['parameters'][source_index]['input'] if 'parameters' in m else source_index
-        lines = default_slots + ['NativeCallScope call_scope;']
+        lines = prologue + ['NativeCallScope call_scope;']
         if not f["constructor"] and not f["static"]:
             receiver = self.receiver_class(m)
             if dbus_replies.safe_receiver(f):
@@ -1006,6 +1005,8 @@ class Generator:
             lines.append('if (!can_adopt(r, a0, self)) return true;')
         if native_parent_argument(f):
             lines.append('if (!can_adopt(r, self, a0)) return true;')
+        if adapters.transfers_receiver(f):
+            lines.append('if (!can_transfer_handle(r, r->self)) return true;')
         for p in f['policies']:
             if transfers_argument(f, p) and p['target_ownership'] == 3:
                 i = input_slot(p['index'] - 1)
@@ -1261,7 +1262,6 @@ class Generator:
             m["operation"] = operation
             if not previous:
                 self.method_case(native, operation)
-                application_objects.guard(self, native, operation)
             has_self = not (f["constructor"] or f["static"])
             params = public_parameters.inputs(f, m['args'], m.get('parameters', ()),
                                               ident(m['class']), m['return']['bend'])
@@ -1304,6 +1304,7 @@ class Generator:
                   + webview_runtime.cpp(self)
                   + rhi_cleanup.cpp(self)
                   + converter_cleanup.cpp(self)
+                  + adapters.receiver_transfer_checks(self)
                   + runnable_jobs.cpp(self)
                   + form_rows.declarations(self) + self.conversions.cpp_code() + ''.join(self.retention_accessors.values()) + form_rows.cpp(self) + value_provenance.cpp(self) + aggregate_fields.cpp(self) + pointer_fields.cpp(self) + video_buffers.cpp(self) + lazy_values.cpp(self)
                   + core_pointer_results.cpp(self) + touch_sequences.cpp(self) + render_result_lifetimes.cpp(self) + convenience_apis.declarations(self) + proxies + native_function_callbacks.cpp(self) + mutex_lockers.cpp(self) + cursor_guards.cpp(self) + post_routines.cpp(self) + gl_sync.cpp(self) + native_interop.cpp(self) + variant_values.cpp(self) + meta_storage.cpp(self) + qtest_values.cpp(self) + generic_arguments.cpp(self) + model_data.cpp(self) + image_buffers.cpp(self) + boundary_finders.cpp(self) + incubation.cpp(self) + url_handlers.cpp(self) + bend_data.cpp(self) + custom_signals.cpp(self) + qml_registration.cpp(self)

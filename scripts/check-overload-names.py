@@ -657,9 +657,12 @@ def package():
     locked = {name for rows in lock.names.values() for name, _ in rows.values()}
     expect(public <= locked, f'Unlocked names: {sorted(public - locked)[:5]}')
     callbacks = coverage['callbacks']
-    families = ([m['bend_name'] for m in callbacks['virtual_methods']] +
+    # The lock pins the virtual family. The report names its callable
+    # registration. Check stored function trampolines at their actual defs.
+    families = ([m['bend_name'].removesuffix('.handle') for m in callbacks['virtual_methods']] +
                 [m['bend_name'] for m in callbacks['function_callbacks']] +
-                [m['response'] for m in callbacks['function_callbacks']])
+                [n.removeprefix('Internal.').removesuffix('.invoke') for n in defined
+                 if n.startswith('Internal.') and '.Handler.' in n and n.endswith('.invoke')])
     # Qt's own callWithCallback methods keep their upstream names. The
     # Handler convention applies to our generated adapter families.
     old_handlers = [n for n in families if '.Callback.' in n or 'WithCallback' in n]

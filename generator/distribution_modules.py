@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
-from coverage_inventory import pointer_nullability
+from coverage_inventory import exclusion_counts, pointer_nullability
 import package_target
 from portable_paths import portable
 from qt_licenses import Inventory, allows
@@ -374,6 +374,8 @@ def combined_coverage(reports, parts, bundle, licensing):
                         if identity not in seen:
                             seen.add(identity); merged.append(row)
                 result[name][key] = merged
+    native = result['native_coverage']
+    native['unique_exclusions_by_category'] = exclusion_counts(native['unique_exclusions'])
     return result
 
 

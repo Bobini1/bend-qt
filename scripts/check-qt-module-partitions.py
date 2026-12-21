@@ -17,6 +17,7 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'generator'))
 from generate import native_source, coverage_report
+from distribution_modules import combined_coverage
 from backend import compiler_flags, compile_backend
 from lifetime import evaluate_tables
 from module_partitions import prepare_generators, merge_bend, effects, package, selective_package, scoped_api, production_extraction
@@ -108,6 +109,7 @@ def main():
             api = scoped_api(api, base_modules if name == 'base' else modules, root=name == 'base')
         refine_traits(api, args.qt_root, base_modules + modules, part_work, 'clang++-19')
         records.append(SimpleNamespace(name=name, api=api, namespaces=namespaces,
+            owned_modules=(base_modules if name == 'base' or not args.selective else []) + modules,
             profile=dict(minimum_qt='6.12.0', qt_modules=base_modules + modules, exclude_methods={}),
             work=part_work, headers=headers))
     parts = prepare_generators(records, NameLock.load(ROOT / 'generator/qt612/names.lock.json'), selective=args.selective)
@@ -155,6 +157,7 @@ def main():
             part.embedded = embedded
     if args.native or args.run:
         reports = []
+        inventories = []
         for part in parts:
             metadata = json.loads((part.work / 'backend.json').read_text())
             report = coverage_report(part.generator, part.generator.api, part.profile,
@@ -162,6 +165,7 @@ def main():
             if report['argument_capacity'] != part.generator.argument_capacity:
                 raise RuntimeError('Coverage lost the module argument capacity: ' + part.name)
             (part.work / 'coverage-report.json').write_text(json.dumps(report, indent=2) + '\n')
+            inventories.append(report)
             reports.append(dict(name=part.name, argument_capacity=report['argument_capacity'],
                 generated_count=report['generated_count']))
         (work / 'coverage-report-receipt.json').write_text(json.dumps(dict(
@@ -183,8 +187,8 @@ def main():
         else:
             bend, c = package(parts, abi)
         (work / 'qt.bend').write_text(bend); (work / 'qt.c').write_text(c)
-        if runtime:
-            (work / 'coverage.json').write_text('{"bundled_runtime":true}\n')
+        coverage = combined_coverage(inventories, parts, runtime['bundle'] if runtime else None, None)
+        (work / 'coverage.json').write_text(json.dumps(coverage) + '\n')
         spec = importlib.util.spec_from_file_location('qt_package_check', ROOT / 'scripts/check-qt612.py')
         checker = importlib.util.module_from_spec(spec); spec.loader.exec_module(checker)
         source = (ROOT / 'scripts/fixtures/module-partitions.bend').read_text()

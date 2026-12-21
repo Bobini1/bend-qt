@@ -328,6 +328,25 @@ def method_policy(name, f, bases):
     return None
 
 
+def transfers_receiver(f):
+    """PySide's 'this' argument transfers ownership to C++."""
+    return (not f['constructor'] and not f['static'] and
+            any(p['index'] == -1 and p['target_ownership'] == 3 for p in f['policies']))
+
+
+def receiver_transfer_checks(g):
+    """Apply the same ownership checks to slots invoked by Qt metadata."""
+    import json
+    slots = sorted({(f['declaring_class'], f['minimal_signature'])
+                    for c in g.classes.values() if c.get('qobject')
+                    for f in c.get('functions', []) if f.get('slot') and transfers_receiver(f)})
+    lines = ['static bool can_invoke_member(BqtRequest *r, uint32_t receiver, const QMetaMethod &method) {']
+    for owner, signature in slots:
+        lines += [f'    if (!qstrcmp(method.enclosingMetaObject()->className(), {json.dumps(owner)}) &&',
+                  f'        method.methodSignature() == {json.dumps(signature)}) return can_transfer_handle(r, receiver);']
+    return '\n'.join(lines + ['    return true;', '}', ''])
+
+
 def transfers_argument(f, policy):
     # This PySide virtual-factory rule keeps the editor's parent wrapper alive.
     # Calling the native factory does not transfer the parent QWidget to Qt.

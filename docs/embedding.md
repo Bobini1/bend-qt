@@ -31,12 +31,19 @@ binary into a private cache, loads it, then resolves `bqt_abi_start`,
 
 ## Startup
 
-The first effect starts the binding runtime. The program constructs one application object
-with `QCoreApplication.new`, `QGuiApplication.new` or `QApplication.new`. Use `QApplication`
-for widgets. A second construction fails with EEXIST. GUI operations that require an
-application fail with ENXIO until it exists. Set any pre-construction Qt options
-before calling `new`. If loading fails, this and subsequent calls return ELIBACC
-with the loader's diagnostic. [Button and timer example](../tests/qt612/main.bend)
+The first effect starts the binding runtime. A loader failure returns `ELIBACC`
+with a diagnostic on this and subsequent calls.
+
+Set any pre-construction options, then create one application. A
+`QCoreApplication` is enough for JavaScript and QML engines. Use
+`QGuiApplication` for windows or `QApplication` for widgets. Creating an
+engine or widget too early fails with `ENXIO`. Creating a second application
+fails with `EEXIST`.
+
+Call `QCoreApplication.quit()` to end the event loop. The runtime destroys
+the application at shutdown. Reparenting it or calling `destroy` or
+`deleteLater` on it fails with `EPERM`, even through a `QObject` handle.
+[Button and timer example](../tests/qt612/main.bend)
 
 ## Actions and ownership
 

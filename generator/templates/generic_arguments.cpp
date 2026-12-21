@@ -159,6 +159,7 @@ struct GenericMetaCall {
             auto *e = entry(receiver);
             if (!e || !e->object || e->object->thread() != main_thread) { fail(r, EXDEV, "Generic invocation receiver belongs to another thread"); return; }
             if (!e->object->metaObject()->inherits(method.enclosingMetaObject())) { fail(r, EINVAL, "Method does not belong to the receiver's Qt class"); return; }
+            if (!can_invoke_member(r, receiver, method)) return;
         }
         int parameter = 0;
         const auto parameter_names = method.parameterTypes();

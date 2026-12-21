@@ -16,6 +16,7 @@ import video_buffers
 import accessible_facets
 import effect_transport
 import public_parameters
+import application_objects
 from adapters import excluded_internal_api, method_policy, transfers_argument, reverse_transfers_result
 
 HERE = Path(__file__).resolve().parent
@@ -409,7 +410,8 @@ def emit(g):
         if '.Virtual.' not in public:
             continue
         receiver = dict(kind='object', bend=public.split('.Virtual.')[0], raw='U32')
-        g.emit_effect(public + '.handle', [('self', receiver), ('method', dict(word, constant=method['method_id'])),
+        method['registration'] = public + '.handle'
+        g.emit_effect(method['registration'], [('self', receiver), ('method', dict(word, constant=method['method_id'])),
                       ('state', effect_transport.handler(method['handler'], trampoline + '.invoke'))],
                       unit, install, has_self=True)
     import callback_functions
@@ -460,7 +462,8 @@ def emit(g):
                                parameters=constructor['parameters'], return_=return_type,
                                retention=constructor['retention'] if inputs else constructor['default_retention'])
                 adapted['return'] = return_type
-                lines = ['bendqt::NativeCallScope native_scope;']
+                # Schema construction also calls this factory directly.
+                lines = application_objects.guard_lines(g, adapted) + ['bendqt::NativeCallScope native_scope;']
                 if any(base in {'QQuickFramebufferObject', 'QQuickFramebufferObject::Renderer',
                                 'QQuickPaintedItem', 'QQuickRhiItem', 'QQuickRhiItemRenderer'}
                        for base in [name] + g.all_bases(name)):
@@ -547,7 +550,7 @@ def _emit_shared_factory(g, c, carrier, suffix, function, inputs, expressions, a
     proxy = 'BqtProxy_' + ident(name)
     operation = g.next_id
     g.next_id += 1
-    lines = ['bendqt::NativeCallScope native_scope;']
+    lines = application_objects.guard_lines(g, adapted) + ['bendqt::NativeCallScope native_scope;']
     for i, t in enumerate(inputs):
         declarations, _ = g.argument(t, i)
         lines += [shift(line) for line in declarations]
@@ -920,10 +923,11 @@ def inventory(g):
             'global_callbacks': [{'native': 'qInstallMessageHandler', 'install': 'MessageHandler.install',
                                   'lifetime': 'Closing the handler restores the previous process-global handler',
                                   'threads': 'Messages logged on other threads go to the previous handler'}],
-            'function_callbacks': [{'signature': m['function']['minimal_signature'], 'bend_name': m['public'],
-                                    'response': m['method']['public']} for m in g.callback_functions],
-            'virtual_methods': [{'method_id': m['method_id'], 'bend_name': m['public'],
-                                 'signature': m.get('native_signature', m['function']['minimal_signature'])} for m in g.callback_methods.values()],
+            'function_callbacks': [{'signature': m['function']['minimal_signature'], 'bend_name': m['public']}
+                                   for m in g.callback_functions],
+            'virtual_methods': [{'method_id': m['method_id'], 'bend_name': m['registration'],
+                                 'signature': m.get('native_signature', m['function']['minimal_signature'])}
+                                for m in g.callback_methods.values() if 'registration' in m],
             'excluded': g.callback_excluded,
             'limitations': ['A virtual method Qt calls on another thread runs on the main thread while its caller waits; the main thread must be in a Qt event loop',
                             'Render callbacks run only under the main-thread render loop; on a render thread the C++ base implementation runs',

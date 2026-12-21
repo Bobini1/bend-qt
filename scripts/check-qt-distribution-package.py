@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Test a complete release package's Core exclusion and mixed chart families."""
 import argparse
+from collections import Counter
 import hashlib
 import importlib.util
 import json
@@ -155,6 +156,19 @@ def check_ownership_notes(source):
         if not re.search(r'^# Ownership: ' + contract + r'[^\n]*\ndef ' + re.escape(name) + r'\(', source, re.M):
             raise ValueError(f'Missing {contract} ownership contract on {name}')
 
+def check_coverage(coverage, source):
+    native = coverage['native_coverage']
+    if native['unique_exclusions_by_category'] != Counter(row['category'] for row in native['unique_exclusions']):
+        raise ValueError('Exclusion counts do not match the combined native inventory')
+    definitions = set(re.findall(r'^def ([\w.]+)\(', source, re.M))
+    for field, registrations in (
+            ('virtual_methods', {n for n in definitions if '.Virtual.' in n and n.endswith('.handle')}),
+            ('function_callbacks', {n for n in definitions if 'WithHandler' in n})):
+        names = {row['bend_name'] for row in coverage['callbacks'][field]}
+        if names != registrations:
+            raise ValueError(f'Callback lookup mismatch in {field}: {sorted(names ^ registrations)[:10]}')
+
+
 def check_visualization_coverage(coverage):
     modules = {part['name']: part['coverage'] for part in coverage['native_modules']}
     for name in ('Charts', 'DataVisualization', 'Graphs'):
@@ -178,7 +192,10 @@ def main():
     profile=json.loads(args.profile.read_text())
     # The same Bend handle type covers very different cleanup contracts.
     # Check the declaration comments in the final, merged consumer package.
-    check_ownership_notes((package / 'qt.bend').read_text())
+    source = (package / 'qt.bend').read_text()
+    check_ownership_notes(source)
+    check_coverage(coverage, source)
+    del source
     if coverage['minimum_qt']!=profile['minimum_qt'] or coverage['minimum_qt']!=installed_version(args.qt_root):
         raise ValueError('The package, profile and runtime must name the same Qt release')
     if coverage['minimum_qt'] == '6.12.0':

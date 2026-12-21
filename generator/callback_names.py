@@ -1,4 +1,4 @@
-"""Public names of callback families, without method id hashes.
+"""Locked names of callback families, without method id hashes.
 
 Native code identifies each virtual method by a numeric id; the Bend
 namespaces carry none. Families are named by `overload_names.assign_family`
@@ -6,7 +6,7 @@ and pinned in the same name lock as ordinary entries:
 
 * `Owner.Virtual.method` for virtual overrides (`.handle` installs a Bend
   handler), including device, sampled-image and icon-hook adapters;
-* `Owner.Handler.method` for the function a method stores;
+* `Owner.Handler.method` for the internal stored-function trampoline;
 * `Owner.methodWithHandler` for methods taking such a function;
 * `Owner.newOverride` for proxy constructors. The zero-argument form is the
   default constructor (or the first constructor whose arguments all have

@@ -27,6 +27,8 @@ def checks() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     early: Result<&1, &1, U32 & String, Qt.QWidget> <- Qt.Action.attempt(Qt.QWidget, Qt.QWidget.new())
     rejected(Qt.QWidget, early, 6, "A QWidget was constructed before the QApplication")
+    proxy: Result<&1, &1, U32 & String, Qt.QWidget> <- Qt.Action.attempt(Qt.QWidget, Qt.QWidget.newOverride())
+    rejected(Qt.QWidget, proxy, 6, "A QWidget override was constructed before the QApplication")
     Qt.QSurfaceFormat.with(Unit, Qt.QSurfaceFormat.new(), format => Qt.QSurfaceFormat.setDefaultFormat(format))
     Qt.QApplication.with(Unit, Qt.QApplication.new(), app => running())
     objects: U32 <- Qt.Runtime.liveObjects()

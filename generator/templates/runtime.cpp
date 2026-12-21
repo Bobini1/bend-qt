@@ -345,6 +345,9 @@ template<class Base> class BendApplication final : public Base {
 public:
     using Base::Base;
     bool notify(QObject *receiver, QEvent *event) override {
+        // Native code can post a deferred deletion without using a binding.
+        // Only runtime shutdown can destroy the application.
+        if (receiver == this && event->type() == QEvent::DeferredDelete) return true;
         NativeDestructionScope notification;
         dynamic_properties_event(receiver, event);
         return Base::notify(receiver, event);
@@ -785,6 +788,9 @@ static void set_owned(uint32_t id, bool owned)
 
 static bool can_transfer_handle(BqtRequest *r, uint32_t id)
 {
+    if (auto *e = entry(id); application && e && e->object == application) {
+        fail(r, EPERM, "The binding owns the Qt application lifecycle"); return false;
+    }
     if (auto *e = entry(id); e && e->destroy == release_static_native_view) {
         fail(r, EPERM, "A process-wide Qt object cannot transfer its native ownership"); return false;
     }
@@ -1875,12 +1881,12 @@ static bool create_application(BqtRequest *r, int kind, uint32_t type) {
     return true;
 }
 
-// Constructors and functions of classes from modules that need a GUI
-// application call this first: Qt aborts the process instead of failing when,
-// for example, a QWidget is created before a QApplication.
+// Check the minimum application kind before a call that can abort in Qt.
 static bool require_application(BqtRequest *r, int kind) {
     if (application_kind() >= kind) return true;
-    fail(r, ENXIO, kind == WidgetsApplication
+    fail(r, ENXIO, kind == CoreApplication
+        ? "Construct a QCoreApplication, QGuiApplication or QApplication before creating a JavaScript or QML engine"
+        : kind == WidgetsApplication
         ? "Construct a QApplication (Qt.QApplication.new) before using QtWidgets"
         : "Construct a QGuiApplication or QApplication (Qt.QGuiApplication.new) before using this Qt GUI API");
     return false;

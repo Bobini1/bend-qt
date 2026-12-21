@@ -1,20 +1,25 @@
 # Coverage of the generated Qt package
 
-Each package ships a `coverage.json` beside `qt.bend` and `qt.c`. It lists
-the classes and functions the generator found for that target in the selected
-Qt headers and pinned PySide type systems. The default Linux x86-64 build
-writes `packages/qt612/coverage.json`.
-[Qt 6.12.0 profile](../generator/qt612/profile.json) · [Native targets](distributions.md#native-targets)
+The generator writes `coverage.json` beside `qt.bend`. The report lists the
+bindings and exclusions for that build's Qt headers and PySide type systems.
 
 ## Read the report
 
-To find the Bend name for a `QProcess` overload, search `generated`. The
-second query shows which signatures the generator skipped and why.
+BendHub imports omit the report. You can search `qt.bend` directly or download
+the [build archive](https://github.com/Bobini1/bend-qt/actions/workflows/qt-builds.yml?query=branch%3Amaster)
+for your [Qt version and target](distributions.md#native-targets). Run these
+queries in the directory containing `coverage.json` to find `QProcess`
+overloads, skipped signatures and callback registrations.
 
 ```sh
-jq -r '.generated[] | select(.class == "QProcess") | [.signature, .bend_name] | @tsv' packages/qt612/coverage.json
-jq '.native_coverage.unique_exclusions[] | select(.owner == "QProcess")' packages/qt612/coverage.json
+jq -r '.generated[] | select(.class == "QProcess") | [.signature, .bend_name] | @tsv' coverage.json
+jq '.native_coverage.unique_exclusions[] | select(.owner == "QProcess")' coverage.json
+jq -r '.callbacks | (.virtual_methods[], .function_callbacks[]) | [.signature, .bend_name] | @tsv' coverage.json
 ```
+
+For a virtual override, `virtual_methods` gives the registration function,
+such as `QAbstractItemModel.Virtual.data.handle`. For a callback stored by Qt,
+`function_callbacks` gives the call that accepts it, such as `QTimer.singleShotWithHandler`.
 
 | Field | What it tells you |
 | --- | --- |
@@ -22,7 +27,7 @@ jq '.native_coverage.unique_exclusions[] | select(.owner == "QProcess")' package
 | `generated` | The Bend name, argument and result types, native operation and any omitted Qt defaults for each overload. One native operation may have several Bend names, including inherited names. |
 | `excluded_classes`, `excluded`, `native_coverage.unique_exclusions` | Why the generator skipped a class or signature. The last field groups inherited copies and lists alternatives where available. |
 | `extraction_omissions` | Which declarations Shiboken rejected before the Bend generator saw them. |
-| `native_signals`, `callbacks` | Which signal arguments and virtual methods Bend can handle and which signatures it excludes. |
+| `native_signals`, `callbacks` | Signal arguments, virtual overrides, stored functions and callback exclusions. |
 
 In `qt.bend`, the `# C++:` comment above a definition gives the native
 signature and any defaults it supplies. When several C++ overloads take the

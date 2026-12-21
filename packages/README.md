@@ -45,11 +45,11 @@ uses the first absolute path in that order and creates `bend-qt` inside it.
 To use your own matching Qt installation, set `BEND_QT_RUNTIME` to its absolute
 prefix. [Runtime selection and distribution terms](https://github.com/Bobini1/bend-qt/blob/master/docs/distributions.md)
 
-`Qt.run` keeps the application alive while `exec` runs and releases it on exit.
+The runtime owns the application object. Call `Qt.QCoreApplication.quit()` to end the event loop.
 [Actions and ownership](https://github.com/Bobini1/bend-qt/blob/master/docs/embedding.md#actions-and-ownership)
 
 - [Qt values and conversions](https://github.com/Bobini1/bend-qt/blob/master/docs/coverage.md#values-and-conversions)
-- [Find a method in the coverage report](https://github.com/Bobini1/bend-qt/blob/master/docs/coverage.md#read-the-report)
+- [Find a Qt method or callback in Bend](https://github.com/Bobini1/bend-qt/blob/master/docs/coverage.md#read-the-report)
 - [Define a QML type in Bend](https://github.com/Bobini1/bend-qt/blob/master/docs/bend-qml-types.md)
 - [Gallery, File System Explorer, and Wearable source](https://github.com/Bobini1/bend-qt/tree/master/examples)
 

@@ -182,6 +182,10 @@ def source_classification(f):
     return None
 
 
+def exclusion_counts(rows):
+    return dict(Counter(row['category'] for row in rows))
+
+
 def inventory(g):
     import protected_members
     import lazy_values
@@ -271,7 +275,7 @@ def inventory(g):
             if function_alternatives[key]:
                 partial[key]['alternatives'] = function_alternatives[key]
                 partial[key]['callback_available'] = True
-    return dict(unique_exclusions_by_category=dict(Counter(v['category'] for v in values)),
+    return dict(unique_exclusions_by_category=exclusion_counts(values),
                 converter_state_cleanup=converter_cleanup.inventory(g),
                 custom_video_buffers=video_buffers.inventory(g),
                 deferred_conversion_values=lazy_values.inventory(g),
