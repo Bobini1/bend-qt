@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 from urllib.parse import urlparse
 
+import output_files
 from package_target import LINUX, is_macos
 from portable_paths import portable, require_portable
 from qt_licenses import Inventory, allows
@@ -244,4 +245,25 @@ def package(prepared, profile, work, *, owners=None, include_loader=True):
     if include_loader:
         bundle['c'] += loader(prepared['selection'], profile['qt_modules'])
         bundle['c'] = '#define BQT_BUNDLED_RUNTIME 1\n' + bundle['c']
+    bundle['notice_files'] = {name: path for name, path in files.items() if name.startswith('notices/')}
     return bundle
+
+
+def write_notices(bundle, output):
+    """Include the embedded notices as readable files in release archives."""
+    output = Path(output).resolve()
+    hashes = {}
+    for row in bundle['manifest']['files']:
+        name = row['path']
+        if not name.startswith('notices/'):
+            continue
+        path = output / relative_path(name)
+        if path.resolve() != path:
+            raise ValueError('Unexpected symlink in package notice path: ' + name)
+        data = Path(bundle['notice_files'][name]).read_bytes()
+        if hashlib.sha256(data).hexdigest() != row['sha256']:
+            raise ValueError('Notice differs from the bundled runtime: ' + name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        output_files.write_bytes(path, data)
+        hashes[name] = row['sha256']
+    return hashes

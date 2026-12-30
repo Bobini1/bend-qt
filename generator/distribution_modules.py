@@ -453,11 +453,6 @@ def generate(args, profile, source_inputs, prepared_release):
     if args.nullability_only:
         driver.write_pointer_nullability(args, source_inputs, [part.generator for part in parts])
         return
-    if args.target != package_target.LINUX and not original.path.exists():
-        # Seed the first target lock with common names. Linux-only owners have
-        # never been published on this target. Future builds use the target lock.
-        available = {owner for part in parts for owner in part.generator.name_lock.names}
-        original.names = {owner: rows for owner, rows in original.names.items() if owner in available}
     lock = merged_lock(parts, original)
     proxy = SimpleNamespace(name_lock=lock, methods=[row for part in parts for row in part.generator.methods])
     preflight = driver.preflight_names(proxy, args.work, source_inputs,
@@ -539,6 +534,7 @@ def generate(args, profile, source_inputs, prepared_release):
         'LICENSE': license_path.read_text(), 'README.md': driver.PACKAGE_README.read_text()})
     for name, text in files.items():
         output_files.write_text(args.output / name, text)
+    notices = runtime_release.write_notices(bundle, args.output)
     # Generated C files of an earlier layout, such as runtime pieces beyond
     # this bundle's count, must not remain beside the new package.
     for path in args.output.glob('qt-*.c'):
@@ -552,7 +548,7 @@ def generate(args, profile, source_inputs, prepared_release):
            for path in source_inputs.keys() | completed.keys() if path != lock_key):
         raise RuntimeError('Generator inputs changed while completing the module name lock')
     driver.json_write(args.work / 'generation.json', dict(
-        generated_sha256={name: hashlib.sha256((args.output / name).read_bytes()).hexdigest() for name in files},
+        generated_sha256={name: hashlib.sha256((args.output / name).read_bytes()).hexdigest() for name in files} | notices,
         source_sha256=completed, input_name_lock_sha256=source_inputs.get(lock_key),
         target=args.target, runtime_release_manifest=str(args.runtime_manifest.resolve()),
         runtime_manifest_sha256=prepared_release['manifest_sha256'], qt=api['qt_headers'],

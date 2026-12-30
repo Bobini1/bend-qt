@@ -1,0 +1,26 @@
+{
+  "absent_owners": [
+    "QNativeInterface::QWaylandApplication",
+    "QNativeInterface::QX11Application"
+  ],
+  "additional_names": [
+    [
+      "QMenu",
+      "setAsDockMenu()",
+      "QMenu.setAsDockMenu",
+      "self () -> Unit"
+    ],
+    [
+      "QRhiMetalInitParams",
+      "QRhiMetalInitParams()",
+      "QRhiMetalInitParams.new",
+      "() -> QRhiMetalInitParams"
+    ],
+    [
+      "QRhiMetalInitParams",
+      "QRhiMetalInitParams(QRhiMetalInitParams)",
+      "QRhiMetalInitParams.new_1",
+      "(QRhiMetalInitParams) -> QRhiMetalInitParams"
+    ]
+  ]
+}

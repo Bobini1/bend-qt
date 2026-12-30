@@ -1,4 +1,5 @@
 """Platform selection for separately generated native BendHub packages."""
+import json
 import platform
 import sys
 
@@ -61,11 +62,18 @@ def configure(args, root, cache):
 
 
 def name_lock(profile, target):
+    """Seed each CPU from the reviewed API, never a previous target build."""
     from overload_names import NameLock
-    common = profile / 'names.lock.json'
-    if target == LINUX:
-        return NameLock.load(common)
-    destination = profile / target / 'names.lock.json'
-    lock = NameLock.load(destination if destination.exists() else common)
-    lock.path = destination
+    lock = NameLock.load(profile / 'names.lock.json')
+    delta = profile / (target.split('-')[0] + '.names.json')
+    if delta.exists():
+        data = json.loads(delta.read_text())
+        for owner in data['absent_owners']:
+            del lock.names[owner]
+        for owner, key, name, shape in data['additional_names']:
+            if key in lock.names.setdefault(owner, {}):
+                raise ValueError(f'Platform name duplicates a common entry: {owner} {key}')
+            lock.names[owner][key] = (name, shape)
+    if target != LINUX:
+        lock.path = profile / target / 'names.lock.json'
     return lock

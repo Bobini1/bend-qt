@@ -115,11 +115,17 @@ def main():
             if checker().generation_digest(package, lock) != json.loads((STATE / 'generation.json').read_text()):
                 raise ValueError('The restored generation does not match its digest')
     elif args.stage in ('prepare', 'generate', 'verify', 'verdict'):
+        lock = config['profile'] / 'names.lock.json'
+        check_lock = args.stage == 'generate' and not args.dry_run
+        if check_lock:
+            before = checker().file_sha256(lock)
         for command in commands(config, args.stage, args.part):
             command = list(map(str, command))
             print(shlex.join(command), flush=True)
             if not args.dry_run:
                 subprocess.run(command, cwd=ROOT, check=True)
+        if check_lock and before != checker().file_sha256(lock):
+            raise ValueError(f'Generation changed {lock}. Review and commit the regenerated lock.')
         if args.stage in ('verify', 'verdict') and not args.part and not args.dry_run:
             canonical = args.qt_version == CANONICAL
             config['work'].mkdir(parents=True, exist_ok=True)

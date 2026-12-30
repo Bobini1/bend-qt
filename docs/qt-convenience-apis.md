@@ -98,9 +98,9 @@ handlers. Pass `QPyTextObject.as_QObject(value)` to the document layout's
 `registerHandler`. Qt discovers the interface through real `Q_INTERFACES`
 metadata.
 
-The same generated constructors, virtual handlers and `ObjectType.define`
-schemas are available for `QPyQmlParserStatus`, `QPyQmlPropertyValueSource`
-and the four `QPyDesigner*Extension` QObject/interface bases. Install parser
+The same constructors and virtual handlers are available for `QPyQmlParserStatus`,
+`QPyQmlPropertyValueSource` and the four `QPyDesigner*Extension` bases. Define a
+schema on the base you need, for example with `QPyQmlParserStatus.define`. Install parser
 handlers in a QML constructor handler so `classBegin` can run before the
 component's properties are assigned. The public fixture
 `scripts/fixtures/qobject-interface-helpers.bend` shows this lifecycle.

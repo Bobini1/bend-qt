@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test a complete release package's Core exclusion and mixed chart families."""
+"""Validate the public API on each target and exercise Linux distribution consumers."""
 import argparse
 from collections import Counter
 import hashlib
@@ -13,6 +13,8 @@ import sys
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'generator'))
 from qt_targets import installed_version
+import package_target
+from overload_names import NameLock
 
 COMMON='''import Base
 import ../../packages/qt612/qt.bend as Qt
@@ -156,11 +158,26 @@ def check_ownership_notes(source):
         if not re.search(r'^# Ownership: ' + contract + r'[^\n]*\ndef ' + re.escape(name) + r'\(', source, re.M):
             raise ValueError(f'Missing {contract} ownership contract on {name}')
 
-def check_coverage(coverage, source):
+def check_coverage(coverage, source, lock):
     native = coverage['native_coverage']
     if native['unique_exclusions_by_category'] != Counter(row['category'] for row in native['unique_exclusions']):
         raise ValueError('Exclusion counts do not match the combined native inventory')
-    definitions = set(re.findall(r'^def ([\w.]+)\(', source, re.M))
+    gaps = [item['owner'] + '.' + item['signature'] for item in native['unique_exclusions']
+            if item['category'] == 'binding_gap']
+    if gaps:
+        raise ValueError(f'{len(gaps)} unbound Qt signatures: {gaps[:10]}')
+    if lock.unacknowledged() or lock.removed_inventory() != coverage['removed_names']:
+        raise ValueError(f'Unreviewed or inconsistent name removals: {lock.unacknowledged()[:10]}')
+    declared = re.findall(r'^def ([\w.]+)\(', source, re.M)
+    definitions = set(declared)
+    if len(definitions) != len(declared):
+        raise ValueError('Duplicate Bend definitions')
+    public = {row['bend_name'] for row in coverage['generated']}
+    if len(public) != len(coverage['generated']) or len(public) != coverage['generated_count']:
+        raise ValueError('Inconsistent public name inventory')
+    pinned = {name for rows in lock.names.values() for name, _ in rows.values()}
+    if public - definitions or public - pinned:
+        raise ValueError(f'Undefined or unlocked public names: {sorted(public - (definitions & pinned))[:10]}')
     for field, registrations in (
             ('virtual_methods', {n for n in definitions if '.Virtual.' in n and n.endswith('.handle')}),
             ('function_callbacks', {n for n in definitions if 'WithHandler' in n})):
@@ -169,15 +186,38 @@ def check_coverage(coverage, source):
             raise ValueError(f'Callback lookup mismatch in {field}: {sorted(names ^ registrations)[:10]}')
 
 
+def check_platform_names(lock, expected):
+    # A typedef spelling may differ across kits. Compare the public receiver,
+    # name and Bend types, including callbacks and default variants.
+    def entries(inventory):
+        return {(owner, name): shape for owner, rows in inventory.names.items()
+                for name, shape in rows.values()}
+
+    before, after = entries(expected), entries(lock)
+    changed = sorted(name for name in before.keys() | after.keys() if before.get(name) != after.get(name))
+    if changed:
+        raise ValueError(f'{len(changed)} platform API differences from the reviewed names: {changed[:10]}')
+
+
+def check_notices(package, manifest):
+    expected = {row['path']: row['sha256'] for row in manifest['files'] if row['path'].startswith('notices/')}
+    required = {'notices/BUILDING.txt', 'notices/DISTRIBUTION-LICENSE', 'notices/corresponding-sources.json'}
+    if not required <= expected.keys():
+        raise ValueError(f'Missing bundled notices: {sorted(required - expected.keys())}')
+    actual = {p.relative_to(package).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+              for p in (package / 'notices').rglob('*') if p.is_file()}
+    if actual != expected:
+        changed = sorted(name for name in actual.keys() | expected.keys() if actual.get(name) != expected.get(name))
+        raise ValueError(f'Archive notices differ from the runtime: {changed[:10]}')
+    if (package / 'LICENSE').read_bytes() != (package / 'notices/DISTRIBUTION-LICENSE').read_bytes():
+        raise ValueError('Package license differs from the bundled license')
+
+
 def check_visualization_coverage(coverage):
     modules = {part['name']: part['coverage'] for part in coverage['native_modules']}
     for name in ('Charts', 'DataVisualization', 'Graphs'):
         if name not in modules or not modules[name]['generated']:
             raise ValueError(f'Missing generated bindings for {name}')
-        exclusions = modules[name]['native_coverage']['unique_exclusions']
-        gaps = [item['owner'] + '.' + item['signature'] for item in exclusions if item['category'] == 'binding_gap']
-        if gaps:
-            raise ValueError(f'Unbound Qt signatures in {name}: {gaps}')
 
 
 def main():
@@ -186,6 +226,7 @@ def main():
     parser.add_argument('--profile',type=Path,default=ROOT/'generator/qt612/profile.json')
     parser.add_argument('--qt-root',type=Path,default=Path.home()/'.cache/bend-qt-generator/Qt/6.12.0/gcc_64')
     parser.add_argument('--work',type=Path,default=ROOT/'build/qt612/distribution-package-check')
+    parser.add_argument('--api-only', action='store_true', help='Validate a native target before its separate consumer check')
     args=parser.parse_args()
     package=args.package.resolve();work=args.work.resolve();work.mkdir(parents=True,exist_ok=True)
     coverage=json.loads((package/'coverage.json').read_text())
@@ -194,12 +235,25 @@ def main():
     # Check the declaration comments in the final, merged consumer package.
     source = (package / 'qt.bend').read_text()
     check_ownership_notes(source)
-    check_coverage(coverage, source)
+    target = package_target.host()
+    if coverage['bundled_runtime']['context']['target'] != target:
+        raise ValueError('The package runtime targets another platform')
+    check_notices(package, coverage['bundled_runtime'])
+    expected = package_target.name_lock(args.profile.parent, target)
+    if not expected.path.is_file():
+        raise ValueError(f'Missing generated name lock: {expected.path}')
+    lock = expected if target == package_target.LINUX else NameLock.load(expected.path)
+    check_coverage(coverage, source, lock)
+    if target != package_target.LINUX:
+        check_platform_names(lock, expected)
     del source
     if coverage['minimum_qt']!=profile['minimum_qt'] or coverage['minimum_qt']!=installed_version(args.qt_root):
         raise ValueError('The package, profile and runtime must name the same Qt release')
     if coverage['minimum_qt'] == '6.12.0':
         check_visualization_coverage(coverage)
+    if args.api_only:
+        print(f'PASS {target}: {coverage["generated_count"]} public entries, no binding gaps or unreviewed removals')
+        return
     modules=coverage['native_payload'].get('modules')
     manifest=coverage.get('bundled_runtime')
     if not modules or not manifest: raise ValueError('A release needs selective native payloads and a bundled runtime')

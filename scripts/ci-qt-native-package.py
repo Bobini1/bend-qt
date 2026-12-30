@@ -79,6 +79,8 @@ def main():
                      '--qt-prefix', qt, '--extractor', os.environ['BQT_EXTRACTOR'],
                      '--pyside-source', os.environ['BQT_PYSIDE_SOURCE'], '--work', work / 'generation',
                      '--runtime-manifest', release / 'runtime-release.json', '--output', package])
+    commands.append([sys.executable, 'scripts/check-qt-distribution-package.py', '--api-only',
+                     '--package', package, '--qt-root', qt, '--work', work / 'checks'])
     if package_target.is_macos(args.target):
         # Exercise the loader rules on an actual partition of this generation.
         commands.append([sys.executable, 'scripts/check-qt-macho.py', '--work',

@@ -1,12 +1,15 @@
-"""Publish generated text without truncating existing or mapped artifacts."""
+"""Publish generated files without truncating existing or mapped artifacts."""
 import os
 from pathlib import Path
 import uuid
 
 
 def write_text(path, text):
+    return write_bytes(path, text.encode('utf-8'))
+
+
+def write_bytes(path, data):
     path = Path(path)
-    data = text.encode('utf-8')
     try:
         if path.read_bytes() == data:
             return False

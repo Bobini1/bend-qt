@@ -63,6 +63,9 @@ the pinned `qtbase-<revision>.tar.gz` archives for all supported releases.
 
 Adding an overload must preserve the names callers already use. Full generation
 writes the name lock. Review every removal before passing `--acknowledge-removed-names`.
+Each Qt version has a shared lock. For 6.12, both Macs also use the
+[macOS differences](qt612/macos.names.json) for APIs Qt adds or omits there.
+CI compares the generated Bend names and signatures against that baseline.
 [Naming rules](overload_names.py) · [Qt 6.12 name lock](qt612/names.lock.json)
 
 Qt and Bend share the main thread. A Qt call can run a Bend signal handler or virtual

@@ -361,7 +361,8 @@ class Generator:
             raise ValueError("Raw pointer conversion is not implemented")
         if name in ("double", "qreal", "float"):
             return {"kind": "real", "bend": "F64", "raw": "U32 & U32", "cpp": t["cpp"]}
-        if name in ("long long", "qint64", "qlonglong", "long", "qsizetype", "qintptr", 'ptrdiff_t', 'std::ptrdiff_t', 'int64_t', 'std::int64_t'):
+        if name in ("long long", "qint64", "qlonglong", "long", "qsizetype", "qintptr", 'ptrdiff_t', 'std::ptrdiff_t',
+                    'int64_t', 'std::int64_t', 'GLintptr', 'GLsizeiptr'):
             return {"kind": "i64", "bend": "Int64", "raw": "U32 & U32", "cpp": t["cpp"]}
         if name in ("unsigned long long", "quint64", "qulonglong", "unsigned long", "ulong", "size_t", "quintptr", 'WId', 'uint64_t', 'std::uint64_t'):
             return {"kind": "u64", "bend": "UInt64", "raw": "U32 & U32", "cpp": t["cpp"]}
@@ -1793,6 +1794,8 @@ def main():
     json_write(args.output / "coverage.json", portable_paths.portable(coverage, args.qt_prefix))
     hashes = {name: hashlib.sha256((args.output / name).read_bytes()).hexdigest()
               for name in ("qt.bend", "qt.c", "coverage.json", *(['LICENSE', *runtime_bundle['assets']] if runtime_bundle else []))}
+    if runtime_bundle:
+        hashes.update(runtime_release.write_notices(runtime_bundle, args.output))
     # The lock is a generation input, so it changes only after a complete
     # build. The next generation reads exactly these names.
     lock = generator.name_lock

@@ -517,6 +517,9 @@ def generation_digest(package=ROOT / 'packages/qt612', lock=ROOT / 'generator/qt
     """Hashes of what a generation writes: the published files, coverage and the name lock."""
     package = Path(package)
     digest = {name: file_sha256(package / name) for name in package_file_names(package)}
+    for path in (package / 'notices').rglob('*'):
+        if path.is_file():
+            digest[path.relative_to(package).as_posix()] = file_sha256(path)
     digest['coverage.json'] = file_sha256(package / 'coverage.json')
     digest['names.lock.json'] = file_sha256(Path(lock))
     return digest
@@ -533,8 +536,9 @@ def differences(first, second):
 def checker_id():
     """The check sources a part ran with; the parts of one receipt must share them."""
     digest = hashlib.sha256()
-    paths = [*ROOT.glob('*.bend'), *(path for folder in ('scripts', 'tests', 'examples/qt612') for path in (ROOT / folder).rglob('*'))]
-    for path in sorted(path for path in paths if path.is_file() and '__pycache__' not in path.parts):
+    paths = [*ROOT.glob('*.bend'), *(path for folder in ('scripts', 'tests', 'examples') for path in (ROOT / folder).rglob('*'))]
+    for path in sorted(path for path in paths if path.is_file() and '__pycache__' not in path.parts
+                       and not path.match('examples/*/app')):
         digest.update(path.relative_to(ROOT).as_posix().encode() + b'\0' + hashlib.sha256(path.read_bytes()).digest())
     return digest.hexdigest()
 
@@ -634,6 +638,7 @@ def runtime(c):
     for name, script, extra in (
             ('selective_runtime', 'check-qt-selective-runtime.py', []),
             ('runtime_cache', 'check-qt-runtime-bundle.py', ['--work', OUT / 'runtime-bundle']),
+            ('runtime_release', 'check-qt-runtime-release.py', []),
             ('distribution_modules', 'check-qt-distribution-modules.py', ['--qt-root', args.qt_prefix]),
             ('source_snapshots', 'check-qt-source-snapshots.py', []),
             ('pyside_nullability', 'check-pyside-nullability.py', []),
@@ -860,8 +865,11 @@ def signals(c):
 
 
 def extension(c):
-    """Automatic extraction of a module added to a profile."""
-    return {"extension": extension_check(c.env, c.args.qt_prefix, c.args.extractor)}
+    """Module extension and the user-facing applications built from this package."""
+    examples = run(['python3', ROOT / 'scripts/check-qt-examples.py'], c.env, ROOT, timeout=5400)
+    print(examples.stdout, end='', flush=True)
+    return {"extension": extension_check(c.env, c.args.qt_prefix, c.args.extractor),
+            "application_examples": examples.stdout.splitlines()}
 
 
 def regeneration(c):

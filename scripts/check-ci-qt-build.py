@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Check that all reviewed CI targets preserve their native validation gates."""
+import copy
 import importlib.util
 from pathlib import Path
 import re
 import sys
 from argparse import Namespace
 from unittest.mock import patch
+from unittest import TestCase
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('ci_build', ROOT / 'scripts/ci-qt-build.py')
@@ -80,6 +82,41 @@ else:
 # Every target has its own package and runs a consumer on the matching CPU.
 sys.path.insert(0, str(ROOT / 'generator'))
 import package_target
+from overload_names import NameLock
+
+spec = importlib.util.spec_from_file_location('distribution', ROOT / 'scripts/check-qt-distribution-package.py')
+distribution = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(distribution)
+assert '--api-only' in (ROOT / 'scripts/ci-qt-native-package.py').read_text()
+
+# A missing native command, a silent rename and a changed result can all
+# leave a callback smoke test green. Check the inventories independently.
+shape = 'self (Int32) -> Unit'
+lock = NameLock(names={'Window': {'resize(int)': ('Window.resize', shape)}})
+coverage = dict(native_coverage=dict(unique_exclusions=[], unique_exclusions_by_category={}),
+                generated=[dict(bend_name='Window.resize')], generated_count=1, removed_names={},
+                callbacks=dict(virtual_methods=[], function_callbacks=[]))
+source = 'def Window.resize(self: Window, size: Int32) -> Action(Unit):\n'
+distribution.check_coverage(coverage, source, lock)
+case = TestCase()
+alias = NameLock(names={'Window': {'resize(int32_t)': ('Window.resize', shape)}})
+distribution.check_platform_names(alias, lock)
+for value in [('Window.resize_2', shape), ('Window.resize', 'self (Int32) -> Bool')]:
+    with case.assertRaisesRegex(ValueError, 'platform API differences'):
+        distribution.check_platform_names(NameLock(names={'Window': {'resize(int)': value}}), lock)
+with case.assertRaisesRegex(ValueError, 'Undefined or unlocked'):
+    distribution.check_coverage(coverage, '', lock)
+with case.assertRaisesRegex(ValueError, 'Duplicate'):
+    distribution.check_coverage(coverage, source + source, lock)
+with case.assertRaisesRegex(ValueError, 'Unreviewed'):
+    retired = copy.deepcopy(lock)
+    retired.retire('Window', 'resize(int)', 'missing')
+    distribution.check_coverage(coverage, source, retired)
+with case.assertRaisesRegex(ValueError, 'unbound Qt signatures'):
+    gap = dict(owner='Window', signature='open()', category='binding_gap')
+    native = dict(unique_exclusions=[gap], unique_exclusions_by_category={'binding_gap': 1})
+    distribution.check_coverage(dict(coverage, native_coverage=native), source, lock)
+
 expected = {
     'linux-x86_64': ('ubuntu-24.04', 'linux', 'x86_64'),
     'linux-arm64': ('ubuntu-24.04-arm', 'linux', 'aarch64'),

@@ -30,7 +30,8 @@ def main() -> IO(Unit):
   IO.try(Unit, Qt.run(Unit, demo()))
 ```
 
-Build and run the timer in a terminal.
+Build and run the timer in a terminal. On Linux x86-64, compiling this example
+with Bend 2.0.40 used about 8 GiB of RAM.
 
 ```sh
 bend main.bend -o app
@@ -54,4 +55,6 @@ The runtime owns the application object. Call `Qt.QCoreApplication.quit()` to en
 - [Gallery, File System Explorer, and Wearable source](https://github.com/Bobini1/bend-qt/tree/master/examples)
 
 The generator and Bend glue use MIT. See the package's `LICENSE` and component
-notices for the terms covering the bundled Qt and third-party files.
+notices for the terms covering the bundled Qt and third-party files. Downloaded
+archives include a `notices/` directory. For Hub imports, see
+[where to find the embedded notices](https://github.com/Bobini1/bend-qt/blob/master/docs/distributions.md#component-notices).

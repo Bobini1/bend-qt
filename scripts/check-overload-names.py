@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'generator'))
 import overload_names as names
 import distribution_modules
+import gl_buffers
 import module_partitions
 import public_parameters
 
@@ -106,7 +107,34 @@ def raises(action, kind, text):
 STRING = [('const QString &', 'QString', 0, 'String', '')]
 
 
+def gl_typedefs():
+    # These are the spellings emitted by Shiboken on the two native SDKs.
+    for apple, common in [
+            ('glGenBuffers(int32_t,uint32_t*)', 'glGenBuffers(int,uint*)'),
+            ('glNormal3bv(const int8_t*)', 'glNormal3bv(const signed char*)'),
+            ('glGetString(uint32_t)', 'glGetString(uint)'),
+            ('glGetInteger64v(uint,qlonglong*)', 'glGetInteger64v(uint,long*)'),
+            ('glBindBufferRange(uint,uint,uint,GLintptr,GLsizeiptr)', 'glBindBufferRange(uint,uint,uint,long,long)')]:
+        f = function('QOpenGLExtraFunctions', apple.split('(')[0], [])
+        f['minimal_signature'] = apple
+        expect(names.key(dict(function=f)) == common, apple)
+        f['declaring_class'] = 'QOther'
+        expect(names.key(dict(function=f)) == apple, 'A non-GL overload was folded: ' + apple)
+
+    def array_policy(method, element, index):
+        types = [dict(type=dict(name='int32_t', pointers=0)) for _ in range(index)]
+        types.append(dict(type=dict(name=element, const=False, pointers=1, reference=0)))
+        return gl_buffers.policies(dict(name=method, declaring_class='QOpenGLFunctions_4_5_Core', arguments=types))
+
+    for method, element, native, index in [('glGenProgramPipelines', 'uint32_t', 'unsigned int', 1),
+                                          ('glGetnPixelMapusv', 'uint16_t', 'unsigned short', 2)]:
+        policy = array_policy(method, element, index)
+        expect(policy and policy == array_policy(method, native, index), method)
+    expect(array_policy('glGetnPixelMapusv', 'uint16_t', 2)[2]['count_divisor'] == 2, 'GLushort size')
+
+
 def synthetic():
+    gl_typedefs()
     # A removed native output must not shift the names of later public
     # arguments. The defaulted overload keeps the names of its retained prefix.
     f = dict(arguments=[dict(name=n) for n in ('x', 'unused', 'where', 'self', 'rowSpan')])
@@ -120,7 +148,7 @@ def synthetic():
     expect([n for n, _ in safe] ==
            ['arg0_2', 'arg0', 'arg2', 'a_b', 'a_b_3', 'a_b_2', 'state_', 'result_', 'QSize_',
             'qoutputrange_', 'element_'], safe)
-    cases = []
+    cases = ['OpenGL SDK typedefs']
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / 'names.lock.json'
         path.write_text(json.dumps({

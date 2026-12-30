@@ -7,4 +7,7 @@ __pycache__/
 
 # Generated distributions are CI artifacts, including embedded Qt binaries.
 /packages/*/
+# Target builds emit a copy of the shared lock for the artifact and API check.
+/generator/qt*/linux-arm64/names.lock.json
+/generator/qt*/macos-*/names.lock.json
 /.ci-tools/

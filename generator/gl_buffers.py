@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 
+import gl_inventory
 from qt_targets import header_dir
 
 
@@ -140,9 +141,10 @@ def policies(function):
             native = arguments[index]['type']
             if native['pointers'] != 1 or native['reference']:
                 continue
-            if native['name'] not in ('void', 'char', 'float', 'double', 'int', 'unsigned int',
-                                      'uint', 'qint64', 'quint64', 'long', 'unsigned long',
-                                      'short', 'unsigned short', 'uchar', 'unsigned char', 'signed char'):
+            if gl_inventory.primitive(native['name']) not in (
+                    'void', 'char', 'float', 'double', 'int', 'unsigned int',
+                    'uint', 'qint64', 'quint64', 'long', 'unsigned long',
+                    'short', 'unsigned short', 'uchar', 'unsigned char', 'signed char'):
                 continue
             # NUL-terminated names already use String; length-tagged char data
             # is a binary buffer and may contain embedded NUL bytes.
@@ -205,7 +207,7 @@ def policies(function):
                      'vstride_source': 7, 'vorder_source': 8}
     if re.fullmatch(r'glGetn(?:Map(?:d|f|i)v|PixelMap(?:f|ui|us)v)', name):
         index = len(arguments) - 1
-        native = arguments[index]['type']['name']
+        native = gl_inventory.primitive(arguments[index]['type']['name'])
         divisor = {'double': 8, 'float': 4, 'int': 4, 'unsigned int': 4, 'unsigned short': 2}[native]
         result[index] = {'count_source': index - 1, 'count_divisor': divisor, 'writable_array': True}
         if 'PixelMap' in name:

@@ -36,6 +36,7 @@ from itertools import chain, combinations
 import json
 import re
 
+import gl_inventory
 import native_operators
 
 SCHEMA = 3
@@ -58,7 +59,7 @@ FAMILIES = ('virtual ', 'callback ', 'with-callback ', 'handler ', 'with-handler
 def key(m):
     """Stable C++ identity of one public entry within its receiver class."""
     f = m['function']
-    text = native_operators.identity(f)
+    text = gl_inventory.lock_identity(f, native_operators.identity(f))
     if f['signal']:
         text = 'signal-descriptor ' + text
     if m.get('default_constructor'):

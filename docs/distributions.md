@@ -57,6 +57,17 @@ that prefix and checks for conflicting Qt or ICU libraries already loaded in the
 System Qt upgrades do not replace the bundled runtime.
 [Qt's LGPL obligations](https://www.qt.io/development/open-source-lgpl-obligations)
 
+## Component notices
+
+The archive includes `notices/` next to `qt.bend`. Start with `BUILDING.txt`
+and `corresponding-sources.json` for rebuild instructions and source hashes.
+The directory also contains component notices and the original Qt bills of materials.
+
+BendHub embeds these files in the runtime. After a bundled launch, look under
+`bend-qt/<hash>/notices/` in the [runtime cache](#bundled-runtime-and-replacement).
+An app can use several cache entries. To inspect every component before running
+an app, download the matching package archive.
+
 ## Release inputs
 
 The `prepare` step writes the runtime manifest. Pass that file to the generator with

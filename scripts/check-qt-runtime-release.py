@@ -13,7 +13,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'generator'))
-from runtime_release import prepare, package
+from runtime_release import prepare, package, write_notices
 from distribution_modules import runtime_owners
 from runtime_assets import qmldir_owner
 
@@ -69,6 +69,11 @@ def main():
         assert packaged['assets'] and 'BQT_BUNDLED_RUNTIME' in packaged['c']
         assert {row['path'] for row in packaged['manifest']['files']} >= {
             'lib/' + binary.name, 'qml/Fixture/qmldir', 'notices/fixture.txt', 'notices/corresponding-sources.json'}
+        output = base / 'distribution'
+        hashes = write_notices(packaged, output)
+        assert set(hashes) == {'notices/fixture.txt', 'notices/sbom/fixture.spdx.json',
+                               'notices/DISTRIBUTION-LICENSE', 'notices/corresponding-sources.json'}
+        assert all(sha(output / name) == digest for name, digest in hashes.items())
         value = copy.deepcopy(data); value['sources'] = {}; rejected(value, 'Missing matching corresponding source')
         value = copy.deepcopy(data); del value['package_license']; rejected(value, 'component-aware package LICENSE')
         value = copy.deepcopy(data); value['flavor'] = 'gpl'; rejected(value, 'does not match')
@@ -81,6 +86,12 @@ def main():
         value = copy.deepcopy(data); value['assets']['qml/Fixture/qmldir'].update(file=str(macho), sha256=sha(macho)); rejected(value, 'Mach-O runtime belongs')
         value = copy.deepcopy(data); value['notices']['notices/fixture.txt']['sha256'] = '0' * 64; rejected(value, 'input changed')
         notice.write_text('Tampered notice\n'); rejected(data, 'input changed')
+        try:
+            write_notices(packaged, output)
+        except ValueError as error:
+            assert 'differs from the bundled runtime' in str(error)
+        else:
+            raise AssertionError('Accepted changed notices after embedding')
 
         # QTP0004 generates these nested redirect files on the macOS kit.
         qml = base / 'qml-redirects'

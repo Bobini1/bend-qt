@@ -7,7 +7,44 @@ Existing upstream signatures and their policies always take precedence.
 import hashlib
 import json
 from pathlib import Path
+import re
 from backend import command
+
+
+# Apple's OpenGL headers use fixed-width integers. Shiboken can also
+# resolve a typedef all the way to its underlying C++ type. Match the
+# same GL command on every LP64 kit, keeping the extracted C++ types for
+# native storage and calls. In particular, long and long long are distinct
+# C++ types even when both hold a GLint64.
+_PRIMITIVES = {
+    'int8_t': 'signed char', 'uint8_t': 'unsigned char',
+    'int16_t': 'short', 'uint16_t': 'unsigned short',
+    'int32_t': 'int', 'uint32_t': 'unsigned int',
+    'int64_t': 'long', 'uint64_t': 'unsigned long',
+    'qlonglong': 'long', 'qulonglong': 'unsigned long',
+    'GLintptr': 'long', 'GLsizeiptr': 'long',
+}
+_LOCK_SPELLING = {'unsigned char': 'uchar', 'unsigned short': 'ushort',
+                  'unsigned int': 'uint', 'unsigned long': 'ulong'}
+_ALIAS = re.compile(r'\b(?:' + '|'.join(_PRIMITIVES) + r')\b')
+
+
+def primitive(name):
+    return _PRIMITIVES.get(name, name)
+
+
+def lock_identity(function, signature):
+    # These are C API commands, not arbitrary C++ overloads. Do not fold
+    # width-equivalent native types in other classes or Qt helper methods.
+    if not (function['declaring_class'].startswith(('QOpenGLFunctions', 'QOpenGLExtraFunctions'))
+            and function['name'].startswith('gl')):
+        return signature
+
+    def replace(match):
+        name = primitive(match[0])
+        return _LOCK_SPELLING.get(name, name)
+
+    return _ALIAS.sub(replace, signature)
 
 
 def restore(api, headers, extractor, include_paths, work, env):
@@ -20,7 +57,11 @@ def restore(api, headers, extractor, include_paths, work, env):
     logs = work / 'extractor'
     logs.mkdir(exist_ok=True)
     system = work / 'typesystem.xml'
-    text = '<typesystem package="BendQtNativeOpenGL">\n  <primitive-type name="GLsync"/>\n'
+    # GL pointer offsets go through intptr_t on Apple and long on Linux.
+    # Register the public GL typedefs in this additive system only.
+    text = '<typesystem package="BendQtNativeOpenGL">\n'
+    text += ''.join(f'  <primitive-type name="{name}"/>\n'
+                    for name in ('GLsync', 'GLintptr', 'GLsizeiptr'))
     text += ''.join(f'  <object-type name="{c["name"]}"/>\n' for c in classes)
     text += '</typesystem>\n'
     system.write_text(text)

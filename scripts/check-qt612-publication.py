@@ -100,7 +100,7 @@ def main():
                    elapsed_seconds=round(elapsed, 3),
                    public_hub_publication=False, public_hub_size_acceptance_verified=False)
     (output / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
-    print('PASS actual Bend publication client: local registry only, exact package files and content hash')
+    print(f'PASS local Bend publication with exact package files and content hash ({received[0]["request_bytes"]:,} bytes)')
 
 
 if __name__ == '__main__':

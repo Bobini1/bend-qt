@@ -8,7 +8,10 @@ Bundled components
 The package contains separate native modules. The Bend compiler includes the
 modules used by the application and their dependencies. Each bundled file has
 its own license expression in the runtime manifest. Original license texts,
-copyright notices and Qt software bills of materials are under notices/.
+copyright notices and Qt software bills of materials are under notices/ in
+the release archive. The Hub package embeds them in the runtime. After a
+bundled launch, look in the notices/ subdirectories of the runtime cache
+for the components used by the application. See the README for cache paths.
 
 Qt modules with an LGPL option may be used under that option. GPL modules
 retain their GPL terms when an application uses them. The MIT license for the

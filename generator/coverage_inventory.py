@@ -129,9 +129,13 @@ def source_classification(f):
     if owner == 'QDBusAbstractInterface' and name in ('internalPropGet', 'internalPropSet'):
         evidence = ('qtbase/src/dbus/qdbusabstractinterface.cpp', 619 if name == 'internalPropGet' else 631,
                     'Explicitly marked internal for generated DBus proxies. The implementations forward directly to QObject.property/setProperty, which remain available.')
-    elif owner == 'QBasicReadWriteLock' and name in ('contendedTryLockForRead', 'contendedTryLockForWrite', 'contendedUnlock', 'describeLockInternal'):
-        evidence = ('qtbase/src/corelib/thread/qreadwritelock.cpp', 16,
-                    'Implementation-state hooks for QReadWriteLock. The void pointer is a tagged QReadWriteLockPrivate state read from d_ptr by the public lock operations; it is not caller-owned data. These helpers have no public QDoc contract. Public read/write lock operations remain available.')
+    elif (owner == 'QBasicReadWriteLock' and f.get('protected') and f['arguments']
+          and f['arguments'][-1]['name'] == 'dd' and f['arguments'][-1]['type']['name'] == 'void'
+          and f['arguments'][-1]['type']['pointers'] == 1):
+        # Qt 6.12 changed the contention helper but kept the private state parameter.
+        evidence = ('qtbase/src/corelib/thread/qreadwritelock.h', 125,
+                    'Protected lock helpers receive the tagged QReadWriteLockPrivate state from d_ptr. '
+                    'Callers use the public read/write lock operations.')
     elif name == 'resolveInterface' and len(f['arguments']) == 2 and f['return']['name'] == 'void' and f['return']['pointers']:
         evidence = ('qtbase/src/corelib/global/qnativeinterface.h', 114,
                     'Generated protected plumbing of QT_DECLARE_NATIVE_INTERFACE_ACCESSOR. Its Q_QDOC branch exposes nativeInterface<T>; the implementation passes private type-name/revision metadata to this raw resolver. Typed native-interface accessors remain available.')

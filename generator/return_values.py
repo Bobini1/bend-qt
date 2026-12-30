@@ -5,6 +5,8 @@ These metadata/version APIs return borrowed, terminated text. Binary storage
 and iterator APIs deliberately do not pass through this adapter.
 """
 
+import gl_inventory
+
 OWNED = 'Owned handle. The current Action scope releases it.'
 BORROWED = 'Borrowed handle. Use while the native object is alive. Leave cleanup to its owner.'
 ALIAS = 'Alias of the input handle. Its lifetime and cleanup owner are unchanged.'
@@ -168,19 +170,20 @@ def adapt(g, function):
         return None
     metadata = owner in ('QMetaClassInfo', 'QMetaEnum', 'QMetaMethod', 'QMetaObject',
                          'QMetaProperty', 'QMetaType', 'QGenericArgument')
-    text = metadata or (owner.startswith(('QOpenGLFunctions', 'QOpenGLExtraFunctions'))
-                        and method in ('glGetString', 'glGetStringi')) or (owner, method) in {
+    gl_string = (owner.startswith(('QOpenGLFunctions', 'QOpenGLExtraFunctions'))
+                 and method in ('glGetString', 'glGetStringi'))
+    text = metadata or gl_string or (owner, method) in {
         ('QLibraryInfo', 'build'), ('QLoggingCategory', 'categoryName'),
         ('QQmlProperty', 'propertyTypeName'), ('QStringConverter', 'name'),
         ('QStringConverter', 'nameForEncoding'),
-        ('QOpenGLFunctions', 'glGetString'), ('QOpenGLExtraFunctions', 'glGetStringi'),
         ('QTest', 'currentAppName'), ('QTest', 'currentDataTag'),
         ('QTest', 'currentGlobalDataTag'), ('QTest', 'currentTestFunction'),
         ('', 'qVersion'), ('', 'qWebEngineVersion'),
         ('', 'qWebEngineChromiumVersion'), ('', 'qWebEngineChromiumSecurityPatchVersion'),
         ('QRhi', 'backendName'),
     }
-    if not text or source['name'] not in ('char', 'unsigned char', 'uchar'):
+    element = gl_inventory.primitive(source['name']) if gl_string else source['name']
+    if not text or element not in ('char', 'unsigned char', 'uchar'):
         return None
     string = dict(name='QString', cpp='QString', const=False, pointers=0, reference=0,
                   container=False, enum=False, flags=False, instantiations=[])

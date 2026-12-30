@@ -76,6 +76,18 @@ and tests imports through a temporary BendHub registry. Both support manual runs
 | Qt 6.12.0, Linux ARM64 and both Macs | Each [native build](../.github/workflows/qt-native.yml) imports the complete package into an empty Hub cache, compiles a consumer and checks its CPU architecture. Once that build succeeds, a fresh runner with the target CPU runs the Widgets, signal and QML checks. The Intel build uses x86-64 tools under Rosetta and the consumer runs on Intel hardware. |
 | Qt 6.10.3 and 6.11.3, Linux x86-64 | Each job builds and runs Core, mixed-module and QML programs and checks callbacks, models and protected getters against its Qt version. |
 
+Every package check rejects unreviewed name removals and native binding gaps.
+Commit the regenerated name lock with any API change. CI fails if Linux generation
+changes the checked-in lock or another target diverges from its reviewed baseline.
+The Linux x86-64 extension job also builds and launches the button, QML greeting,
+Gallery, File System Explorer and Wearable under Xvfb. The distribution check runs
+the timer from the README. To rerun the window checks locally, use
+`python3 scripts/check-qt-examples.py` with the generated Linux package.
+
+The publication check sends the package to a temporary local registry. It records
+the request size in `build/qt612/check/publication/receipt.json`. Only the public
+Hub can confirm that it accepts a request of that size.
+
 Open the run for your commit to download the package or inspect a failed job's logs.
 Package artifacts are available for seven days.
 [Qt build runs](https://github.com/Bobini1/bend-qt/actions/workflows/qt-builds.yml) ·

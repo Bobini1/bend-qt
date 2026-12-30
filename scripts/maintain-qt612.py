@@ -252,6 +252,7 @@ def validate_generation(root, work, profile):
     module_files.update('qt-runtime-module-' + name + '.c' for name in native_modules)
     if (not set(PACKAGE_FILES) <= generated or value['qt'] != '6.12.0'
             or any(name != 'LICENSE' and name not in module_files
+                   and not (name.startswith('notices/') and '..' not in Path(name).parts)
                    and not re.fullmatch(r'qt-runtime-\d+\.c', name) for name in extra)):
         raise RuntimeError('The generation receipt is incomplete or targets another Qt release')
     validate_hashes(value['generated_sha256'], root / 'packages/qt612')
@@ -597,7 +598,8 @@ class Workflow:
 
         def check_inputs():
             sources = file_set([*files_under(self.root / 'scripts'), *files_under(self.root / 'tests'),
-                                *files_under(self.root / 'examples/qt612'), *self.root.glob('*.bend')])
+                                *(p for p in files_under(self.root / 'examples') if not p.match('examples/*/app')),
+                                *self.root.glob('*.bend')])
             return dict(generation=validate_generation(self.root, self.work, self.profile),
                         native_dependencies=native_dependencies(self.work),
                         check_sources=sources, dependencies=self.deps())
