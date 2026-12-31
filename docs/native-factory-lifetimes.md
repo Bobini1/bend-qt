@@ -1,55 +1,37 @@
-# Native factories and lifetime
+# Who owns a factory result?
 
-Factory calls follow Qt's ownership contract. A caller-owned result initially
-belongs to its Bend resource scope. A borrowed result follows its native owner.
-The generated coverage report records the adapter used for each family.
+A Bend scope releases caller-owned results. Borrowed handles expire when
+their Qt owner destroys or replaces the object. The `# Ownership:` comment
+above a factory in `qt.bend` tells you which rule applies.
 
-On the Qt/Bend thread, synchronous `destroyed` handlers finish before the
-destroy call returns. Dependencies remain alive until native destructors and
-their child teardown finish. Nested calls can clean up their own completed
-objects while an outer destructor is still running.
+## Qt Quick scene graph
 
-For example, `QQuickWindow.createRectangleNode(window)` returns an owned
-`QSGRectangleNode`. Inside an `updatePaintNode` handler, configure the node and
-return its `QSGNode` base:
+Call `Qt.Render.useGuiThread()` before creating the Quick window. Inside
+`updatePaintNode`, use `Action.requireSome` to fail with `ENODATA` if the
+factory returns `None{}`. The handler returns the node as a `Maybe`.
 
-```python
-do Qt.Action<Qt.QSGNode>:
-  +node: Qt.QSGRectangleNode <- Qt.QQuickWindow.createRectangleNode(window)
-  Qt.QSGRectangleNode.setRect(node, rect)
-  Qt.QSGRectangleNode.setColor(node, color)
-  return Qt.QSGRectangleNode.as_QSGNode(node)
+```bend
+def rectangle(window: Qt.QQuickWindow, rect: Qt.QRectF, color: Qt.QColor) -> Qt.Action(Maybe<&2, Qt.QSGNode>):
+  do Qt.Action<Maybe<&2, Qt.QSGNode>>:
+    +node: Qt.QSGRectangleNode <- Qt.Action.requireSome(
+      Qt.QSGRectangleNode, Qt.QQuickWindow.createRectangleNode(window))
+    Qt.QSGRectangleNode.setRect(node, rect)
+    Qt.QSGRectangleNode.setColor(node, color)
+    return Some{Qt.QSGRectangleNode.as_QSGNode(node)}
 ```
 
-Qt adopts a successful handler result. The original factory handle then
-expires. A later handler receives a fresh view of `oldNode`, valid for that
-render callback. Existing Bend child objects retain their identities and
-handlers. Each native allocation keeps its own dependency slots until native
-deletion finishes. Detaching or reparenting a subtree moves those dependencies
-with the subtree. A failed handler keeps normal Bend scope cleanup.
+When the handler returns the node, Qt takes ownership and the factory
+handle expires. On the next call, use the `oldNode` argument. That view
+lasts only for the callback. If the handler fails, the Bend scope releases
+the new node. [Complete handler](../scripts/fixtures/render-factory-results.bend)
 
-Use `Render.useGuiThread()` for this workflow. Qt Quick chooses its rendering
-backend internally. Rendering resources still require their documented native
-context and lifetime.
+## Other borrowed handles
 
-Canvas shared factories follow their `QRhi`. A manually created Canvas factory
-retains its `QRhi` until `destroy()`. `painter()` and `paintDriver()` views expire
-when the factory destroys or replaces them. Renderer framebuffer and Canvas
-painter views belong to the current render callback.
-
-`QQuickFramebufferObject.Renderer` has a protected destructor. A direct
-`createRenderer()` call can reclaim an existing Bend override with its exact
-generated deleter. An unknown private Qt renderer remains Qt-owned.
-
-`QtCoreHelper.QIOPipe` provides the pinned PySide duplex pipe helper as native
-Qt objects. Construct a pipe, open it with a `QIODeviceBase.OpenModeFlag` such
-as `ReadWrite()`, and use `end1()` and `end2()` as ordinary `QIODevice` handles. Native
-`readyRead` and `bytesWritten` signals run normal Bend handlers. The pipe owns
-both parentless endpoints; keep the pipe alive while using them. Endpoint
-handles become stale when the pipe is destroyed.
-
-The focused controls in `scripts/check-qt-render-factories.py` and
-`scripts/check-qt-io-pipe.py` compile the production implementations. The
-`render-factory-results` and `io-pipe` fixtures exercise the complete Bend
-consumer transport in the canonical native gate. A focused control pass alone
-does not establish that the generated package passes that gate.
+- A shared Canvas factory belongs to its `QRhi`. A factory you create keeps
+  its `QRhi` alive until you destroy the factory. Its `painter()` and
+  `paintDriver()` views expire when it replaces or destroys them.
+- Renderer framebuffer and Canvas painter views last for one render callback.
+  A private `QQuickFramebufferObject.Renderer` created by Qt stays Qt-owned.
+- `QtCoreHelper.QIOPipe` owns both endpoints. Keep the pipe alive while
+  using the `QIODevice` handles from `end1()` and `end2()`.
+  [Duplex pipe example](../scripts/fixtures/io-pipe.bend)

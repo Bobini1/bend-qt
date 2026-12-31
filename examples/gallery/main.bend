@@ -5,7 +5,7 @@ import Base
 import ../../packages/qt612/qt.bend as Qt
 import ./controls.bend as Controls
 
-def change_style(state: Unit, name: String) -> Qt.Action(Unit):
+def change_style(name: String) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     style: Qt.QStyle <- Qt.Action.requireSome(Qt.QStyle, Qt.QApplication.setStyle_1_String(name))
     return Unit{}
@@ -27,8 +27,8 @@ def appearance(+header: Qt.QHBoxLayout) -> Qt.Action(Unit):
     name: String <- Qt.QStyle.objectName(current)
     index: Qt.Int32 <- Qt.QComboBox.findText_3(styles, name, Qt.Qt.MatchFlag.MatchFixedString())
     Qt.QComboBox.setCurrentIndex(styles, index)
-    style_connection: Qt.Connection <- Qt.Signal.connect(
-      ~Qt.QComboBox.textActivated(), ~Unit, ~change_style, styles, Unit{})
+    style_connection: Qt.Connection <- Qt.Signal.connectStateless(
+      ~Qt.QComboBox.textActivated(), ~change_style, styles)
     +style_label: Qt.QLabel <- Qt.QLabel.new_1_String("&Style:")
     Qt.QLabel.setBuddy(style_label, Some{Qt.QComboBox.as_QWidget(styles)})
     Controls.cell(grid, Qt.QLabel.as_QWidget(style_label), 0, 0, 1, 1)
@@ -73,9 +73,6 @@ def open_help(page: String) -> Qt.Action(Unit):
     opened: Bool <- Qt.QDesktopServices.openUrl(url)
     return Unit{}
 
-def module_help(state: Unit) -> Qt.Action(Unit):
-  open_help("qtwidgets-index")
-
 # Follow parents of internal widgets (for example a tree view's viewport)
 # until we reach a widget that the gallery marked with its public Qt class.
 def help_page(depth: Nat, target: Maybe<&2, Qt.QWidget>) -> Qt.Action(String):
@@ -90,7 +87,7 @@ def help_page(depth: Nat, target: Maybe<&2, Qt.QWidget>) -> Qt.Action(String):
             help_page(remaining, parent))
     case _ _: Qt.Action.pure(String, "qtwidgets-index")
 
-def pointer_help(state: Unit) -> Qt.Action(Unit):
+def pointer_help() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     position: Qt.QPoint <- Qt.QCursor.pos()
     widget: Maybe<&2, Qt.QWidget> <- Qt.QApplication.widgetAt(position)
@@ -174,11 +171,12 @@ def show_gallery() -> Qt.Action(Qt.QDialog):
     Qt.QVBoxLayout.addWidget(layout, Qt.QDialogButtonBox.as_QWidget(footer))
     close_connection: Qt.Connection <- Qt.Signal.connect(
       ~Qt.QDialogButtonBox.rejected(), ~Qt.QDialog, ~Qt.QDialog.reject, footer, dialog)
-    help_connection: Qt.Connection <- Qt.Signal.connect(
-      ~Qt.QDialogButtonBox.helpRequested(), ~Unit, ~module_help, footer, Unit{})
+    help_connection: Qt.Connection <- Qt.Signal.connectStateless(
+      ~Qt.QDialogButtonBox.helpRequested(), ~open_help("qtwidgets-index"), footer)
     shortcut: Qt.QShortcut <- Qt.QShortcut.new_2_QKeySequence_StandardKey(
       Qt.QKeySequence.StandardKey.HelpContents(), Qt.QDialog.as_QObject(dialog))
-    shortcut_connection: Qt.Connection <- Qt.Signal.connect(~Qt.QShortcut.activated(), ~Unit, ~pointer_help, shortcut, Unit{})
+    shortcut_connection: Qt.Connection <- Qt.Signal.connectStateless(
+      ~Qt.QShortcut.activated(), ~pointer_help(), shortcut)
 
     Qt.QDialog.resize_3(dialog, Qt.Int32{840}, Qt.Int32{680})
     Qt.QDialog.show(dialog)

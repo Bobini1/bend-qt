@@ -19,7 +19,8 @@ for the version-bound RHI checks.
 
 ## Build and test the full package
 
-Prepare the bundled runtime manifest, then run full generation and the canonical check.
+Prepare the [runtime manifest](distributions.md#release-inputs), then generate
+and test the package.
 
 ```sh
 python3 scripts/ci-qt-build.py --qt-version 6.12.0 prepare
@@ -34,9 +35,26 @@ with `--reviewed-removals FILE`.
 {"reviewed": [["NativeOwner", "PublicOwner.removedMethod"]]}
 ```
 
-Add `--charts` for the Charts and DataVisualization fixtures or `--setup-examples` for the
-setup examples. The canonical checker supports `--part NAME` and `--combine` for runs split
-across machines. [Release inputs](distributions.md#release-inputs)
+Add `--charts` to test Charts and DataVisualization or `--setup-examples`
+to run the [Bend setup tests](../tests/setup).
+
+## Verify an existing build
+
+After generation, run the coverage audit or repeat the Linux x86-64 package
+checks from the repository root.
+
+```sh
+python3 scripts/audit-qt-native-coverage.py --work build/qt612
+python3 scripts/check-qt612.py --bundle --generator-checks --reject-system-qt
+```
+
+The audit writes `build/qt612/remaining-native-gaps.json`. For modules with
+separate headers, see `native_modules[].coverage` in the [coverage report](coverage.md#read-the-report).
+
+Use `--reject-system-qt` when the system Qt conflicts with 6.12.0. Omit it
+when the versions match. The checker builds programs from an empty Hub cache
+and records the results in `build/qt612/check/receipt.json`. To split the
+checks across machines, use `--part NAME` and merge the results with `--combine`.
 
 ## Resume an interrupted build
 
@@ -57,10 +75,10 @@ intermediate files. `BQT_NATIVE_WORKSPACE` accepts an absolute directory or `off
 
 ## Find the logs
 
-Look for the stage logs and receipts under `build/qt612-maintain/stages/`. The final `receipt.json`
-records which checks you requested and whether they all passed. Use `--state-dir`
-or `--source-work` before the subcommand to change the workflow-state or extraction
-directory. If you change how the script runs or resumes stages, run
+`maintain-qt612.py` writes stage logs to `build/qt612-maintain/stages/` and
+summarizes the checks in `build/qt612-maintain/receipt.json`. To change the
+state or extraction directory, pass `--state-dir` or `--source-work` before
+the subcommand. Test changes to this script with
 `python3 scripts/check-qt-maintenance-workflow.py`.
 
 ## Continuous integration

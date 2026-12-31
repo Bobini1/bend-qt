@@ -90,9 +90,8 @@ A long computation that never enters Qt's dispatcher delays Qt events.
 
 ## Handlers
 
-A connection, override or stored function retains a checked token for its Bend handler.
-Calling the handler runs its effects inline, so it can call another Qt method before
-returning. Object arguments are borrowed for the call. Copy a value argument if it must
+Qt runs the handler inline, so it can call other Qt methods before returning.
+Object arguments are borrowed for the call. Copy a value argument if it must
 outlive the handler. A signal can lend mutable storage, as when a network handler
 fills in a QAuthenticator before returning.
 
@@ -103,20 +102,38 @@ fills in a QAuthenticator before returning.
 | Requests `Qt.Virtual.base` | Qt runs the base implementation. A pure virtual with no implementation fails the operation with ENOSYS. |
 | Parks | A void handler can resume later. A call requiring an immediate result fails with EWOULDBLOCK. A handler that finishes without a required answer yields ENODATA. |
 
-Register a closed function and a `Data` state value. The function receives a
-copy of the state first, followed by Qt's arguments. For example, pass a QObject
-handle as state if the handler needs to update that object.
+### Connecting signals
 
-| To handle | Registration and example |
-| --- | --- |
-| A signal | `Signal.connect(~signal, ~S, ~handler, sender, state)` returns a connection. Use `Signal.emit` with the same declaration to emit it. [Native signals](../tests/qt612/signals.bend) · [Bend-defined signals](../tests/qt612/custom-signals.bend) |
-| A virtual method | Create the object with `Type.newOverride`, then install the handler with `DeclaringClass.Virtual.method.handle(~S, ~handler, object, state)`. [Model overrides](../tests/qt612/callbacks.bend) · [Mutable reference results](../tests/qt612/mutable-callbacks.bend) |
-| A stored function | Use the method's `WithHandler` form. Qt retains the handler until it releases the stored function. [Stored functions](../scripts/fixtures/function-callbacks.bend) |
+Use `Signal.connectStateless` when the handler only needs the signal
+arguments. A `~handler` cannot capture local variables. If it needs a widget
+or another `Data` value, pass it as state with `Signal.connect`.
+[Gallery](../examples/gallery/main.bend) uses both forms.
 
-For a Bend-defined QML type, the schema declares its properties, methods and signals.
-Qt also has hooks for logging and application cleanup. [Types in QML](bend-qml-types.md) ·
-[Message handlers](../scripts/fixtures/message-handlers.bend) ·
-[Application cleanup](qt-convenience-apis.md#application-cleanup-callbacks)
+```bend
+style_connection: Qt.Connection <- Qt.Signal.connectStateless(
+  ~Qt.QComboBox.textActivated(), ~change_style, styles)
+connection: Qt.Connection <- Qt.Signal.connect(
+  ~Qt.QTimer.timeout(), ~Qt.QProgressBar, ~progress_tick, timer, bar)
+```
+
+`change_style` receives the selected name. For a signal with no arguments
+and no state, pass an action such as `~pointer_help()`.
+
+With `connect`, the handler receives a copy of the state first, followed by
+the signal arguments. The timer supplies no arguments, so `progress_tick`
+receives just the progress bar. Use `Signal.emit` with the same declaration
+to [emit a signal](../tests/qt612/custom-signals.bend).
+
+### Virtual methods and stored functions
+
+- Create an override with `Type.newOverride`, then register it with
+  `DeclaringClass.Virtual.method.handle(~S, ~handler, object, state)`.
+  [Model overrides](../tests/qt612/callbacks.bend) · [Mutable reference results](../tests/qt612/mutable-callbacks.bend)
+- For a [stored function](../scripts/fixtures/function-callbacks.bend), use the
+  method's `WithHandler` form. Qt retains the handler until it releases the function.
+
+See also [Bend types in QML](bend-qml-types.md) and
+[message handlers](../scripts/fixtures/message-handlers.bend).
 
 ## Other threads
 
@@ -125,7 +142,7 @@ Qt also has hooks for logging and application cleanup. [Types in QML](bend-qml-t
 - Call `Render.useGuiThread` before creating a Quick window to run Bend scene-graph handlers. On a render thread, Qt uses the native base implementation.
 - Worker-thread log messages go to the previous message handler. Releases from a worker are queued for Bend on the main thread.
 
-## Exit and stopping
+## Shutdown
 
 Returning from Bend's main triggers Qt teardown before C library exit handlers. Teardown
 drains deferred deletions, disconnects handlers and releases owned objects. Qt post routines

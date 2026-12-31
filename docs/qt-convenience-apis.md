@@ -1,131 +1,105 @@
 # Qt convenience adapters
 
-These adapters cover public Qt operations whose C++ templates or raw function
-pointers do not have a direct Bend signature. They use the same native runtime
-and `Action` error handling as ordinary generated methods.
-
 ## Child lookup
 
-Every selected QObject class supplies typed child lookup:
+Search by the class you want back. Each call below searches all descendants
+of `root` and returns borrowed handles.
 
-```python
+```bend
 Qt.QPushButton.findIn(root, "saveButton")
 Qt.QPushButton.findAllIn(root, "")
 Qt.QPushButton.findAllMatchingIn(root, pattern)
 ```
 
-The `With` variants take a `Qt.Qt.FindChildOption` as the last argument.
-For example, `QPushButton.findAllInWith(root, "", Qt.Qt.FindChildOption.FindDirectChildrenOnly())`
-searches direct children only. The ordinary variants use Qt's recursive default.
-An empty name matches every name. The requested class still filters results.
-`findIn` follows Qt's preference for the nearest matching child; returned handles
-borrow the objects and preserve their existing Qt ownership.
+`findIn` returns the nearest match or `None{}`. An empty name matches any
+name. To search direct children only, use
+`Qt.QPushButton.findAllInWith(root, "", Qt.Qt.FindChildOption.FindDirectChildrenOnly())`.
+[Child lookup examples](../tests/qt612/child-lookup.bend)
 
 ## Application cleanup callbacks
 
-`PostRoutine.add(~State, ~cleanup, state)` registers `cleanup : State -> Action(Unit)`
-with Qt's actual `qAddPostRoutine` list. Qt calls it from the application
-destructor, after Bend's main computation returns, in reverse registration order.
+Qt runs `PostRoutine.add` callbacks in reverse registration order when it
+destroys the application after Bend's `main` returns.
 
-```python
+```bend
 def cleanup(message: String) -> Qt.Action(Unit):
   Qt.Action.lift(Unit, IO.print(message))
 
-def register() -> Qt.Action(Unit):
+def registerCleanup() -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     registration: Qt.PostRoutine <- Qt.PostRoutine.add(~String, ~cleanup, "Qt is closing")
     return Unit{}
 ```
 
-The registration has application lifetime. Ending the registering Action scope
-preserves it. `PostRoutine.remove(registration)` cancels it early;
-`PostRoutine.with` cancels when its body ends, including a failed body.
-Removing an expired registration returns ESTALE; scoped cleanup accepts ESTALE.
-A callback may register another callback, following Qt's native cleanup ordering.
+The registration survives the Action scope. Cancel it with
+`PostRoutine.remove(registration)`, or use `PostRoutine.with` to cancel it
+when the body finishes. Explicit removal of an expired registration returns
+`ESTALE`.
 
-Cleanup must finish synchronously. Waiting before its acknowledgement returns
-EWOULDBLOCK; there is no running Qt event loop during application destruction.
-Qt objects already released by earlier scopes remain expired. A cleanup failure
-does not skip the remaining callbacks. It supplies the process exit status when
-main otherwise succeeds. As with Qt applications in C++, `IO.exit` terminates the
-process without unwinding this application destructor.
-
-The native adapter relies on the pinned Bend 2.0.40 runtime retaining its heap
-until process exit. The C entry point tears Qt down before exit handlers and
-flushes output from cleanup callbacks. This version-specific behavior is covered
-by native integration tests and is outside the pure Action proofs.
+Cleanup must finish synchronously. The event loop has stopped, so waiting
+returns `EWOULDBLOCK`. If a callback fails, Qt still runs the rest. The
+failure sets the exit status if `main` succeeded. `IO.exit` skips application
+destruction and these callbacks.
 
 ## JavaScript singletons
 
-Use `Qml.registerScriptSingleton` when QML should receive a JavaScript object
-instead of a QObject with a declared schema:
+Use `Qml.registerScriptSingleton` to give QML a JavaScript object. Here QML
+can read `Settings.darkMode` after `import Example.Settings 1.0`.
 
-```python
+```bend
 def makeSettings(state: Unit, engine: Qt.QQmlEngine) -> Qt.Action(Qt.QJSValue):
   do Qt.Action<Qt.QJSValue>:
     dark: Qt.QVariant <- Qt.QVariant.fromValue(~Qt.bool(), True{})
     settings: Qt.QVariant <- Qt.QVariant.fromValue(~Qt.variantMap(), [Qt.PairValue{"darkMode", dark}])
     Qt.QJSEngine.toScriptValue(Qt.QQmlEngine.as_QJSEngine(engine), settings)
 
-def register() -> Qt.Action(Qt.Qml.RegistrationHandle):
+def registerSettings() -> Qt.Action(Qt.Qml.RegistrationHandle):
   Qt.Qml.registerScriptSingleton(~Unit, ~makeSettings, "Example.Settings", 1, 0, "Settings", Unit{})
 ```
 
-QML can then use `import Example.Settings 1.0` and `Settings.darkMode`. Qt calls
-the factory once per engine. Use the supplied engine to create managed values.
-Returning a value from another engine fails with EXDEV. Factory failures retain
-their original Action error.
+Qt calls the factory once per engine. Create managed values with the supplied
+engine. Returning one from another engine fails with `EXDEV`. To retrieve the
+same value from Bend, call
+`QQmlEngine.singletonInstance(~QJSValue.arg(), engine, uri, name)`.
 
-The returned `Qml.RegistrationHandle` controls the registration. Keep it alive until the
-registration is no longer needed. An engine that uses the singleton retains the
-registration; destroying it while that engine is alive returns EBUSY. After
-the engines and returned QJSValue handles are released, destroying the
-registration unregisters the type and releases its factory state.
-
-`QQmlEngine.singletonInstance(~QJSValue.arg(), engine, uri, name)` retrieves the
-same value from Bend. Its handle retains the engine. External data passed
-through `QJSEngine.toScriptValue` keeps its normal origin leases until engine
-destruction. A script singleton does not declare QObject properties or notify
-signals; use `registerSingletonFactory` with an `ObjectType` schema for those.
+The returned `QJSValue` handle keeps the engine alive. Destroying the
+registration while an engine uses it fails with `EBUSY`. For QObject
+properties and change signals, use [a QObject singleton](bend-qml-types.md#registration-and-ownership).
 
 ## QObject interface helpers
 
-The native helper bases support the Qt interfaces that require a QObject and
-an interface together. For example, create `QPyTextObject.newOverride()` and
-use its pure `as_QTextObjectInterface` cast to install the normal
-`QTextObjectInterface.Virtual.intrinsicSize.handle` and `drawObject.handle`
-handlers. Pass `QPyTextObject.as_QObject(value)` to the document layout's
-`registerHandler`. Qt discovers the interface through real `Q_INTERFACES`
-metadata.
+For a custom text object, create a `QPyTextObject` with `newOverride()`.
+Use `as_QTextObjectInterface` to install the `intrinsicSize` and
+`drawObject` handlers. Pass `QPyTextObject.as_QObject(value)` to the
+document layout's `registerHandler`.
 
-The same constructors and virtual handlers are available for `QPyQmlParserStatus`,
-`QPyQmlPropertyValueSource` and the four `QPyDesigner*Extension` bases. Define a
-schema on the base you need, for example with `QPyQmlParserStatus.define`. Install parser
-handlers in a QML constructor handler so `classBegin` can run before the
-component's properties are assigned. The public fixture
-`scripts/fixtures/qobject-interface-helpers.bend` shows this lifecycle.
+`QPyQmlParserStatus`, `QPyQmlPropertyValueSource` and the four
+`QPyDesigner*Extension` classes work the same way. Install parser handlers
+in the QML constructor so `classBegin` runs before QML assigns properties.
+[Interface examples](../scripts/fixtures/qobject-interface-helpers.bend)
 
 ## Touch event sequences
 
-Use Qt's native touch synthesis inside an Action scope:
+To simulate a tap, commit the press before sending the release.
 
-```python
+```bend
 def tap(window: Qt.QWindow) -> Qt.Action(Unit):
   do Qt.Action<Unit>:
     device: Qt.QPointingDevice <- Qt.QTest.createTouchDevice()
     +point: Qt.QPoint <- Qt.QPoint.new_2(Qt.Int32{20}, Qt.Int32{30})
     +sequence: Qt.QTest.QTouchEventSequence <- Qt.QTest.touchEvent(window, device)
     Qt.QTest.QTouchEventSequence.press(sequence, Qt.Int32{0}, point)
-    accepted: Bool <- Qt.QTest.QTouchEventSequence.commit(sequence)
+    pressed: Bool <- Qt.QTest.QTouchEventSequence.commit(sequence)
     Qt.QTest.QTouchEventSequence.release(sequence, Qt.Int32{0}, point)
-    accepted: Bool <- Qt.QTest.QTouchEventSequence.commit(sequence)
+    released: Bool <- Qt.QTest.QTouchEventSequence.commit(sequence)
+    return Unit{}
 ```
 
-Closing the scope commits any pending events and cleans up the sequence.
-`touchWidget` targets a QWidget. The `pressInWindow`, `pressInWidget`, move
-and release variants select a coordinate space explicitly. `stationary`
-preserves a previous touch point. `commitWith(sequence, False{})` skips
-event processing after dispatch. The `WithAutoCommit` factories accept an
-explicit cleanup policy. The sequence retains its target and device views;
-Qt owns devices created by `createTouchDevice`. `destroy` closes a sequence
-explicitly, while `releaseHandle` is its scoped handle cleanup operation.
+Use `touchWidget` for a QWidget. The `InWindow` and `InWidget` variants of
+`press`, `move` and `release` select the coordinate space. `stationary` keeps
+a previous touch point. `commitWith(sequence, False{})` skips event processing
+after dispatch.
+
+By default, closing the scope commits pending events. The `WithAutoCommit`
+factories let you disable that behavior. Qt owns the device. Call `destroy`
+to close the sequence early. [Touch examples](../scripts/fixtures/touch-sequences.bend)

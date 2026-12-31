@@ -70,4 +70,4 @@ the result, which thread may use it and whether PySide removed or added an
 overload. If a borrowed object's lifetime is unclear, for example, try
 replacing or destroying its owner in PySide. Add a Bend consumer that makes
 the same calls, regenerate the package and run the test.
-[Coverage and verification commands](coverage.md) · [Maintainer checks](maintainer-workflow.md)
+[Read the report](coverage.md#read-the-report) · [Verify the build](maintainer-workflow.md#verify-an-existing-build)
