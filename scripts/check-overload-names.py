@@ -114,6 +114,7 @@ def gl_typedefs():
             ('glNormal3bv(const int8_t*)', 'glNormal3bv(const signed char*)'),
             ('glGetString(uint32_t)', 'glGetString(uint)'),
             ('glGetInteger64v(uint,qlonglong*)', 'glGetInteger64v(uint,long*)'),
+            ('glGetQueryObjectui64v(uint,uint,qulonglong*)', 'glGetQueryObjectui64v(uint,uint,ulong*)'),
             ('glBindBufferRange(uint,uint,uint,GLintptr,GLsizeiptr)', 'glBindBufferRange(uint,uint,uint,long,long)')]:
         f = function('QOpenGLExtraFunctions', apple.split('(')[0], [])
         f['minimal_signature'] = apple
@@ -127,6 +128,7 @@ def gl_typedefs():
         return gl_buffers.policies(dict(name=method, declaring_class='QOpenGLFunctions_4_5_Core', arguments=types))
 
     for method, element, native, index in [('glGenProgramPipelines', 'uint32_t', 'unsigned int', 1),
+                                          ('glGetInternalformati64v', 'long long', 'long', 4),
                                           ('glGetnPixelMapusv', 'uint16_t', 'unsigned short', 2)]:
         policy = array_policy(method, element, index)
         expect(policy and policy == array_policy(method, native, index), method)

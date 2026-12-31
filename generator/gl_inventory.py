@@ -21,7 +21,10 @@ _PRIMITIVES = {
     'int16_t': 'short', 'uint16_t': 'unsigned short',
     'int32_t': 'int', 'uint32_t': 'unsigned int',
     'int64_t': 'long', 'uint64_t': 'unsigned long',
+    # Shiboken reports qlonglong in minimalSignature() but long long
+    # in the type entry used for buffer conversion, likewise for unsigned.
     'qlonglong': 'long', 'qulonglong': 'unsigned long',
+    'long long': 'long', 'unsigned long long': 'unsigned long',
     'GLintptr': 'long', 'GLsizeiptr': 'long',
 }
 _LOCK_SPELLING = {'unsigned char': 'uchar', 'unsigned short': 'ushort',
